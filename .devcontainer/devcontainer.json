@@ -5,6 +5,12 @@
         "docker-compose.host.yml"
     ],
     "service": "phlex-dev",
+    "features": {
+        "ghcr.io/eitsupi/devcontainer-features/jq-likes:2": {
+            "jqVersion": "1",
+            "yqVersion": "4"
+        }
+    },
     "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
     "remoteUser": "root",
     "remoteEnv": {

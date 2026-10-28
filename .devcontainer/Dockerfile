@@ -95,7 +95,7 @@ RUN bash <<'INSTALL_DEV_UTILS'
 set -euo pipefail
 apt-get update
 apt purge nodejs npm -y && apt autoremove -y || true
-apt-get install -y --no-install-recommends chrpath curl jq patchelf nano podman ssh socat tree vim yq
+apt-get install -y --no-install-recommends chrpath curl patchelf nano podman ssh socat tree vim
 curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
 apt-get install -y nodejs
 apt-get clean
