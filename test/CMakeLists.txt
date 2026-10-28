@@ -261,7 +261,19 @@ cet_test(
   LIBRARIES
   phlex::core_internal
 )
-cet_test(node_builder USE_CATCH2_MAIN SOURCE node_builder_test.cpp LIBRARIES phlex::core_internal)
+cet_test(node_builder SOURCE node_builder_test.cpp LIBRARIES phlex::core_internal)
+cet_test(
+  node_builder_resources
+  USE_CATCH2_MAIN
+  SOURCE node_builder_resources_test.cpp
+  LIBRARIES phlex::core_internal
+)
+cet_test(
+  node_builder_concurrency
+  USE_CATCH2_MAIN
+  SOURCE node_builder_concurrency_test.cpp
+  LIBRARIES phlex::core_internal
+)
 cet_test(
   multilayer_join
   USE_CATCH2_MAIN
@@ -307,8 +319,19 @@ cet_test(
   phlex::core_internal
   layer_generator_internal
 )
-cet_test(resources USE_CATCH2_MAIN SOURCE resources_test.cpp LIBRARIES
-         phlex::core_internal
+cet_test(resource_concepts SOURCE resource_concepts_test.cpp LIBRARIES phlex::core_internal)
+cet_test(resource_dependencies SOURCE resource_dependencies_test.cpp LIBRARIES phlex::core_internal)
+cet_test(
+  resource_catalog
+  USE_CATCH2_MAIN
+  SOURCE resource_catalog_test.cpp
+  LIBRARIES phlex::core_internal
+)
+cet_test(
+  graph_resources
+  USE_CATCH2_MAIN
+  SOURCE graph_resources_test.cpp
+  LIBRARIES phlex::core_internal
 )
 cet_test(
   type_distinction
