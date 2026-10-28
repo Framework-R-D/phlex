@@ -83,7 +83,11 @@ def _all_tests() -> list[str]:
 
 
 def select_tests(changed_paths: Iterable[str]) -> list[str]:
-    """Select tests whose test module or declared dependency changed."""
+    """Select tests whose test module or declared dependency changed.
+
+    Returns:
+        list[str]: Selected test module paths relative to the repository root.
+    """
     paths = {_repo_path(path) for path in changed_paths}
     paths.discard(None)
     changed = {path for path in paths if path is not None}
@@ -134,7 +138,11 @@ def select_tests(changed_paths: Iterable[str]) -> list[str]:
 
 
 def main(changed_paths: Iterable[str] | None = None) -> int:
-    """Run selected tests; no arguments means run the complete suite."""
+    """Run selected tests; no arguments means run the complete suite.
+
+    Returns:
+        int: The pytest exit status, or zero when no tests are selected.
+    """
     paths = list(sys.argv[1:] if changed_paths is None else changed_paths)
     tests = select_tests(paths)
     if not tests:

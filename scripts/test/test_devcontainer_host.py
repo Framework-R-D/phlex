@@ -394,6 +394,7 @@ def test_main_normalizes_captured_podman_diagnostics(tmp_path, monkeypatch, caps
     failure = subprocess.CalledProcessError(
         125, ["podman", stage], stderr="Error: fixture failure\r\n  diagnostic detail\n"
     )
+    outputs: list[str | subprocess.CalledProcessError]
     if stage == "info":
         outputs = [failure]
         advice = "podman"

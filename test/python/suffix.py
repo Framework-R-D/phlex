@@ -79,14 +79,14 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
             assert "not a string" in str(e)
 
     # malformed text in an input selector is a ValueError that names the offending field
-    for input_query, field in (
+    for selector, field in (
         ({"creator": "bad creator", "layer": "event", "suffix": "i"}, "creator"),
         ({"creator": "input", "layer": "bad layer", "suffix": "i"}, "layer"),
         ({"creator": "input", "layer": "event", "suffix": "bad suffix"}, "suffix"),
     ):
         try:
             m.transform(
-                constant_one, input_family=[input_query], output_product_suffixes=["output_one"]
+                constant_one, input_family=[selector], output_product_suffixes=["output_one"]
             )
             assert not "supposed to be here"
         except ValueError as e:
@@ -166,7 +166,7 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
         )
         assert not "supposed to be here"
     except TypeError:
-        pass  # noqa
+        pass
 
     # observers with suffix
     m.observe(

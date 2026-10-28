@@ -26,7 +26,11 @@ SHA = re.compile(r"[0-9a-f]{40}\Z")
 
 
 def run(*args: str, cwd: Path | None = None) -> str:
-    """Run a checked command without interpreting its output as shell code."""
+    """Run a checked command without interpreting its output as shell code.
+
+    Returns:
+        str: Standard output from the successful command.
+    """
     result = subprocess.run(args, cwd=cwd, text=True, capture_output=True, check=False)
     if result.returncode:
         raise RuntimeError(f"{' '.join(args)} failed: {result.stderr.strip()}")
@@ -34,18 +38,30 @@ def run(*args: str, cwd: Path | None = None) -> str:
 
 
 def git(repo: Path, *args: str) -> str:
-    """Run Git in an explicitly selected repository."""
+    """Run Git in an explicitly selected repository.
+
+    Returns:
+        str: Standard output from the Git command.
+    """
     return run("git", "-C", str(repo), *args)
 
 
 def github_api(endpoint: str, *, paginate: bool = False) -> Any:
-    """Read metadata from the validated GitHub host, independent of GH_HOST."""
+    """Read metadata from the validated GitHub host, independent of GH_HOST.
+
+    Returns:
+        Any: The decoded GitHub API response.
+    """
     options = ("--paginate", "--slurp") if paginate else ()
     return json.loads(run("gh", "api", "--hostname", "github.com", *options, endpoint))
 
 
 def repository(path: Path) -> Path:
-    """Require the selected path to be the root of its own working tree."""
+    """Require the selected path to be the root of its own working tree.
+
+    Returns:
+        Path: The resolved repository root.
+    """
     path = path.resolve(strict=True)
     if Path(git(path, "rev-parse", "--show-toplevel")).resolve() != path:
         raise RuntimeError(f"Not a repository root: {path}")
@@ -53,7 +69,11 @@ def repository(path: Path) -> Path:
 
 
 def tracked(repo: Path) -> list[Path]:
-    """List tracked regular files, refusing symlinks that could escape a repository."""
+    """List tracked regular files, refusing symlinks that could escape a repository.
+
+    Returns:
+        list[Path]: Tracked regular files contained by the repository.
+    """
     repo = repo.resolve()
     output = run("git", "-C", str(repo), "ls-files", "-z")
     paths = [repo / name for name in output.split("\0") if name]
@@ -68,17 +88,29 @@ def tracked(repo: Path) -> list[Path]:
 
 
 def manifests(repo: Path) -> list[Path]:
-    """Find root and nested composite action manifests, not CI workflow dependencies."""
+    """Find root and nested composite action manifests, not CI workflow dependencies.
+
+    Returns:
+        list[Path]: Tracked composite action manifest paths.
+    """
     return [path for path in tracked(repo) if path.name in {"action.yaml", "action.yml"}]
 
 
 def references(path: Path) -> list[re.Match[str]]:
-    """Read single-line internal uses references and reject unsupported spellings."""
+    """Read single-line internal uses references and reject unsupported spellings.
+
+    Returns:
+        list[re.Match[str]]: Parsed internal action references.
+    """
     return reference_matches(path.read_text(encoding="utf-8"), path)
 
 
 def reference_matches(text: str, path: Path) -> list[re.Match[str]]:
-    """Parse references in working-tree or immutable Git-blob content."""
+    """Parse references in working-tree or immutable Git-blob content.
+
+    Returns:
+        list[re.Match[str]]: Parsed internal action references.
+    """
     matches = list(USES.finditer(text))
     expected = sum(
         bool(re.match(r"\s*(?:-\s*)?uses:\s*['\"]?Framework-R-D/action-", line))
@@ -90,7 +122,11 @@ def reference_matches(text: str, path: Path) -> list[re.Match[str]]:
 
 
 def versions(repo: Path) -> list[str]:
-    """Sort integer release tags numerically, excluding unrelated tags."""
+    """Sort integer release tags numerically, excluding unrelated tags.
+
+    Returns:
+        list[str]: Valid release tags in ascending numeric order.
+    """
     return sorted(
         (tag for tag in git(repo, "tag", "--list").splitlines() if VERSION.fullmatch(tag)),
         key=lambda tag: int(tag[1:]),
@@ -98,7 +134,11 @@ def versions(repo: Path) -> list[str]:
 
 
 def tag_commit(repo: Path, version: str) -> str:
-    """Resolve an exact tag to its commit, never to an annotated tag object."""
+    """Resolve an exact tag to its commit, never to an annotated tag object.
+
+    Returns:
+        str: The full commit SHA referenced by the tag.
+    """
     if not VERSION.fullmatch(version):
         raise RuntimeError(f"Expected an integer release tag such as v3, not {version!r}")
     commit = git(repo, "rev-parse", "--verify", f"refs/tags/{version}^{{commit}}")
@@ -108,7 +148,11 @@ def tag_commit(repo: Path, version: str) -> str:
 
 
 def changelog_section(text: str, version: str) -> str:
-    """Extract a unique dated version section regardless of section ordering."""
+    """Extract a unique dated version section regardless of section ordering.
+
+    Returns:
+        str: The version's changelog body, terminated by a newline.
+    """
     if not VERSION.fullmatch(version):
         raise RuntimeError(f"Invalid release version: {version}")
     headings = list(re.finditer(r"^##\s+([^\n]+)$", text, re.MULTILINE))
@@ -127,7 +171,11 @@ def changelog_section(text: str, version: str) -> str:
 
 
 def graph(actions_dir: Path) -> tuple[dict[str, Path], dict[str, set[str]], dict[str, int]]:
-    """Derive dependency-first tiers and fail on missing checkouts or cycles."""
+    """Derive dependency-first tiers and fail on missing checkouts or cycles.
+
+    Returns:
+        tuple: Action repositories, their dependencies, and their release tiers.
+    """
     if not actions_dir.is_dir():
         raise RuntimeError(f"Missing actions directory: {actions_dir}")
     repos = {
@@ -248,7 +296,11 @@ def inspect(args: argparse.Namespace) -> None:
 
 
 def remote_name(repo: Path, remote: str) -> str:
-    """Validate an explicit publication remote, including its push destination."""
+    """Validate an explicit publication remote, including its push destination.
+
+    Returns:
+        str: The repository's validated GitHub owner/name.
+    """
     urls = [
         *git(repo, "remote", "get-url", "--all", remote).splitlines(),
         *git(repo, "remote", "get-url", "--push", "--all", remote).splitlines(),
@@ -344,7 +396,11 @@ def check_dependencies(
     workflows: bool = False,
     commit: str | None = None,
 ) -> int:
-    """Verify stable release commits for runtime pins or all tracked YAML references."""
+    """Verify stable release commits for runtime pins or all tracked YAML references.
+
+    Returns:
+        int: The number of distinct verified dependency pins.
+    """
     seen = set()
     if commit:
         paths = []
@@ -544,7 +600,11 @@ def publish(args: argparse.Namespace) -> None:
 
 
 def parser() -> argparse.ArgumentParser:
-    """Define explicit, dry-run-first command interfaces."""
+    """Define explicit, dry-run-first command interfaces.
+
+    Returns:
+        argparse.ArgumentParser: The configured command-line parser.
+    """
     root = argparse.ArgumentParser(description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
     status = commands.add_parser("inspect", help="derive tiers and report local changes/pins")
@@ -591,7 +651,11 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
-    """Dispatch a release helper and report a bounded failure without a traceback."""
+    """Dispatch a release helper and report a bounded failure without a traceback.
+
+    Returns:
+        int: Zero on success, or one when the selected operation fails.
+    """
     args = parser().parse_args()
     try:
         args.handler(args)
