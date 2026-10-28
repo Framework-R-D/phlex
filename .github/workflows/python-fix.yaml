@@ -103,7 +103,7 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Install Python dependencies
-        run: uv tool install ruff
+        run: uv tool install ruff==0.16.0
 
       - name: Run ruff format and fix
         working-directory: ${{ needs.setup.outputs.checkout_path }}
