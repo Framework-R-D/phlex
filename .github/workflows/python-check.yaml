@@ -67,6 +67,7 @@ jobs:
             test/python/**/*.py
             docs/source/conf.py
             pyproject.toml
+            requirements-lint.txt
             .pre-commit-config.yaml
             .github/workflows/**/*.yaml
             .github/workflows/**/*.yml
@@ -103,10 +104,14 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      - name: Install Python dependencies
+      - name: Install Python lint tools
+        working-directory: ${{ needs.setup.outputs.checkout_path }}
         run: |
-          uv tool install ruff==0.16.0
-          uv tool install mypy==2.3.0 --with types-PyYAML
+          uv python install 3.12
+          tools_env="${RUNNER_TEMP}/phlex-python-tools"
+          uv venv --python 3.12 "$tools_env"
+          uv pip install --python "$tools_env/bin/python" -r requirements-lint.txt
+          echo "$tools_env/bin" >> "$GITHUB_PATH"
 
       - name: Run ruff check
         id: ruff

@@ -1,0 +1,5 @@
+mypy==2.3.0
+numpy
+pytest
+ruff==0.16.0
+types-PyYAML

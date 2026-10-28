@@ -102,8 +102,14 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      - name: Install Python dependencies
-        run: uv tool install ruff==0.16.0
+      - name: Install Python lint tools
+        working-directory: ${{ needs.setup.outputs.checkout_path }}
+        run: |
+          uv python install 3.12
+          tools_env="${RUNNER_TEMP}/phlex-python-tools"
+          uv venv --python 3.12 "$tools_env"
+          uv pip install --python "$tools_env/bin/python" -r requirements-lint.txt
+          echo "$tools_env/bin" >> "$GITHUB_PATH"
 
       - name: Run ruff format and fix
         working-directory: ${{ needs.setup.outputs.checkout_path }}
