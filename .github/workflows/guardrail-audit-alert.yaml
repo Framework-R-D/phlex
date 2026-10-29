@@ -30,15 +30,12 @@ jobs:
           REPO_NAME: ${{ github.repository }}
           ACTOR: ${{ github.actor }}
         run: |
-          # If the committer isn't 'GitHub', an admin pushed directly via local CLI.
           if [ "$COMMITTER" != "GitHub" ]; then
-
-            # Use jq to format a completely safe, escaped JSON object for Slack
             PAYLOAD=$(jq -n \
               --arg msg "$COMMIT_MSG" \
               --arg repo "$REPO_NAME" \
               --arg actor "$ACTOR" \
-              '{"text": "⚠️ *Direct Push to Main Detected!*\n*Repo:* `\($repo)`\n*Actor:* `@\($actor)`\n*Commit:* `\($msg)`"}')
+              '{text: "⚠️ *Direct Push to Main Detected!*\n*Repo:* `\($args.repo)`\n*Actor:* `@\($args.actor)`\n*Commit:* `\($args.msg)`"}' )
 
             curl -X POST -H 'Content-type: application/json' --data "$PAYLOAD" "$SLACK_URL"
           fi
