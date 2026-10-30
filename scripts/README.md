@@ -538,6 +538,10 @@ gh api /rate_limit
 
 ---
 
+## Reusable Action Releases
+
+Follow the [human-run release-chain workflow](release/README.md) to release reusable actions in dependency order, document each release, propagate full commit-SHA pins and usage migrations to dependent actions, and prepare the final Phlex workflow-update PR. The helpers in `release/` use Python 3.12, preview changes by default, and require an explicit publication gate; they do not commit documentation or push directly to `main`.
+
 ## Additional Notes
 
 - All scripts should be run from the repository root or scripts directory

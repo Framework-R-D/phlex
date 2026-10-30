@@ -80,3 +80,5 @@ repos:
     rev: v1.7.12
     hooks:
       - id: actionlint
+        entry: bash scripts/pre-commit/actionlint.sh
+        verbose: true
