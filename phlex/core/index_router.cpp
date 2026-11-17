@@ -317,7 +317,7 @@ namespace phlex::detail {
         make_edge(*unresolved_index_set_node_, *provider_port);
         continue;
       }
-      auto [it, _] = index_set_nodes_.emplace(*input_product.layer,
+      auto [it, _] = index_set_nodes_.emplace(input_product.layer->leaf(),
                                               std::make_shared<internal::index_set_node>(g));
       make_edge(*it->second, *provider_port);
     }
