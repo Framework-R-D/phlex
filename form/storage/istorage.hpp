@@ -4,12 +4,14 @@
 #define FORM_STORAGE_ISTORAGE_HPP
 
 #include "core/placement.hpp"
+#include "core/technology.hpp"
 #include "core/token.hpp"
 #include "form/config.hpp"
 
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,9 +27,10 @@ namespace form::detail::experimental {
     i_storage_reader() = default;
     virtual ~i_storage_reader() = default;
 
-    virtual int get_index(token const& token,
-                          std::string const& id,
-                          form::experimental::config::tech_setting_config const& settings) = 0;
+    virtual std::uint64_t get_index(
+      token const& token,
+      std::string const& id,
+      form::experimental::config::tech_setting_config const& settings) = 0;
     virtual void prime(token const& token,
                        std::type_info const& type,
                        form::experimental::config::tech_setting_config const& settings) = 0;
@@ -38,6 +41,11 @@ namespace form::detail::experimental {
       void const** data,
       std::type_info const& type,
       form::experimental::config::tech_setting_config const& settings) = 0;
+
+    // Returns std::nullopt if no descriptor is present; throws if the file cannot be opened.
+    // The major technology selects the backend; the descriptor identifies the minor technologies.
+    virtual std::optional<std::vector<std::pair<std::string, std::string>>> read_descriptor(
+      std::string const& file_name, form::technology::major technology) = 0;
   };
 
   class i_storage_writer {
@@ -72,6 +80,8 @@ namespace form::detail::experimental {
 
     virtual void write_descriptor(
       std::vector<std::pair<std::string, std::string>> const& entries) = 0;
+
+    virtual std::optional<std::vector<std::pair<std::string, std::string>>> read_descriptor() = 0;
   };
 
   class i_storage_write_container {
@@ -99,8 +109,8 @@ namespace form::detail::experimental {
 
     virtual void set_file(std::shared_ptr<i_storage_file> file) = 0;
     virtual void prime(std::type_info const& type) = 0;
-    virtual bool read(int id, void const** data, std::type_info const& type) = 0;
-    virtual int entries() = 0;
+    virtual bool read(std::uint64_t id, void const** data, std::type_info const& type) = 0;
+    virtual std::uint64_t entries() = 0;
 
     virtual void set_attribute(std::string const& name, std::string const& value) = 0;
   };

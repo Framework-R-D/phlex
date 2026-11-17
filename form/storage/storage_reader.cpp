@@ -9,8 +9,10 @@
 #include "storage/istorage.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <typeinfo>
@@ -60,9 +62,32 @@ namespace form::detail::experimental {
   }
 }
 
-int storage_reader::get_index(token const& token,
-                              std::string const& id,
-                              form::experimental::config::tech_setting_config const& settings)
+std::shared_ptr<i_storage_file> const& storage_reader::open_file(
+  std::string const& file_name,
+  form::technology::id technology,
+  form::experimental::config::tech_setting_config const& settings)
+{
+  if (auto const found = files_.find(file_name); found != files_.end()) {
+    return found->second;
+  }
+  // Cache the file only after all file settings have been applied successfully.
+  auto opened = create_file(technology.major, file_name, 'i');
+  for (auto const& [key, value] : get_file_table(settings, technology, file_name)) {
+    opened->set_attribute(key, value);
+  }
+  return files_.emplace(file_name, std::move(opened)).first->second;
+}
+
+std::optional<std::vector<std::pair<std::string, std::string>>> storage_reader::read_descriptor(
+  std::string const& file_name, form::technology::major technology)
+{
+  return create_file(technology, file_name, 'i')->read_descriptor();
+}
+
+std::uint64_t storage_reader::get_index(
+  token const& token,
+  std::string const& id,
+  form::experimental::config::tech_setting_config const& settings)
 {
   auto const& index = index_map(token, settings);
   auto const found = index.find(id);
@@ -80,20 +105,11 @@ void storage_reader::prime(token const& token,
   auto cont_key = std::make_pair(token.file_name(), token.container_name());
   auto cont = read_containers_.find(cont_key);
   if (cont == read_containers_.end()) {
-    auto file = files_.find(token.file_name());
-    if (file == files_.end()) {
-      file =
-        files_.insert({token.file_name(), create_file(token.technology(), token.file_name(), 'i')})
-          .first;
-      for (auto const& [key, value] :
-           get_file_table(settings, token.technology(), token.file_name())) {
-        file->second->set_attribute(key, value);
-      }
-    }
+    auto const& file = open_file(token.file_name(), token.technology(), settings);
     cont = read_containers_
              .insert({cont_key, create_read_container(token.technology(), token.container_name())})
              .first;
-    cont->second->set_file(file->second);
+    cont->second->set_file(file);
     for (auto const& [key, value] :
          get_container_table(settings, token.technology(), token.container_name())) {
       cont->second->set_attribute(key, value);
@@ -113,7 +129,7 @@ std::vector<std::string> storage_reader::list_indices(
   return result;
 }
 
-std::map<std::string, int> const& storage_reader::index_map(
+std::map<std::string, std::uint64_t> const& storage_reader::index_map(
   token const& token, form::experimental::config::tech_setting_config const& settings)
 {
   auto const cont_key = std::make_pair(token.file_name(), token.container_name());
@@ -123,16 +139,7 @@ std::map<std::string, int> const& storage_reader::index_map(
 
   auto cont = read_containers_.find(cont_key);
   if (cont == read_containers_.end()) {
-    auto file = files_.find(token.file_name());
-    if (file == files_.end()) {
-      file =
-        files_.insert({token.file_name(), create_file(token.technology(), token.file_name(), 'i')})
-          .first;
-      for (auto const& [key, value] :
-           get_file_table(settings, token.technology(), token.file_name())) {
-        file->second->set_attribute(key, value);
-      }
-    }
+    auto const& file = open_file(token.file_name(), token.technology(), settings);
     cont = read_containers_
              .insert({cont_key, create_read_container(token.technology(), token.container_name())})
              .first;
@@ -140,12 +147,12 @@ std::map<std::string, int> const& storage_reader::index_map(
          get_container_table(settings, token.technology(), token.container_name())) {
       cont->second->set_attribute(key, value);
     }
-    cont->second->set_file(file->second);
+    cont->second->set_file(file);
   }
 
-  std::map<std::string, int> index;
+  std::map<std::string, std::uint64_t> index;
   auto const& type = typeid(std::string);
-  int row = 0;
+  std::uint64_t row = 0;
   void const* raw_data = nullptr;
   while (cont->second->read(row, &raw_data, type)) {
     std::unique_ptr<std::string const> const id(static_cast<std::string const*>(raw_data));
@@ -170,25 +177,15 @@ void storage_reader::read_container(token const& token,
   auto cont_key = std::make_pair(token.file_name(), token.container_name());
   auto cont = read_containers_.find(cont_key);
   if (cont == read_containers_.end()) {
-    auto file = files_.find(token.file_name());
-    if (file == files_.end()) {
-      file =
-        files_.insert({token.file_name(), create_file(token.technology(), token.file_name(), 'i')})
-          .first;
-      for (auto const& [key, value] :
-           get_file_table(settings, token.technology(), token.file_name())) {
-        file->second->set_attribute(key, value);
-      }
-    }
+    auto const& file = open_file(token.file_name(), token.technology(), settings);
     cont = read_containers_
              .insert({cont_key, create_read_container(token.technology(), token.container_name())})
              .first;
-    cont->second->set_file(file->second);
+    cont->second->set_file(file);
     for (auto const& [key, value] :
          get_container_table(settings, token.technology(), token.container_name())) {
       cont->second->set_attribute(key, value);
     }
   }
-  // TODO: token::id() is a 64-bit row; the read container interface still takes an int entry. Narrow explicitly here (exact for all realistic row counts). Widening the read path to 64-bit is a follow-up PR.
-  cont->second->read(static_cast<int>(token.id()), data, type);
+  cont->second->read(token.id(), data, type);
 }
