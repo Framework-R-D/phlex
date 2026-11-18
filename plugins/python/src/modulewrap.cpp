@@ -325,7 +325,7 @@ namespace {
     if (PyErr_Occurred()) {
       return std::nullopt;
     }
-    auto l = try_item<identifier>(pysel, "layer", allow_optionals);
+    auto l = try_item<layer_path>(pysel, "layer", allow_optionals);
     if (PyErr_Occurred()) {
       return std::nullopt;
     }
@@ -335,8 +335,8 @@ namespace {
     }
 
     // in the following, each of these parameters is passed differently b/c:
-    //   "c" and "layer" are internal types that only takes an optional through a
-    //     move for its contructor
+    //   "c" and "layer" are internal types that only take an optional through a move for
+    //     their constructors
     //   "suffix" is an optional itself, so can pass directly
     return std::optional<product_selector>{
       product_selector{.creator = std::move(c), .layer = std::move(l), .suffix = std::move(s)}};
@@ -1127,28 +1127,28 @@ namespace {
     return result;
   }
 
-  std::optional<identifier> transform_output_layer(
+  phlex::detail::layer_selector transform_output_layer(
     std::string const& name, std::vector<product_selector> const& input_selectors)
   {
     // if a layer was provided, we'll re-use it for the intermediate Python products,
     // otherwise also specify no layer for the intermediates (TODO: it may be worthwhile
     // to explore using a "workspace" layer)
-    std::optional<identifier> output_layer;
+    phlex::detail::layer_selector output_layer;
     // note: the following treats the first layer as special (as in, if the first layer
     // is optional, but the next one is not, the check will succeed), but that's fine
     // as for now such mixing isn't supported by the product selector
     if (input_selectors[0].layer) {
-      output_layer = static_cast<identifier>(input_selectors[0].layer);
+      output_layer = input_selectors[0].layer;
       // TODO: it's not clear what the output layer will be if the input layers are not
       // all the same, so for now, simply raise an error if their is any ambiguity
       for (auto const& iq_pq : input_selectors | std::views::drop(1)) {
-        if (static_cast<identifier>(iq_pq.layer) != output_layer.value()) {
+        if (iq_pq.layer != output_layer) {
           PyErr_Format(PyExc_ValueError, "transform %s output layer is ambiguous", name.c_str());
-          return std::nullopt; // error return
+          return {}; // error return
         }
       }
     }
-    return output_layer; // not an error return if nullopt
+    return output_layer; // not an error return if empty
   }
 
   bool validate_transform_output(std::string const& name,
@@ -1230,7 +1230,7 @@ namespace {
     std::vector<product_selector> const& input_selectors,
     std::string const& output_type,
     std::string const& output_suffix,
-    std::optional<identifier> output_layer,
+    phlex::detail::layer_selector output_layer,
     concurrency nconcur)
   {
     // Only a single output is supported until typed tuple conversion is implemented.
