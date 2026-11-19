@@ -15,6 +15,7 @@
 #include "phlex/metaprogramming/delegate.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/algorithm_name.hpp"
+#include "phlex/model/layer_path.hpp"
 #include "phlex/phlex_core_export.hpp"
 
 #include <array>
@@ -206,12 +207,13 @@ namespace phlex::detail {
     /// @param creator       Creator name recorded for the product, as matched by
     ///                      @c product_selector::creator.
     /// @param suffix        Suffix recorded for the product.
-    /// @param output_layer  Data layer whose data cells this provider is called for.
+    /// @param output_layer  Path of the data layer whose data cells this provider is called for,
+    ///                      for example @c "/job/run/event" or @c "run/event".
     /// @param stage         Stage recorded for the product.  The default, @c "CURRENT",
     ///                      is replaced by the stage configured for the job.
     auto output_product(phlex::experimental::algorithm_name creator,
                         phlex::experimental::suffix_t suffix,
-                        phlex::experimental::identifier output_layer,
+                        phlex::experimental::layer_path output_layer,
                         phlex::experimental::identifier stage = "CURRENT"_id)
     {
       using namespace phlex::experimental;
