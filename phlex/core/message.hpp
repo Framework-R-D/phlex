@@ -6,6 +6,7 @@
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/layer_path.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/signed_size.hpp"

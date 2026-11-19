@@ -47,7 +47,9 @@ namespace {
       tbb::flow::receiver<detail::indexed_end_token>& completions)
     {
       participants_.push_back(
-        {.layer = std::move(layer), .index_port = &indices, .completion_port = &completions});
+        {.layer = experimental::layer_path{std::vector{std::move(layer)}},
+         .index_port = &indices,
+         .completion_port = &completions});
       return participants_.back();
     }
 
@@ -55,7 +57,11 @@ namespace {
 
     detail::join_registration registration() const
     {
-      return {.input_layers = input_layers, .participants = participants_};
+      std::vector<experimental::layer_path> layers;
+      for (auto const& layer : input_layers) {
+        layers.emplace_back(std::vector{layer});
+      }
+      return {.input_layers = std::move(layers), .participants = participants_};
     }
 
   private:
@@ -591,7 +597,8 @@ TEST_CASE("Unfold hierarchy rejects duplicate output layers", "[graph][unfold]")
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
 
-  auto const driver_path = GENERATE(layer_path{"/job/run"}, layer_path{"/job"});
+  auto const driver_path =
+    GENERATE(experimental::layer_path{"/job/run"}, experimental::layer_path{"/job"});
   CAPTURE(driver_path);
 
   router_fixture router{graph};
@@ -611,7 +618,6 @@ TEST_CASE("Unfold hierarchy rejects duplicate output layers", "[graph][unfold]")
 
 TEST_CASE("Counting layers on other branches do not produce end tokens", "[graph]")
 {
-  using namespace phlex::experimental::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> indices{graph};
   tbb::flow::queue_node<detail::indexed_end_token> tokens{graph};
@@ -647,7 +653,6 @@ TEST_CASE("Counting layers on other branches do not produce end tokens", "[graph
 
 TEST_CASE("Duplicate counting paths deliver one combined end token", "[graph][issue955]")
 {
-  using namespace phlex::experimental::literals;
   auto const [description, top_count, nested_count] =
     GENERATE(Catch::Generators::table<char const*, unsigned int, unsigned int>(
       {{"Both event paths populated", 2u, 3u},
