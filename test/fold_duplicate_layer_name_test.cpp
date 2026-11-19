@@ -169,8 +169,10 @@ TEST_CASE("Empty run fold excludes foreign pass-through event products", "[graph
 
     auto g = phlex::detail::framework_graph::without_driver("test");
     g.add_driver(gen);
-    g.provide("provide_number", provide_number, concurrency::unlimited)
-      .output_product("input", "number", "event");
+    g.provide("provide_foreign_number", provide_number, concurrency::unlimited)
+      .output_product("input", "number", "/job/event");
+    g.provide("provide_run_number", provide_number, concurrency::unlimited)
+      .output_product("input", "number", "/job/run/event");
     g.fold("run_add", add, concurrency::unlimited, "run", 0u)
       .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "number"})
       .output_product_suffixes("run_sum");
@@ -183,7 +185,7 @@ TEST_CASE("Empty run fold excludes foreign pass-through event products", "[graph
     CHECK(gen->emitted_cell_count("/job/run") == 1);
     CHECK(gen->emitted_cell_count("/job/run/event") == 0);
     CHECK(gen->emitted_cell_count("/job/event") == foreign_count);
-    CHECK(g.execution_count("provide_number") == foreign_count);
+    CHECK(g.execution_count("provide_foreign_number") == foreign_count);
     CHECK(g.execution_count("run_add") == 0);
     CHECK(g.execution_count("collect_sum") == 1);
     CHECK(sums == std::vector<unsigned int>{0u});
