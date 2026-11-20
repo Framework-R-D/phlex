@@ -325,7 +325,15 @@ namespace {
     if (PyErr_Occurred()) {
       return std::nullopt;
     }
-    auto l = try_item<layer_path>(pysel, "layer", allow_optionals);
+    std::optional<layer_path> l;
+    try {
+      l = try_item<layer_path>(pysel, "layer", allow_optionals);
+    } catch (std::exception const& e) {
+      // Building the layer path throws for a malformed layer such as "/run/event". The exception
+      // must not unwind through the Python C API, so it becomes a Python ValueError.
+      PyErr_SetString(PyExc_ValueError, e.what());
+      return std::nullopt;
+    }
     if (PyErr_Occurred()) {
       return std::nullopt;
     }
