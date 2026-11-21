@@ -136,9 +136,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: ${{ needs.setup.outputs.checkout_path }}
-          ref: ${{ needs.setup.outputs.ref }}
-          repository: ${{ needs.setup.outputs.repo }}
-          token: ${{ secrets.WORKFLOW_PAT }}
+          ref: ${{ needs.setup.outputs.source_sha }}
+          repository: ${{ needs.setup.outputs.source_repo }}
+          token: ${{ github.token }}
           persist-credentials: false
 
       - name: Install uv

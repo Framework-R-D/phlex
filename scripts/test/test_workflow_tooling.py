@@ -145,6 +145,53 @@ class WorkflowToolingTest(unittest.TestCase):
                 "${{ runner.temp }}/workflow-tools/.github/format-tools",
             )
 
+    def test_clang_tidy_validator_is_outside_source_checkout(self):
+        """Keep the trusted validator separate from the selected source tree."""
+        workflow = yaml.safe_load((ROOT / ".github/workflows/clang-tidy-fix.yaml").read_text())
+        steps = workflow["jobs"]["apply_tidy_fixes"]["steps"]
+        tooling = next(
+            index
+            for index, step in enumerate(steps)
+            if step.get("with", {}).get("path") == "workflow-tools"
+        )
+        relocated = next(
+            index
+            for index, step in enumerate(steps)
+            if step.get("name") == "Move trusted workflow tools outside the workspace"
+        )
+        source = next(
+            index
+            for index, step in enumerate(steps)
+            if step.get("name") == "Checkout reviewed source snapshot"
+        )
+        validation = next(
+            step for step in steps if step.get("name") == "Validate and apply replacements"
+        )
+        self.assertLess(tooling, relocated)
+        self.assertLess(relocated, source)
+        self.assertIn(
+            "$RUNNER_TEMP/workflow-tools/scripts/validate_clang_tidy_fixes.py", validation["run"]
+        )
+
+    def test_python_fix_checks_out_the_resolved_source_with_read_token(self):
+        """Bind fix checkout identity to the validated immutable snapshot."""
+        workflow = yaml.safe_load((ROOT / ".github/workflows/python-fix.yaml").read_text())
+        steps = workflow["jobs"]["apply_fixes"]["steps"]
+        checkout = next(
+            step
+            for step in steps
+            if step.get("with", {}).get("path") == "${{ needs.setup.outputs.checkout_path }}"
+        )
+        self.assertEqual(checkout["with"]["ref"], "${{ needs.setup.outputs.source_sha }}")
+        self.assertEqual(checkout["with"]["repository"], "${{ needs.setup.outputs.source_repo }}")
+        self.assertEqual(checkout["with"]["token"], "${{ github.token }}")
+        self.assertIs(checkout["with"]["persist-credentials"], False)
+
+    def test_clang_tidy_fix_disables_persistent_caches(self):
+        """Prevent workflow_dispatch CMake execution from writing reusable caches."""
+        workflow = yaml.safe_load((ROOT / ".github/workflows/clang-tidy-fix.yaml").read_text())
+        self.assertEqual(workflow["cache-mode"], "none")
+
     def test_relevance_filter_covers_tooling_contract_inputs(self):
         """Run tooling checks when their workflow and version inputs change."""
         workflow = yaml.safe_load((ROOT / ".github/workflows/python-check.yaml").read_text())
