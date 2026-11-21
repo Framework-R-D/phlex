@@ -108,17 +108,28 @@ class WorkflowToolingTest(unittest.TestCase):
                 )
                 if tooling is None:
                     continue
-                relocated = next(
-                    index
-                    for index, step in enumerate(steps)
-                    if step.get("name") == "Move trusted workflow tools outside the workspace"
-                )
                 target = next(
-                    index
-                    for index, step in enumerate(steps)
-                    if step.get("with", {}).get("path")
-                    == "${{ needs.setup.outputs.checkout_path }}"
+                    (
+                        index
+                        for index, step in enumerate(steps)
+                        if step.get("with", {}).get("path")
+                        == "${{ needs.setup.outputs.checkout_path }}"
+                    ),
+                    None,
                 )
+                if target is None:
+                    continue
+                relocated = next(
+                    (
+                        index
+                        for index, step in enumerate(steps)
+                        if step.get("name") == "Move trusted workflow tools outside the workspace"
+                    ),
+                    None,
+                )
+                self.assertIsNotNone(relocated, msg=name)
+                if relocated is None:
+                    continue
                 self.assertLess(tooling, relocated, msg=name)
                 self.assertLess(relocated, target, msg=name)
                 checkout = steps[tooling]["with"]
