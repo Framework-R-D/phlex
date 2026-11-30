@@ -245,15 +245,15 @@ TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
     CHECK(&receiver_for(join, selectors, selectors[1]) == &input_port<2>(join));
   }
 
-  SECTION("index ports identify routing and counting layers with the deepest input first")
+  SECTION("index ports identify routing layers and leave the counting layer to the router")
   {
     auto const ports = join.index_ports();
     REQUIRE(ports.size() == 3);
     CHECK(ports[0].layer == "job"_id);
-    CHECK(ports[0].counting_layer == "event"_id);
+    CHECK_FALSE(ports[0].counting_layer.has_value());
     CHECK(ports[1].layer == "event"_id);
-    CHECK(ports[1].counting_layer == "event"_id);
+    CHECK_FALSE(ports[1].counting_layer.has_value());
     CHECK(ports[2].layer == "run"_id);
-    CHECK(ports[2].counting_layer == "run"_id);
+    CHECK_FALSE(ports[2].counting_layer.has_value());
   }
 }
