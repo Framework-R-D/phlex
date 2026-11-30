@@ -85,9 +85,7 @@ TEST_CASE("Retrieve product_selector", "[config]")
                       ContainsSubstring("not a string"));
   CHECK_THROWS_WITH(config.get<product_selector>("malformed2"),
                     ContainsSubstring("Error retrieving parameter 'malformed2'") &&
-                      ContainsSubstring("Invalid product selector field \"layer\": "
-                                        "Invalid identifier \"\": an identifier " +
-                                        std::string{phlex::detail::identifier_rule}));
+                      ContainsSubstring("Layer paths cannot be empty"));
   CHECK_THROWS_WITH(config.get<product_selector>("malformed3"),
                     ContainsSubstring("Error retrieving parameter 'malformed3'") &&
                       ContainsSubstring("Invalid product selector field \"creator\": "

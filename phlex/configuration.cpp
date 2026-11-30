@@ -2,6 +2,7 @@
 
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/layer_path.hpp"
 
 #include <boost/json/conversion.hpp>
 #include <boost/json/object.hpp>
@@ -28,6 +29,17 @@ namespace phlex::experimental {
     suffix_t tag_invoke(boost::json::value_to_tag<suffix_t> const&, boost::json::value const& jv)
     {
       return suffix_t{std::string_view{jv.as_string()}};
+    }
+
+    // Boost.JSON conversion to layer_path, used when reading a product selector's "layer" field.
+    // Malformed paths are reported as std::invalid_argument so that in_selector_field can name
+    // the field that held them.
+    layer_path tag_invoke(boost::json::value_to_tag<layer_path> const&,
+                          boost::json::value const& jv)
+    try {
+      return layer_path{std::string_view{jv.as_string()}};
+    } catch (std::runtime_error const& e) {
+      throw std::invalid_argument{e.what()};
     }
   }
 }
@@ -66,6 +78,7 @@ namespace phlex {
                               boost::json::value const& jv)
   {
     using experimental::identifier;
+    using experimental::layer_path;
     using experimental::suffix_t;
     using namespace std::string_view_literals;
     static std::set<std::string_view> const valid_keys = {
@@ -87,7 +100,7 @@ namespace phlex {
     // evaluated in order, so fields are read in declaration order and the first malformed field
     // in that order is the one reported.
     return product_selector{.creator = in_selector_field<identifier>(query_object, "creator"),
-                            .layer = in_selector_field<identifier>(query_object, "layer"),
+                            .layer = in_selector_field<layer_path>(query_object, "layer"),
                             .suffix = in_selector_field<suffix_t>(query_object, "suffix"),
                             .stage = in_selector_field<identifier>(query_object, "stage")};
   }
