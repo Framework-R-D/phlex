@@ -82,7 +82,11 @@ LEVEL_ICONS = {
 
 
 def _escape_markdown_text(value: str) -> str:
-    """Escape SARIF-controlled text before including it in a PR comment."""
+    """Escape SARIF-controlled text before including it in a PR comment.
+
+    Returns:
+        Single-line text with HTML, mentions, and Markdown control syntax escaped.
+    """
     single_line = " ".join(value.splitlines())
     single_line = single_line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     single_line = single_line.replace("@", "@\u200b")

@@ -18,7 +18,11 @@ INSPECT_PLATFORM = ["podman", "image", "inspect", "--format", "{{.Os}}/{{.Archit
 
 
 def subprocess_cause(exc: subprocess.CalledProcessError) -> str:
-    """Keep captured diagnostics, with an exit-status fallback for silent failures."""
+    """Keep captured diagnostics, with an exit-status fallback for silent failures.
+
+    Returns:
+        Captured error text, or the exit status when no diagnostic was emitted.
+    """
     return (exc.stderr or "").strip() or f"exit status {exc.returncode}"
 
 

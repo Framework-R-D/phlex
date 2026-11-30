@@ -153,7 +153,11 @@ def fix_header_guard(file_path: Path, root: Path) -> bool:
 
 
 def _is_safe_header_path(file_path: Path, root: Path) -> bool:
-    """Require every path component to remain a regular path under the source root."""
+    """Require every path component to remain a regular path under the source root.
+
+    Returns:
+        Whether the path identifies a file under the root without symlink components.
+    """
     try:
         relative_path = file_path.relative_to(root)
     except ValueError:
