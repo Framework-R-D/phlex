@@ -28,8 +28,8 @@ namespace phlex::detail {
 
     static constexpr bool has_limited_resources = limited_resource_indices::size() != 0;
 
-    // Unlimited resources are cached once per node (access pointers are stable); serialized
-    // resources are looked up as the TBB resource_limiter references limited_resource_node needs.
+    // Unlimited resources are cached once per node (access pointers are stable); limited
+    // resources are looked up as the TBB resource_limiter references resource_limited_node needs.
     static auto unlimited_resource_accesses(resource_catalog const& resources)
     {
       return [&resources]<typename... Unlimited>(boost::mp11::mp_list<Unlimited...>) {
