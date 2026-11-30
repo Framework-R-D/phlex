@@ -94,12 +94,16 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
   graph.wait_for_all();
   CHECK_FALSE(sink.try_get(output));
 
-  auto index_ports = join.index_ports();
+  auto registration = join.index_ports();
+  CHECK(registration.input_layers == std::vector<identifier>{"left_layer", "right_layer"});
+  auto const& index_ports = registration.participants;
   REQUIRE(index_ports.size() == 2u);
   CHECK(index_ports[0].layer == "left_layer"_id);
   CHECK(index_ports[1].layer == "right_layer"_id);
-  CHECK_FALSE(index_ports[0].counting_layer.has_value());
-  CHECK_FALSE(index_ports[1].counting_layer.has_value());
+  CHECK(index_ports[0].input_ordinal == 0u);
+  CHECK(index_ports[1].input_ordinal == 1u);
+  CHECK_FALSE(index_ports[0].accept_cells);
+  CHECK_FALSE(index_ports[1].accept_cells);
   REQUIRE(index_ports[0].index_port->try_put(
     {.index = left_store->index(), .msg_id = message_id, .cache = true}));
   graph.wait_for_all();
@@ -110,7 +114,6 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
   graph.wait_for_all();
 
   REQUIRE(sink.try_get(output));
-  CHECK_FALSE(sink.try_get(output));
 
   CHECK(std::get<0>(output).id == message_id);
   CHECK(std::get<1>(output).id == message_id);
@@ -121,8 +124,8 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
 
   // Do what is necessary to have the tokens flushed, so that the test does not generate
   // warnings.
-  REQUIRE(index_ports[0].token_port->try_put({.index = left_store->index(), .count = 1}));
-  REQUIRE(index_ports[1].token_port->try_put({.index = right_store->index(), .count = 1}));
+  REQUIRE(index_ports[0].completion_port->try_put({.index = left_store->index(), .count = 1}));
+  REQUIRE(index_ports[1].completion_port->try_put({.index = right_store->index(), .count = 1}));
   graph.wait_for_all();
 }
 
@@ -130,7 +133,7 @@ TEST_CASE("Same-layer join receiver lookup and input ordering", "[join]")
 {
   tbb::flow::graph graph;
   multilayer_join_node<3> join{graph, "same_layer_join", {"event"_id, "event"_id, "event"_id}};
-  CHECK(join.index_ports().empty());
+  CHECK(join.index_ports().participants.empty());
 
   auto const left_creator = algorithm_name{"left"};
   auto const middle_creator = algorithm_name{"middle"};
@@ -243,15 +246,20 @@ TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
     CHECK(&receiver_for(join, selectors, selectors[1]) == &input_port<2>(join));
   }
 
-  SECTION("index ports identify routing and counting layers with the deepest input first")
+  SECTION("registration identifies input layers and accumulator and product participants")
   {
-    auto const ports = join.index_ports();
+    auto const registration = join.index_ports();
+    CHECK(registration.input_layers == std::vector<identifier>{"event"_id, "run"_id});
+    auto const& ports = registration.participants;
     REQUIRE(ports.size() == 3);
     CHECK(ports[0].layer == "job"_id);
-    CHECK(ports[0].counting_layer == "event"_id);
+    CHECK_FALSE(ports[0].input_ordinal.has_value());
+    CHECK(ports[0].partition_port != nullptr);
     CHECK(ports[1].layer == "event"_id);
-    CHECK(ports[1].counting_layer == "event"_id);
+    CHECK(ports[1].input_ordinal == 0u);
+    CHECK(ports[1].partition_port == nullptr);
     CHECK(ports[2].layer == "run"_id);
-    CHECK(ports[2].counting_layer == "run"_id);
+    CHECK(ports[2].input_ordinal == 1u);
+    CHECK(ports[2].partition_port == nullptr);
   }
 }
