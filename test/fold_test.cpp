@@ -45,7 +45,6 @@
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <vector>
 
 using namespace phlex;
@@ -203,6 +202,52 @@ TEST_CASE("Multi-layer fold with parent and child inputs", "[graph][fold]")
           std::size_t{number_events} * number_subevents);
     std::ranges::sort(sums);
     CHECK(sums == expected_sums);
+  }
+  CHECK_FALSE(output.str().contains("Cached"));
+}
+
+TEST_CASE("Multi-layer fold with non-monotonic input depth order", "[graph][fold]")
+{
+  std::ostringstream output;
+  auto logger = test::use_ostream_logger(output);
+  {
+    std::vector<unsigned int> sums;
+    auto gen = experimental::layer_generator::make();
+    gen->add_layer("run", {.parent_layer = "job", .count = 2});
+    gen->add_layer("event", {.parent_layer = "run", .count = 2});
+    gen->add_layer("subevent", {.parent_layer = "event", .count = 2});
+
+    auto g = phlex::detail::framework_graph::without_driver("test");
+    g.add_driver(gen);
+    g.provide("provide_run_number", provide_number, concurrency::unlimited)
+      .output_product("input", "number", "run");
+    g.provide("provide_event_number", provide_number, concurrency::unlimited)
+      .output_product("input", "number", "event");
+    g.provide("provide_subevent_number", provide_number, concurrency::unlimited)
+      .output_product("input", "number", "subevent");
+
+    g.fold(
+       "add_three_layers",
+       [](unsigned int& sum, unsigned int event, unsigned int run, unsigned int subevent) {
+         sum += event + run + subevent;
+       },
+       concurrency::serial,
+       "run")
+      .input_family(product_selector{.layer = "event"},
+                    product_selector{.layer = "run"},
+                    product_selector{.layer = "subevent"});
+    g.observe(
+       "check_three_layer_sum",
+       [&sums](unsigned int sum) { sums.push_back(sum); },
+       concurrency::serial)
+      .input_family({.creator = "add_three_layers", .layer = "run"});
+
+    g.execute();
+
+    CHECK(g.execution_count("add_three_layers") == 8);
+    CHECK(g.execution_count("check_three_layer_sum") == 2);
+    std::ranges::sort(sums);
+    CHECK(sums == std::vector<unsigned int>{4u, 8u});
   }
   CHECK_FALSE(output.str().contains("Cached"));
 }
