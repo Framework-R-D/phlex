@@ -265,9 +265,6 @@ jobs:
       - name: Move trusted workflow tools outside the workspace
         run: mv "$GITHUB_WORKSPACE/workflow-tools" "$RUNNER_TEMP/workflow-tools"
 
-      - name: Move trusted workflow tools outside the workspace
-        run: mv "$GITHUB_WORKSPACE/workflow-tools" "$RUNNER_TEMP/workflow-tools"
-
       - name: Checkout reviewed source snapshot
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

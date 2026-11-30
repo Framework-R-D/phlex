@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -183,6 +186,50 @@ class WorkflowToolingTest(unittest.TestCase):
         self.assertIn(
             "$RUNNER_TEMP/workflow-tools/scripts/validate_clang_tidy_fixes.py", validation["run"]
         )
+
+    def test_clang_tidy_tool_relocation_executes_before_source_checkout(self):
+        """Exercise relocation without running the validator or selected source."""
+        workflow = yaml.safe_load((ROOT / ".github/workflows/clang-tidy-fix.yaml").read_text())
+        steps = workflow["jobs"]["apply_tidy_fixes"]["steps"]
+        tooling = next(
+            index
+            for index, step in enumerate(steps)
+            if step.get("with", {}).get("path") == "workflow-tools"
+        )
+        source = next(
+            index
+            for index, step in enumerate(steps)
+            if step.get("name") == "Checkout reviewed source snapshot"
+        )
+        with tempfile.TemporaryDirectory(prefix="clang-tidy-relocation-test-") as tmp:
+            root = Path(tmp)
+            workspace = root / "workspace"
+            runner_temp = root / "runner-temp"
+            validator = workspace / "workflow-tools/scripts/validate_clang_tidy_fixes.py"
+            validator.parent.mkdir(parents=True)
+            validator.write_text("sentinel only\n")
+            runner_temp.mkdir()
+            environment = {
+                "PATH": os.environ["PATH"],
+                "HOME": tmp,
+                "GITHUB_WORKSPACE": str(workspace),
+                "RUNNER_TEMP": str(runner_temp),
+            }
+            for step in steps[tooling + 1 : source]:
+                if "run" in step:
+                    subprocess.run(
+                        ["bash", "-e", "-c", step["run"]],
+                        cwd=workspace,
+                        env=environment,
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                    )
+            self.assertFalse((workspace / "workflow-tools").exists())
+            self.assertEqual(
+                (runner_temp / "workflow-tools/scripts/validate_clang_tidy_fixes.py").read_text(),
+                "sentinel only\n",
+            )
 
     def test_python_fix_checks_out_the_resolved_source_with_read_token(self):
         """Bind fix checkout identity to the validated immutable snapshot."""
