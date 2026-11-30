@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 import tomllib
@@ -37,6 +38,30 @@ class WorkflowToolingTest(unittest.TestCase):
         for name in ("prettier", "markdownlint-cli2"):
             with self.subTest(name=name):
                 self.assertRegex(npm[name], r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
+
+    def test_codeql_actions_share_one_immutable_release(self):
+        """Keep analysis and privileged SARIF publication on the same pinned release."""
+        references = set()
+        actions = set()
+        for path in (ROOT / ".github/workflows").iterdir():
+            if path.suffix not in {".yaml", ".yml"}:
+                continue
+            workflow = yaml.safe_load(path.read_text())
+            for job in workflow["jobs"].values():
+                for step in job.get("steps", []):
+                    uses = step.get("uses", "")
+                    if not uses.casefold().startswith("github/codeql-action/"):
+                        continue
+                    with self.subTest(workflow=path.name, uses=uses):
+                        match = re.fullmatch(
+                            r"(?i:github/codeql-action)/([^@\s]+)@([0-9a-f]{40})", uses
+                        )
+                        self.assertIsNotNone(match)
+                        if match:
+                            actions.add(match[1])
+                            references.add(match[2])
+        self.assertTrue({"init", "analyze", "upload-sarif"}.issubset(actions))
+        self.assertEqual(len(references), 1)
 
     def test_precommit_hooks_have_explicit_revisions(self):
         """Allow local hooks to update independently from the CI tool manifests."""

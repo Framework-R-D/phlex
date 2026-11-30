@@ -642,7 +642,7 @@ jobs:
       - name: Upload C++ CodeQL SARIF
         if: >-
           steps.current_source.outputs.is_current == 'true' && steps.validate_sarif.outputs.cpp_file != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: ${{ steps.validate_sarif.outputs.cpp_file }}
           category: cpp
@@ -684,7 +684,7 @@ jobs:
       - name: Upload Python CodeQL SARIF
         if: >-
           steps.current_source_python.outputs.is_current == 'true' && steps.validate_sarif.outputs.python_file != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: ${{ steps.validate_sarif.outputs.python_file }}
           category: python
@@ -726,7 +726,7 @@ jobs:
       - name: Upload Actions CodeQL SARIF
         if: >-
           steps.current_source_actions.outputs.is_current == 'true' && steps.validate_sarif.outputs.actions_file != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: ${{ steps.validate_sarif.outputs.actions_file }}
           category: actions
