@@ -11,6 +11,7 @@
 #include "persistence/ipersistence_writer.hpp"
 #include "persistence/navigation_catalog.hpp"
 #include "persistence/navigation_naming.hpp"
+#include "persistence/navigation_rows.hpp"
 #include "persistence/persistence_reader.hpp"
 #include "root_storage/root_descriptor.hpp"
 #include "root_storage/root_tfile.hpp"
@@ -1137,6 +1138,97 @@ TEST_CASE("storage_reader get_index: index maps are kept per file", "[form]")
         ids_of(second_cells));
   CHECK_THROWS_AS(reader.get_index(index_token_of(first_file, creator), "[event:3]", settings),
                   std::runtime_error);
+}
+
+TEST_CASE("Navigation rows: a sparse stream's rows come from the navigation table", "[form]")
+{
+  using namespace form::experimental::config;
+
+  std::string const file_name =
+    "navigation_rows_" + form::technology::to_string(technology) + ".root";
+  auto const* const type = &typeid(std::vector<int>);
+  std::vector<cell_index> const all_cells{
+    make_cell(1, 0), make_cell(1, 1), make_cell(2, 0), make_cell(2, 1)};
+  // The sparse stream writes only some of the cells the full stream writes.
+  std::vector<cell_index> const sparse_cells{make_cell(1, 1), make_cell(2, 0)};
+  auto const writes_sparse = [&sparse_cells](cell_index const& cell) {
+    return std::ranges::find(sparse_cells, cell.id, &cell_index::id) != sparse_cells.end();
+  };
+
+  auto const full_place = make_placement(file_name, "full", "prod", technology);
+  auto const sparse_place = make_placement(file_name, "sparse", "prod", technology);
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(tech_setting_config{});
+    writer->create_containers({{full_place, type}, {sparse_place, type}});
+    for (auto const& cell : all_cells) {
+      auto const payload = payload_of(cell);
+      writer->register_write(identity("full", "prod"), full_place, &payload, *type);
+      writer->commit_place(full_place, cell);
+      if (writes_sparse(cell)) {
+        writer->register_write(identity("sparse", "prod"), sparse_place, &payload, *type);
+        writer->commit_place(sparse_place, cell);
+      }
+    }
+    writer->finalize();
+  }
+
+  // The path a reader takes: the catalog locates the product for the cell's hierarchy, and the
+  // navigation table's layer columns plus the product's stream column give its rows.
+  storage_reader storage;
+  tech_setting_config const settings{};
+  auto const catalog = load_navigation_catalog(storage, file_name, {technology}, settings);
+  auto const& hierarchy = all_cells.front().hierarchy;
+  auto const column = [&](std::string const& table, std::string const& name) {
+    return storage.read_uint64_column(token{file_name, build_full_label(table, name), technology},
+                                      settings);
+  };
+  auto const rows_for = [&](std::string const& creator, cell_hierarchy const& cells_hierarchy) {
+    auto const& location = catalog.select(identity(creator, "prod"), cells_hierarchy);
+    std::vector<std::vector<std::uint64_t>> layers;
+    for (std::size_t position = 0; position != cells_hierarchy.layer_names.size(); ++position) {
+      layers.push_back(column(location.navigation_container,
+                              layer_column_name(cells_hierarchy.layer_names[position], position)));
+    }
+    return navigation_rows{location.navigation_container,
+                           layers,
+                           column(location.navigation_container, location.navigation_column)};
+  };
+  auto const full = rows_for("full", hierarchy);
+  auto const sparse = rows_for("sparse", hierarchy);
+  REQUIRE(full.cell_count() == all_cells.size());
+
+  auto const payload_at = [&](placement const& place, std::uint64_t const row) {
+    void const* raw = nullptr;
+    storage.read_container(
+      token{file_name, place.container_name(), technology, row}, &raw, *type, settings);
+    std::unique_ptr<std::vector<int> const> const payload{
+      static_cast<std::vector<int> const*>(raw)};
+    REQUIRE(payload != nullptr);
+    return *payload;
+  };
+
+  // The row the table gives for a cell is the row holding that cell's payload.
+  for (auto const& cell : all_cells) {
+    CAPTURE(cell.id);
+    auto const in_full = full.find(cell.layer_values);
+    REQUIRE(in_full.presence == cell_presence::present);
+    CHECK(payload_at(full_place, in_full.row) == payload_of(cell));
+
+    auto const in_sparse = sparse.find(cell.layer_values);
+    if (writes_sparse(cell)) {
+      REQUIRE(in_sparse.presence == cell_presence::present);
+      CHECK(payload_at(sparse_place, in_sparse.row) == payload_of(cell));
+    } else {
+      CHECK(in_sparse.presence == cell_presence::absent);
+    }
+  }
+
+  // A cell neither stream wrote is not in the table at all.
+  CHECK(sparse.find(make_cell(3, 0).layer_values).presence == cell_presence::not_in_table);
+
+  // A hierarchy that only shares the table's flattened key does not name its layer columns.
+  CHECK_THROWS(rows_for("full", cell_hierarchy{{"event_segment"}}));
 }
 
 TEST_CASE("persistence_writer: a cell written twice by one stream throws", "[form]")

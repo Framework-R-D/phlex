@@ -13,6 +13,7 @@
 #include "persistence/ipersistence_writer.hpp"
 #include "persistence/navigation_catalog.hpp"
 #include "persistence/navigation_naming.hpp"
+#include "persistence/navigation_rows.hpp"
 #include "persistence/persistence_reader.hpp"
 #include "persistence/persistence_writer.hpp"
 #include "phlex/model/type_id.hpp"
@@ -804,6 +805,51 @@ TEST_CASE("persistence_writer: register_write rejects a non-row-addressed backen
   int val = 42;
   CHECK_THROWS_AS(p->register_write(product_of("my_creator", "prod"), generic, &val, typeid(int)),
                   std::runtime_error);
+}
+
+TEST_CASE("navigation rows: a stream's row is found by the cell's layer values", "[form]")
+{
+  // Two layers, four cells; the stream wrote nothing for cell (0, 1).
+  navigation_rows const rows{
+    "nav_test_cells_event_segment", {{0, 0, 0, 1}, {0, 1, 2, 0}}, {0, invalid_row_id, 1, 2}};
+  using values = std::vector<std::uint64_t>;
+
+  CHECK(rows.layer_count() == 2);
+  CHECK(rows.cell_count() == 4);
+
+  CHECK(rows.find(values{0, 0}) == cell_row{.presence = cell_presence::present, .row = 0});
+  CHECK(rows.find(values{0, 2}) == cell_row{.presence = cell_presence::present, .row = 1});
+  CHECK(rows.find(values{1, 0}) == cell_row{.presence = cell_presence::present, .row = 2});
+
+  // The table has the cell, but this stream wrote nothing there: absent, with no row.
+  CHECK(rows.find(values{0, 1}) == cell_row{.presence = cell_presence::absent});
+  // The file has no such cell at all, which is a different answer.
+  CHECK(rows.find(values{1, 1}) == cell_row{.presence = cell_presence::not_in_table});
+}
+
+TEST_CASE("navigation rows: the job cell has no layers", "[form]")
+{
+  navigation_rows const rows{"nav_test_cells_job", {}, {0}};
+  CHECK(rows.layer_count() == 0);
+  CHECK(rows.cell_count() == 1);
+  CHECK(rows.find(std::vector<std::uint64_t>{}) ==
+        cell_row{.presence = cell_presence::present, .row = 0});
+}
+
+TEST_CASE("navigation rows: a malformed table or lookup is refused", "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+
+  CHECK_THROWS_WITH((navigation_rows{"t", {{0, 1}, {0}}, {0, 1}}),
+                    ContainsSubstring("different lengths"));
+  CHECK_THROWS_WITH((navigation_rows{"t", {{0, 0}, {1, 1}}, {0, 1}}),
+                    ContainsSubstring("lists cell (0, 1) more than once"));
+  // The job table can hold only one cell, since every job cell has the same (empty) values.
+  CHECK_THROWS_WITH((navigation_rows{"t", {}, {0, 1}}), ContainsSubstring("more than once"));
+
+  navigation_rows const rows{"t", {{0}, {0}}, {0}};
+  CHECK_THROWS_WITH(rows.find(std::vector<std::uint64_t>{0}),
+                    ContainsSubstring("has 2 layers, but cell (0) has 1"));
 }
 
 TEST_CASE("form::experimental::config tests", "[form]")
