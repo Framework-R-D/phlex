@@ -132,7 +132,10 @@ geometry and generates seeds beneath each eligible spill:
                    product_selector{.creator = "geometry", .layer = "job"});
 
 Inputs from sibling branches are not combined; see
-:doc:`product_selectors` for the ancestry rules.
+:doc:`product_selectors` for the ancestry rules. As for other multi-input
+algorithms, selecting layers that occur in opposite orders on different
+hierarchy paths, such as ``a`` and ``b`` on both ``/job/a/b`` and
+``/job/b/a``, fails graph construction with an ambiguous-configuration error.
 
 Algorithms downstream of an unfold may combine child-layer products with
 products from the parent or higher layers.

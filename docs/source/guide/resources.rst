@@ -155,6 +155,9 @@ Serialized resources
      convertible to ``token_type`` and be either a ``static`` member
      function or a ``const``-qualified member function.
      A ``token()`` that is neither is rejected by ``add_serialized_resource``.
+     This restriction applies only when Phlex calls ``token()``. When ``T*``
+     converts to ``token_type``, registration uses the resource address and
+     ignores ``token()``, so a non-const ``token()`` is accepted.
 
 Pooled resources
    The type supplies an input range through a ``static`` or
@@ -163,7 +166,11 @@ Pooled resources
    move-assignable, and constructible from the range's references.
 
    Phlex calls ``tokens()`` once during registration and copies the token
-   values into the pool. Temporary ranges and views are supported.
+   values into the pool. Each element reference is forwarded to construct its
+   token, so a range yielding rvalue references (for example, a move iterator
+   over a temporary container) moves from its elements, while lvalue references
+   are copied. Because ``tokens()`` is called on a const resource, elements
+   owned by the resource are copied. Temporary ranges and views are supported.
    Return explicit pointer values when tokens must refer to resource-owned
    objects: a range of objects instead supplies copied object values.
    An empty pool throws ``std::runtime_error`` during registration.
