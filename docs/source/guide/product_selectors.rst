@@ -1,6 +1,11 @@
 Product selectors
 =================
 
+.. note::
+
+   This page describes Phlex ``main``, which will be released as v0.5.
+   Phlex v0.4.3 may behave differently; see the ``v0.4.3`` tag for its code.
+
 An algorithm states which data products it receives with one
 ``phlex::product_selector`` per input, passed to ``input_family(...)``:
 
@@ -64,12 +69,62 @@ each selector must name a layer; otherwise registration fails with
 Products are delivered only from the layer the selector names.
 For products created by algorithms in the job, the layer is checked as
 products arrive, not when the graph is built.
-A selector that names the wrong layer therefore does not cause an error;
-the algorithm is simply never called.
+A selector that names the wrong layer can therefore leave an algorithm
+uncalled. Folds additionally validate their partition against the eligible
+input paths, and an incompatible partition causes graph construction to fail.
 (If no algorithm or provider can create a selected product at all, the job
 fails with ``No provider found for the following required products``.)
 If an algorithm unexpectedly does not run, check its layers, and run with
 ``SPDLOG_LEVEL=debug`` to see how its inputs were connected.
+
+Combining layers
+----------------
+
+Multi-input algorithms run in the deepest selected input layer, combining
+its products with products from the nearest matching ancestors.
+Each invocation requires a hierarchy path containing every selected input
+layer. Transforms place their outputs in this invocation layer.
+
+For example, on ``job -> run -> spill``, an algorithm selecting ``run`` and
+``spill`` inputs runs once per spill, reusing its run's product.
+
+Products from sibling branches are not combined. A separate ``job -> spill``
+branch cannot supply an invocation for that algorithm because it has no run
+ancestor. Products from same-named layers outside eligible paths are not
+delivered to the join. Selector order determines argument order independently
+of the layers' depths.
+
+If the selected layers occur in opposite orders on different hierarchy paths,
+such as ``job -> run -> spill`` and ``job -> spill -> run``, graph construction
+fails with an ambiguous-configuration error. Each selected layer is then the
+invocation layer on one path and an ancestor on the other.
+
+Fold partitions
+---------------
+
+A fold accumulates input products into one result per data cell in its
+*partition* layer. The accumulator is the first function parameter;
+selectors describe the remaining product parameters in declaration order.
+For example, this fold sums event-level values separately for each run:
+
+.. code-block:: cpp
+
+   m.fold("sum_events",
+          [](unsigned int& sum, unsigned int value) { sum += value; },
+          concurrency::serial,
+          "run")
+     .input_family(product_selector{.creator = "values", .layer = "event"});
+
+On ``job -> run -> event``, the fold function is called once per event,
+updating that run's accumulator. When the run is complete, the fold emits
+its result in the run layer. An existing eligible run with no events emits
+the initialized accumulator.
+
+For multiple inputs, folds follow the ancestry rules above and run in the
+deepest selected input layer. The partition must be a strict ancestor of
+invocation cells; it may also supply an ancestor input to the fold.
+Input selectors follow function-parameter order regardless of layer depth.
+Same-named cells outside the partition-constrained paths are excluded.
 
 Ambiguous selectors
 -------------------
@@ -79,9 +134,11 @@ suffix, creator or type would narrow the matches, the selector is ambiguous.
 Graph construction then fails with ``Ambiguous product selector -- see errors``.
 The preceding log messages list the candidates and name the field to add.
 Matching products that differ only in their layer are allowed.
-The algorithm then runs for every data cell that holds a matching product:
-only cells of the selector's layer if it names one, otherwise cells of any
-of those layers.
+For a single-input transform, observer or predicate, the algorithm runs for
+each data cell holding a matching product: only cells of the selector's layer
+if it names one, otherwise cells of any of those layers.
+Multi-input algorithms and folds also obey the ancestry and partition rules
+above.
 
 Providers are stricter.
 If a selector matches more than one explicit provider, graph construction

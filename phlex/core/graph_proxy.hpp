@@ -70,6 +70,13 @@ namespace phlex::detail {
     // reference is a false positive.
 
     /// @brief Registers a fold algorithm node.
+    ///
+    /// The accumulator is the first parameter of @p f. Input selectors correspond to
+    /// the remaining product parameters in declaration order.
+    /// Calls follow the deepest eligible input cells on a common ancestor chain.
+    /// The @p partition must be a strict ancestor of those cells, but may share a layer
+    /// with an ancestor input. Existing eligible partitions with no invocation cells
+    /// still emit their initialized accumulator.
     template <typename... InitArgs>
     auto fold(std::string_view name,
               is_fold_like auto f, // NOLINT(performance-unnecessary-value-param)
@@ -109,7 +116,10 @@ namespace phlex::detail {
     /// the value.
     ///
     /// Children are numbered from 0 for each parent and placed in @p destination_data_layer.
-    /// A parent may have no children.  All input selectors must name the same data layer.
+    /// A parent may have no children. All input selectors must name a data layer, but
+    /// may select different layers on a common ancestor chain. The deepest selected
+    /// input cell is the parent; higher-layer inputs come from its nearest matching
+    /// ancestors.
     ///
     /// @param name                    Algorithm name.
     /// @param pred                    Predicate: returns whether to create another child.
