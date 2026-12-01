@@ -382,7 +382,8 @@ namespace phlex::detail {
     using all_input_parameter_types = constructor_parameter_types<Object>;
 
     static constexpr auto num_inputs = std::tuple_size_v<all_input_parameter_types>;
-    static constexpr std::size_t num_outputs = number_output_objects<Unfold>;
+    static constexpr std::size_t num_outputs =
+      std::tuple_size_v<skip_first_type<return_type<Unfold>>>;
 
     static_assert(num_inputs > 0, "input_family requires at least one product selector.");
 

@@ -2,15 +2,11 @@ Unfolds
 =======
 
 An *unfold* generates a family of child data cells for a parent data cell,
-in a new, lower data layer, and populates each child with a data product
+in a new, lower data layer, and populates each child with data products
 created from the parent's input products: for example, the events contained
 in a spill, or the track seeds found in an event.
 The parent data cell is not modified.
 Downstream algorithms select the children's products in the child layer.
-
-In the current implementation each child receives exactly one data product.
-The design allows a generator to create several products per child, but
-returning a tuple of products is not supported yet.
 
 Registering an unfold
 ---------------------
@@ -57,7 +53,7 @@ For each parent data cell, Phlex:
 #. sets a running value to ``initial_value()``;
 #. while the predicate returns ``true`` for the running value, calls the
    generator, ``generate(value)``, which returns the next running value and
-   the product for a new child data cell.
+   the products for a new child data cell.
 
 Phlex deduces the unfolder's inputs from its constructor parameters, one
 per selector.
@@ -73,8 +69,43 @@ running value.
 
 The child layer does not need to be declared in the driver configuration;
 it is created by the unfold.
-Its products have the unfold's name as creator and the suffix given to
-``output_product_suffixes(...)``.
+Its products have the unfold's name as creator and the corresponding suffix
+given to ``output_product_suffixes(...)``.
+
+Generator return types
+----------------------
+
+The generator returns a ``std::pair`` or ``std::tuple`` whose first slot is
+the next running value (the iterator or cursor). Phlex passes that value to
+the predicate before creating the next child; it is not a data product.
+Every subsequent slot becomes one independently selectable product in the
+new child:
+
+* ``std::pair<Cursor, U>`` creates one product of type ``U``.
+* ``std::tuple<Cursor, U>`` creates one product of type ``U``.
+* ``std::tuple<Cursor, U, V, W>`` creates three products, of types ``U``,
+  ``V``, and ``W``.
+
+Supply one suffix per product, in return-slot order, excluding the cursor.
+For example, a generator returning a number and its square can use:
+
+.. code-block:: cpp
+
+   std::tuple<std::size_t, int, int> generate(std::size_t i) const
+   {
+     auto const n = values_[i];
+     return {i + 1, n, n * n};
+   }
+
+Register its outputs with ``output_product_suffixes("number", "squared")``.
+Downstream algorithms can select either product by its suffix in the child
+layer.
+
+Nested tuples are not flattened: both
+``std::pair<Cursor, std::tuple<U, V>>`` and
+``std::tuple<Cursor, std::tuple<U, V>>`` create one tuple-valued product,
+not two separate products. That product requires one suffix and is consumed
+as a ``std::tuple<U, V>``.
 
 Behaviour to be aware of
 ------------------------
