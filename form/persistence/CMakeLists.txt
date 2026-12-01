@@ -4,6 +4,7 @@
 add_library(
   persistence
   navigation_catalog.cpp
+  navigation_rows.cpp
   persistence_reader.cpp
   persistence_writer.cpp
   persistence_utils.cpp
