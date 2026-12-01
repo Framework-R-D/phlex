@@ -22,6 +22,7 @@
 #include <oneapi/tbb/flow_graph.h>
 
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -60,9 +61,10 @@ namespace {
       return *products_[phlex::detail::port_index_for(input(), input_product)];
     }
 
-    phlex::detail::join_registration index_ports_for() override
+    phlex::detail::join_registration make_join_registration() override
     {
-      phlex::detail::join_registration result{.input_layers = layers(), .participants = {}};
+      phlex::detail::join_registration result{
+        .name = name(), .input_layers = layers(), .participants = {}};
       for (std::size_t i = 0; i != input().size(); ++i) {
         result.participants.push_back({.layer = layers()[i],
                                        .index_port = &indices_,
@@ -227,7 +229,7 @@ TEST_CASE("consumer checks layers and accepted cell paths", "[core][consumer]")
   SECTION("Unset acceptance allows every matching layer") {}
   SECTION("Empty acceptance rejects every cell")
   {
-    auto registration = consumer.index_ports();
+    auto registration = consumer.join_registration();
     REQUIRE(registration.participants[0].accept_cells);
     registration.participants[0].accept_cells({});
     accepts_run = false;
@@ -235,7 +237,7 @@ TEST_CASE("consumer checks layers and accepted cell paths", "[core][consumer]")
   }
   SECTION("Configured acceptance excludes same-named foreign paths")
   {
-    auto registration = consumer.index_ports();
+    auto registration = consumer.join_registration();
     REQUIRE(registration.participants[0].accept_cells);
     // Include the wrong-layer hash too: membership must not bypass the layer check.
     registration.participants[0].accept_cells({run->layer_hash(), spill->layer_hash()});
@@ -281,10 +283,10 @@ TEST_CASE("consumer shares acceptance across registrations and ports per input",
   auto& left = consumer.port(consumer.input()[0]);
   auto& left_again = consumer.port(consumer.input()[0]);
   auto& right = consumer.port(consumer.input()[1]);
-  auto first = consumer.index_ports();
+  auto first = consumer.join_registration();
   first.participants[0].accept_cells({});
   first.participants[1].accept_cells({run->layer_hash()});
-  auto second = consumer.index_ports();
+  auto second = consumer.join_registration();
 
   REQUIRE(left.try_put({.store = store, .id = 1}));
   REQUIRE(left_again.try_put({.store = store, .id = 2}));

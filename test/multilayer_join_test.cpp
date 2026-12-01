@@ -94,7 +94,8 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
   graph.wait_for_all();
   CHECK_FALSE(sink.try_get(output));
 
-  auto registration = join.index_ports();
+  auto registration = join.make_join_registration("multilayer_join_test");
+  CHECK(registration.name == node_name{"multilayer_join_test"});
   CHECK(registration.input_layers == std::vector<identifier>{"left_layer", "right_layer"});
   auto const& index_ports = registration.participants;
   REQUIRE(index_ports.size() == 2u);
@@ -133,7 +134,9 @@ TEST_CASE("Same-layer join receiver lookup and input ordering", "[join]")
 {
   tbb::flow::graph graph;
   multilayer_join_node<3> join{graph, "same_layer_join", {"event"_id, "event"_id, "event"_id}};
-  CHECK(join.index_ports().participants.empty());
+  auto const registration = join.make_join_registration("same_layer_join");
+  CHECK(registration.name == node_name{"same_layer_join"});
+  CHECK(registration.participants.empty());
 
   auto const left_creator = node_name{"left"};
   auto const middle_creator = node_name{"middle"};
@@ -179,6 +182,15 @@ TEST_CASE("Same-layer join receiver lookup and input ordering", "[join]")
     CHECK_THROWS_AS(receiver_for<3>(join, selectors, {.creator = "missing"_id}),
                     std::runtime_error);
   }
+}
+
+TEST_CASE("Single-input registration retains its name without join participants", "[join]")
+{
+  auto const name = node_name{"plugin:single_input"};
+  auto const registration = internal::no_join::make_join_registration(name);
+  CHECK(registration.name == name);
+  CHECK(registration.input_layers.empty());
+  CHECK(registration.participants.empty());
 }
 
 TEST_CASE("Same-layer joins match message IDs rather than arrival order", "[join]")
@@ -248,7 +260,8 @@ TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
 
   SECTION("registration identifies input layers and accumulator and product participants")
   {
-    auto const registration = join.index_ports();
+    auto const registration = join.make_join_registration(name);
+    CHECK(registration.name == name);
     CHECK(registration.input_layers == std::vector<identifier>{"event"_id, "run"_id});
     auto const& ports = registration.participants;
     REQUIRE(ports.size() == 3);
