@@ -129,9 +129,9 @@ namespace phlex::detail {
     // The partition constrains the product-driven invocation domain. Its initialization
     // connection remains separate from the accumulator's per-invocation index receiver.
     // Ancestor data repeaters and the accumulator complete against the same invocations.
-    join_registration index_ports()
+    join_registration make_join_registration(phlex::experimental::node_name const& name)
     {
-      join_registration result{.input_layers = layers_, .participants = {}};
+      join_registration result{.name = name, .input_layers = layers_, .participants = {}};
       result.participants.reserve(1 + repeaters_.size()); // +1 for the result repeater
       result.participants.push_back({.layer = partition_layer_,
                                      .index_port = &result_repeater_.index_port(),
