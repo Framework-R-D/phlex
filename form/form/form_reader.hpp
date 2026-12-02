@@ -3,6 +3,7 @@
 #ifndef FORM_FORM_FORM_READER_HPP
 #define FORM_FORM_FORM_READER_HPP
 
+#include "core/cell_index.hpp"
 #include "form/config.hpp"
 #include "form/product_with_name.hpp"
 #include "persistence/ipersistence_reader.hpp"
@@ -21,9 +22,16 @@ namespace form::experimental {
                           config::tech_setting_config const& tech_config);
     ~form_reader_interface() = default;
 
+    /// Reads the product using the legacy index-based lookup.
     void read(std::string const& creator,
               std::string const& stage,
               std::string const& segment_id,
+              product_with_name& product);
+
+    /// Reads the product using the navigation-based lookup.
+    void read(std::string const& creator,
+              std::string const& stage,
+              form::detail::experimental::cell_index const& cell,
               product_with_name& product);
 
     void prime(std::string const& creator,

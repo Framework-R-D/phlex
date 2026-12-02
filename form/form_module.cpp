@@ -9,12 +9,12 @@
 // need to set up the build system to find these headers
 #include "core/cell_index.hpp"
 #include "core/technology.hpp"
+#include "form/cell_conversion.hpp"
 #include "form/config.hpp"
 #include "form/form_writer.hpp"
 
 #include <algorithm>
 #include <cassert>
-#include <cstdint>
 #include <exception>
 #include <format>
 #include <iostream>
@@ -25,23 +25,6 @@
 #include <vector>
 
 namespace {
-
-  form::detail::experimental::cell_index to_cell_index(phlex::data_cell_index const& index)
-  {
-    form::detail::experimental::cell_index cell;
-    cell.id = index.to_string();
-
-    // The job root has no parent and is not a data layer.
-    for (auto const* node = &index; node->has_parent(); node = node->parent().get()) {
-      cell.hierarchy.layer_names.push_back(node->layer_name().trans_get_string());
-      cell.layer_values.push_back(static_cast<std::uint64_t>(node->number()));
-    }
-    // Reverse to outermost-first layer order.
-    std::ranges::reverse(cell.hierarchy.layer_names);
-    std::ranges::reverse(cell.layer_values);
-
-    return cell;
-  }
 
   // Add an output's products, rejecting duplicate (product, file, technology) entries.
   void add_output(form::experimental::config::item_config& output_cfg,
@@ -150,7 +133,7 @@ namespace {
       auto const& creator = store.source();
       auto const& stage = store.stage().trans_get_string();
 
-      auto const cell = to_cell_index(*store.index());
+      auto const cell = form::experimental::to_cell_index(*store.index());
 
       std::cout << "\n=== form_output_module::save_data_products ===\n";
       std::cout << "Creator: " << creator.to_string() << "\n";

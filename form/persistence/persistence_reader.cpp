@@ -2,9 +2,13 @@
 
 #include "persistence_reader.hpp"
 
+#include "core/cell_index.hpp"
 #include "core/container_naming.hpp"
+#include "core/product_identity.hpp"
 #include "core/technology.hpp"
 #include "core/token.hpp"
+#include "navigation_catalog.hpp"
+#include "navigation_rows.hpp"
 #include "persistence/ipersistence_reader.hpp"
 #include "persistence_utils.hpp"
 #include "storage/descriptor.hpp"
@@ -16,6 +20,7 @@
 #include <stdexcept>
 #include <string>
 #include <typeinfo>
+#include <utility>
 #include <vector>
 
 using namespace form::detail::experimental;
@@ -58,22 +63,30 @@ void persistence_reader::read(std::string const& creator,
   store_reader_->read_container(*token, data, type, tech_settings_);
 }
 
+void persistence_reader::read(std::string const& creator,
+                              std::string const& stage,
+                              std::string const& label,
+                              cell_index const& cell,
+                              void const** data,
+                              std::type_info const& type)
+{
+  auto const token =
+    navigate(product_identity{.creator = creator, .stage = stage, .label = label}, cell);
+  store_reader_->read_container(token, data, type, tech_settings_);
+}
+
 void persistence_reader::prime(std::string const& creator,
                                std::string const& stage,
                                std::string const& label,
                                std::type_info const& type)
 {
-  auto const config_item = find_config_item(config_items_, label);
-
-  if (!config_item) {
-    error("No configuration found for product: " + label + " from creator: " + creator);
+  // Prime the locations selected by the navigation catalog.
+  product_identity const product{.creator = creator, .stage = stage, .label = label};
+  auto const file_name = file_of(product);
+  for (auto const& location : catalog_of(file_name).read_locations(product)) {
+    store_reader_->prime(
+      token{file_name, location.container_name, location.technology}, type, tech_settings_);
   }
-  auto const file_technology = technology_for_product(config_item->file_name, label);
-
-  std::string const full_label =
-    build_full_label(build_row_space_name(file_technology, creator, stage), label);
-  store_reader_->prime(
-    token{config_item->file_name, full_label, file_technology}, type, tech_settings_);
 }
 
 std::vector<std::string> persistence_reader::list_indices(std::string const& creator,
@@ -112,6 +125,64 @@ std::unique_ptr<token> persistence_reader::get_token(std::string const& creator,
   std::uint64_t const row_id = store_reader_->get_index(
     token{config_item->file_name, index_label, file_technology}, id, tech_settings_);
   return std::make_unique<token>(config_item->file_name, full_label, file_technology, row_id);
+}
+
+std::string persistence_reader::file_of(product_identity const& product) const
+{
+  auto const config_item = find_config_item(config_items_, product.label);
+  if (!config_item) {
+    error("No configuration found for product: " + product.label +
+          " from creator: " + product.creator);
+  }
+  return config_item->file_name;
+}
+
+token persistence_reader::navigate(product_identity const& product, cell_index const& cell)
+{
+  auto const file_name = file_of(product);
+  if (!cell.consistent()) {
+    error("data cell " + cell.id + " has " + std::to_string(cell.hierarchy.layer_names.size()) +
+          " layer names but " + std::to_string(cell.layer_values.size()) + " layer values");
+  }
+
+  auto const& location = catalog_of(file_name).select(product, cell.hierarchy);
+  auto const found = rows_of(file_name, location, cell.hierarchy).find(cell.layer_values);
+
+  if (found.presence == cell_presence::present) {
+    return token{file_name, location.container_name, location.technology, found.row};
+  }
+  auto const reason = found.presence == cell_presence::absent
+                        ? "records the cell, but the product's stream wrote nothing there"
+                        : "does not record the cell";
+  error("Cannot read product '" + product.label + "' from creator '" + product.creator +
+        "' at stage '" + product.stage + "' for data cell " + cell.id + " in file '" + file_name +
+        "': navigation table '" + location.navigation_container + "' " + reason);
+}
+
+navigation_catalog const& persistence_reader::catalog_of(std::string const& file_name)
+{
+  if (auto const known = catalogs_.find(file_name); known != catalogs_.end()) {
+    return known->second;
+  }
+  auto catalog =
+    load_navigation_catalog(*store_reader_, file_name, technologies_of(file_name), tech_settings_);
+  return catalogs_.emplace(file_name, std::move(catalog)).first->second;
+}
+
+navigation_rows const& persistence_reader::rows_of(std::string const& file_name,
+                                                   product_location const& location,
+                                                   cell_hierarchy const& hierarchy)
+{
+  rows_key key{.file_name = file_name,
+               .technology = location.technology,
+               .navigation_container = location.navigation_container,
+               .navigation_column = location.navigation_column,
+               .hierarchy = hierarchy};
+  if (auto const known = rows_.find(key); known != rows_.end()) {
+    return known->second;
+  }
+  auto rows = load_navigation_rows(*store_reader_, file_name, location, hierarchy, tech_settings_);
+  return rows_.emplace(std::move(key), std::move(rows)).first->second;
 }
 
 std::vector<form::technology::id> const& persistence_reader::technologies_of(
@@ -160,7 +231,7 @@ form::technology::id persistence_reader::technology_for_product(std::string cons
     names += form::technology::on_disk_token(technology);
   }
 
-  // TODO: Resolve the product's storage technology through read-aware navigation.
+  // The index-based path reads single-technology files only; navigation reads choose per product.
   error("FORM: file '" + file_name + "' contains multiple storage technologies (" + names +
         "); cannot determine the storage technology for product '" + label + "'");
 }

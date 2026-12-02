@@ -3,6 +3,8 @@
 #ifndef FORM_PERSISTENCE_IPERSISTENCE_READER_HPP
 #define FORM_PERSISTENCE_IPERSISTENCE_READER_HPP
 
+#include "core/cell_index.hpp"
+
 #include <map>
 #include <memory>
 #include <string>
@@ -26,10 +28,19 @@ namespace form::detail::experimental {
 
     virtual void configure(form::experimental::config::item_config const& config_items) = 0;
 
+    /// Reads the product using the legacy index-based lookup.
     virtual void read(std::string const& creator,
                       std::string const& stage,
                       std::string const& label,
                       std::string const& id,
+                      void const** data,
+                      std::type_info const& type) = 0;
+
+    /// Reads the product using navigation-based lookup.
+    virtual void read(std::string const& creator,
+                      std::string const& stage,
+                      std::string const& label,
+                      cell_index const& cell,
                       void const** data,
                       std::type_info const& type) = 0;
 

@@ -3,6 +3,8 @@
 #ifndef FORM_PERSISTENCE_NAVIGATION_ROWS_HPP
 #define FORM_PERSISTENCE_NAVIGATION_ROWS_HPP
 
+#include "core/cell_index.hpp"
+#include "navigation_catalog.hpp"
 #include "storage/istorage.hpp"
 
 #include <cstddef>
@@ -57,6 +59,15 @@ namespace form::detail::experimental {
     std::size_t layer_count_;
     std::map<std::vector<std::uint64_t>, std::uint64_t> rows_;
   };
+
+  /// Reads the navigation rows for the given location and hierarchy. Throws an exception
+  /// identifying the table and column if a required column cannot be read.
+  navigation_rows load_navigation_rows(
+    i_storage_reader& storage,
+    std::string const& file_name,
+    product_location const& location,
+    cell_hierarchy const& hierarchy,
+    form::experimental::config::tech_setting_config const& settings);
 
 } // namespace form::detail::experimental
 

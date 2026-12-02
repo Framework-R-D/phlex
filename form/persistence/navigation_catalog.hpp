@@ -66,6 +66,10 @@ namespace form::detail::experimental {
     /// within a hierarchy, or if the technology has already been added.
     void add(form::technology::id technology, product_dictionary const& dictionary);
 
+    /// Records that a technology's dictionary could not be read. Its products are not located,
+    /// and a product that is not found names it, since the product may have been there.
+    void add_unreadable(form::technology::id technology, std::string reason);
+
     /// All locations of the product, unique per (technology, hierarchy); empty if none.
     std::vector<product_location> const& locations(product_identity const& key) const;
 
@@ -74,10 +78,17 @@ namespace form::detail::experimental {
     product_location const& select(product_identity const& key,
                                    cell_hierarchy const& hierarchy) const;
 
+    /// For each hierarchy holding the product, the location select() reads it from. Throws if the
+    /// file holds no such product.
+    std::vector<product_location> read_locations(product_identity const& key) const;
+
   private:
+    [[noreturn]] void missing(product_identity const& key, std::string const& where) const;
+
     std::string file_name_;
     std::set<form::technology::id> technologies_;
     std::map<product_identity, std::vector<product_location>> locations_;
+    std::map<form::technology::id, std::string> unreadable_;
   };
 
   /// Reads one technology's product dictionary from a file. Throws, naming the technology, if the
@@ -89,6 +100,7 @@ namespace form::detail::experimental {
     form::experimental::config::tech_setting_config const& settings);
 
   /// Builds a file's catalog from the dictionaries of the technologies its descriptor lists.
+  /// Unreadable dictionaries are recorded; malformed dictionaries still cause an error.
   navigation_catalog load_navigation_catalog(
     i_storage_reader& storage,
     std::string const& file_name,

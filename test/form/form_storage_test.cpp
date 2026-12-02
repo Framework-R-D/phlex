@@ -922,20 +922,28 @@ TEST_CASE("Persistence read: a descriptor naming several technologies is valid",
     return reader;
   };
 
-  // Per-product technology selection is not yet implemented.
+  using Catch::Matchers::ContainsSubstring;
+  // prime() does not refuse several technologies; it looks the product up in their dictionaries.
+  // This file has none, so the product is not found and both dictionaries are named.
   auto const both = reader_for("persistence_desc_multi_tech_" + suffix,
                                {{version_key, std::string{form_layout_version}},
                                 {technologies_key, "root_ttree,root_rntuple"}});
+  auto const ttree_dictionary = navigation_dictionary_name(form::technology::root_ttree);
+  auto const rntuple_dictionary = navigation_dictionary_name(form::technology::root_rntuple);
   CHECK_THROWS_WITH(both->prime("any_creator", test_stage, "prod", typeid(int)),
-                    Catch::Matchers::ContainsSubstring("multiple storage technologies") &&
-                      Catch::Matchers::ContainsSubstring("product 'prod'"));
+                    ContainsSubstring("holds no product 'prod'") &&
+                      ContainsSubstring(ttree_dictionary) && ContainsSubstring(rntuple_dictionary));
+  // The index-based path still reads single-technology files only.
+  void const* raw = nullptr;
+  CHECK_THROWS_WITH(both->read("any_creator", test_stage, "prod", "[]", &raw, typeid(int)),
+                    ContainsSubstring("multiple storage technologies"));
 
   // Multiple technologies do not bypass layout version validation.
   auto const future =
     reader_for("persistence_desc_multi_future_" + suffix,
                {{version_key, "99.0"}, {technologies_key, "root_ttree,root_rntuple"}});
   CHECK_THROWS_WITH(future->prime("any_creator", test_stage, "prod", typeid(int)),
-                    Catch::Matchers::ContainsSubstring("layout version"));
+                    ContainsSubstring("layout version"));
 }
 
 TEST_CASE("Persistence round-trip: every listed cell reads back its own payload", "[form]")
@@ -1230,6 +1238,297 @@ TEST_CASE("Navigation rows: a sparse stream's rows come from the navigation tabl
   // A hierarchy that only shares the table's flattened key does not name its layer columns.
   CHECK_THROWS(rows_for("full", cell_hierarchy{{"event_segment"}}));
 }
+
+namespace {
+  std::unique_ptr<i_persistence_reader> reader_of(std::string const& file_name,
+                                                  std::vector<std::string> const& labels)
+  {
+    form::experimental::config::item_config cfg;
+    for (auto const& label : labels) {
+      cfg.add_item(label, file_name, form::technology::id{});
+    }
+    auto reader = create_persistence_reader();
+    REQUIRE(reader != nullptr);
+    reader->configure(cfg);
+    reader->configure_tech_settings(form::experimental::config::tech_setting_config{});
+    return reader;
+  }
+
+  std::vector<int> take_payload(void const* raw)
+  {
+    std::unique_ptr<std::vector<int> const> const payload{
+      static_cast<std::vector<int> const*>(raw)};
+    REQUIRE(payload != nullptr);
+    return *payload;
+  }
+
+  std::vector<int> read_through_navigation(i_persistence_reader& reader,
+                                           product_identity const& product,
+                                           cell_index const& cell)
+  {
+    void const* raw = nullptr;
+    reader.read(
+      product.creator, product.stage, product.label, cell, &raw, typeid(std::vector<int>));
+    return take_payload(raw);
+  }
+
+  std::vector<int> read_through_index(i_persistence_reader& reader,
+                                      product_identity const& product,
+                                      std::string const& id)
+  {
+    void const* raw = nullptr;
+    reader.read(product.creator, product.stage, product.label, id, &raw, typeid(std::vector<int>));
+    return take_payload(raw);
+  }
+}
+
+TEST_CASE("Navigation read: every cell reads back its own payload, as through the index", "[form]")
+{
+  std::string const file_name =
+    "navigation_read_" + form::technology::to_string(technology) + ".root";
+  std::string const creator = "navigation_creator";
+  std::vector<cell_index> const cells{make_cell(3, 1), make_cell(1, 2), make_cell(2, 0)};
+  write_cells(file_name, creator, cells);
+
+  auto const reader = reader_of(file_name, {"prod"});
+  auto const prod = identity(creator, "prod");
+  // Two passes: the first loads the navigation tables, the second reads from what was loaded.
+  for (int pass = 0; pass != 2; ++pass) {
+    for (auto const& cell : cells) {
+      CAPTURE(pass, cell.id);
+      CHECK(read_through_navigation(*reader, prod, cell) == payload_of(cell));
+      // The index path still reads the same payload alongside navigation.
+      CHECK(read_through_index(*reader, prod, cell.id) == payload_of(cell));
+    }
+  }
+}
+
+TEST_CASE("Navigation read: a product is resolved by creator, stage and label", "[form]")
+{
+  using namespace form::experimental::config;
+
+  std::string const file_name =
+    "navigation_read_identity_" + form::technology::to_string(technology) + ".root";
+  auto const* const type = &typeid(std::vector<int>);
+  // Every stream writes a product labelled "hits"; only its creator and stage tell them apart.
+  std::vector<product_identity> const streams{identity("tracker", "hits", "stage1"),
+                                              identity("tracker", "hits", "stage2"),
+                                              identity("shower", "hits", "stage1")};
+  std::vector<std::uint64_t> const events{1, 2};
+  auto const payload = [](std::size_t stream, std::uint64_t event) {
+    return std::vector<int>{static_cast<int>(stream), static_cast<int>(event)};
+  };
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(tech_setting_config{});
+    for (auto const& stream : streams) {
+      writer->create_containers(
+        {{make_placement(file_name, stream.creator, "hits", technology, stream.stage), type}});
+    }
+    for (std::size_t s = 0; s != streams.size(); ++s) {
+      auto const place =
+        make_placement(file_name, streams[s].creator, "hits", technology, streams[s].stage);
+      for (auto const event : events) {
+        auto const data = payload(s, event);
+        writer->register_write(streams[s], place, &data, *type);
+        writer->commit_place(place, make_cell(event, 0));
+      }
+    }
+    writer->finalize();
+  }
+
+  auto const reader = reader_of(file_name, {"hits"});
+  for (std::size_t s = 0; s != streams.size(); ++s) {
+    for (auto const event : events) {
+      CAPTURE(streams[s].creator, streams[s].stage, event);
+      CHECK(read_through_navigation(*reader, streams[s], make_cell(event, 0)) == payload(s, event));
+    }
+  }
+
+  // A configured label does not stand in for a product the file does not hold.
+  using Catch::Matchers::ContainsSubstring;
+  CHECK_THROWS_WITH(
+    read_through_navigation(*reader, identity("vertexer", "hits", "stage1"), make_cell(1, 0)),
+    ContainsSubstring("holds no product 'hits' from creator 'vertexer'"));
+  CHECK_THROWS_WITH(
+    read_through_navigation(*reader, identity("tracker", "hits", "stage3"), make_cell(1, 0)),
+    ContainsSubstring("at stage 'stage3'"));
+  // The product must still be configured.
+  CHECK_THROWS_WITH(
+    read_through_navigation(*reader, identity("tracker", "tracks", "stage1"), make_cell(1, 0)),
+    ContainsSubstring("No configuration found for product: tracks"));
+}
+
+TEST_CASE("Navigation read: an absent or unrecorded cell is refused, not read", "[form]")
+{
+  using namespace form::experimental::config;
+  using Catch::Matchers::ContainsSubstring;
+
+  std::string const file_name =
+    "navigation_read_sparse_" + form::technology::to_string(technology) + ".root";
+  auto const* const type = &typeid(std::vector<int>);
+  std::vector<cell_index> const all_cells{make_cell(1, 0), make_cell(1, 1), make_cell(2, 0)};
+  auto const full_place = make_placement(file_name, "full", "prod", technology);
+  auto const sparse_place = make_placement(file_name, "sparse", "prod", technology);
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(tech_setting_config{});
+    writer->create_containers({{full_place, type}, {sparse_place, type}});
+    for (auto const& cell : all_cells) {
+      auto const payload = payload_of(cell);
+      writer->register_write(identity("full", "prod"), full_place, &payload, *type);
+      writer->commit_place(full_place, cell);
+      // The sparse stream writes only the middle cell.
+      if (cell.id == all_cells[1].id) {
+        writer->register_write(identity("sparse", "prod"), sparse_place, &payload, *type);
+        writer->commit_place(sparse_place, cell);
+      }
+    }
+    writer->finalize();
+  }
+
+  auto const reader = reader_of(file_name, {"prod"});
+  auto const full = identity("full", "prod");
+  auto const sparse = identity("sparse", "prod");
+
+  CHECK(read_through_navigation(*reader, sparse, all_cells[1]) == payload_of(all_cells[1]));
+  // Absent: the table records the cell, but the sparse stream wrote nothing there.
+  CHECK_THROWS_WITH(read_through_navigation(*reader, sparse, all_cells[0]),
+                    ContainsSubstring("for data cell " + all_cells[0].id) &&
+                      ContainsSubstring("stream wrote nothing there"));
+  // Not in table: no stream wrote the cell.
+  CHECK_THROWS_WITH(read_through_navigation(*reader, full, make_cell(3, 0)),
+                    ContainsSubstring("does not record the cell"));
+  // A refused cell does not disturb later reads.
+  for (auto const& cell : all_cells) {
+    CHECK(read_through_navigation(*reader, full, cell) == payload_of(cell));
+  }
+
+  // A cell whose layer names and values disagree is refused before any lookup.
+  cell_index const inconsistent{
+    .id = "[event:1]", .hierarchy = {{"event", "segment"}}, .layer_values = {1}};
+  CHECK_THROWS_WITH(read_through_navigation(*reader, full, inconsistent),
+                    ContainsSubstring("layer names but"));
+  // A hierarchy sharing only the table's flattened key cannot read its layer columns.
+  cell_index const flattened{
+    .id = "[event_segment:1]", .hierarchy = {{"event_segment"}}, .layer_values = {1}};
+  CHECK_THROWS_WITH(read_through_navigation(*reader, full, flattened),
+                    ContainsSubstring("cannot read column 'event_segment'"));
+}
+
+TEST_CASE("Navigation read: one product at the job, [event] and [event, segment] hierarchies",
+          "[form]")
+{
+  std::string const file_name =
+    "navigation_read_hierarchies_" + form::technology::to_string(technology) + ".root";
+  auto const place = make_placement(file_name, "tracker", "hits", technology);
+  cell_index const job_cell{.id = "[]", .hierarchy = {}, .layer_values = {}};
+  std::vector<cell_index> const cells{
+    job_cell, event_cell(1), make_cell(1, 0), event_cell(2), make_cell(1, 1)};
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(form::experimental::config::tech_setting_config{});
+    writer->create_containers({{place, &typeid(std::vector<int>)}});
+    for (auto const& cell : cells) {
+      auto const payload = payload_of(cell);
+      writer->register_write(
+        identity("tracker", "hits"), place, &payload, typeid(std::vector<int>));
+      writer->commit_place(place, cell);
+    }
+    writer->finalize();
+  }
+
+  // Each hierarchy has its own navigation table, but all of them locate rows of one container.
+  auto const reader = reader_of(file_name, {"hits"});
+  for (auto const& cell : cells) {
+    CAPTURE(cell.id);
+    CHECK(read_through_navigation(*reader, identity("tracker", "hits"), cell) == payload_of(cell));
+  }
+}
+
+#ifdef USE_RNTUPLE_STORAGE
+TEST_CASE("Navigation read: a product held by TTree and RNTuple is read from RNTuple", "[form]")
+{
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  std::string const file_name =
+    "navigation_read_mixed_" + form::technology::to_string(technology) + ".root";
+  auto const* const type = &typeid(std::vector<int>);
+  auto const ttree_hits = make_placement(file_name, "tracker", "hits", root_ttree);
+  auto const ttree_tracks = make_placement(file_name, "tracker", "tracks", root_ttree);
+  auto const rntuple_hits = make_placement(file_name, "tracker", "hits", root_rntuple);
+  // Distinct payloads show which technology a read came from.
+  std::vector<int> const hits_in_ttree{1};
+  std::vector<int> const tracks_in_ttree{2};
+  std::vector<int> const hits_in_rntuple{3};
+  auto const cell = event_cell(1);
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(form::experimental::config::tech_setting_config{});
+    writer->create_containers({{ttree_hits, type}, {ttree_tracks, type}, {rntuple_hits, type}});
+    writer->register_write(identity("tracker", "hits"), ttree_hits, &hits_in_ttree, *type);
+    writer->register_write(identity("tracker", "tracks"), ttree_tracks, &tracks_in_ttree, *type);
+    writer->commit_place(ttree_hits, cell);
+    writer->register_write(identity("tracker", "hits"), rntuple_hits, &hits_in_rntuple, *type);
+    writer->commit_place(rntuple_hits, cell);
+    writer->finalize();
+  }
+
+  using Catch::Matchers::ContainsSubstring;
+  auto const reader = reader_of(file_name, {"hits", "tracks", "showers"});
+  // prime() accepts the file and primes the locations the reads below use.
+  CHECK_NOTHROW(reader->prime("tracker", test_stage, "hits", *type));
+  CHECK_NOTHROW(reader->prime("tracker", test_stage, "tracks", *type));
+  // A configured product the file does not hold is refused at setup, by name.
+  CHECK_THROWS_WITH(reader->prime("tracker", test_stage, "showers", *type),
+                    ContainsSubstring("holds no product 'showers'"));
+
+  CHECK(read_through_navigation(*reader, identity("tracker", "hits"), cell) == hits_in_rntuple);
+  CHECK(read_through_navigation(*reader, identity("tracker", "tracks"), cell) == tracks_in_ttree);
+
+  // The index path cannot choose a technology per product, so only navigation reads this file.
+  CHECK_THROWS_WITH(read_through_index(*reader, identity("tracker", "hits"), cell.id),
+                    ContainsSubstring("multiple storage technologies"));
+}
+
+TEST_CASE("Navigation read: a technology without a readable dictionary does not block another",
+          "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  std::string const file_name =
+    "navigation_read_unused_tech_" + form::technology::to_string(technology) + ".root";
+  auto const* const type = &typeid(std::vector<int>);
+  // Both technologies are planned, so the descriptor lists both, but only RNTuple is written:
+  // the file has no TTree product dictionary.
+  auto const ttree_tracks = make_placement(file_name, "tracker", "tracks", root_ttree);
+  auto const rntuple_hits = make_placement(file_name, "tracker", "hits", root_rntuple);
+  std::vector<int> const hits{7};
+  auto const cell = event_cell(1);
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(form::experimental::config::tech_setting_config{});
+    writer->create_containers({{ttree_tracks, type}, {rntuple_hits, type}});
+    writer->register_write(identity("tracker", "hits"), rntuple_hits, &hits, *type);
+    writer->commit_place(rntuple_hits, cell);
+    writer->finalize();
+  }
+
+  auto const reader = reader_of(file_name, {"hits", "tracks"});
+  CHECK_NOTHROW(reader->prime("tracker", test_stage, "hits", *type));
+  CHECK(read_through_navigation(*reader, identity("tracker", "hits"), cell) == hits);
+
+  // A product only the unreadable dictionary could have listed names that dictionary.
+  CHECK_THROWS_WITH(reader->prime("tracker", test_stage, "tracks", *type),
+                    ContainsSubstring("holds no product 'tracks'") &&
+                      ContainsSubstring(navigation_dictionary_name(root_ttree)));
+  CHECK_THROWS_WITH(read_through_navigation(*reader, identity("tracker", "tracks"), cell),
+                    ContainsSubstring(navigation_dictionary_name(root_ttree)));
+}
+#endif
 
 TEST_CASE("persistence_writer: a cell written twice by one stream throws", "[form]")
 {
@@ -1648,11 +1947,56 @@ TEST_CASE("Navigation catalog: built from the dictionary a writer recorded", "[f
   CHECK_THROWS(catalog.select({.creator = "tracker", .stage = "stage2", .label = "tracks"},
                               streams.front().cells.front().hierarchy));
 
-  // A technology without a dictionary in the file is reported by name, not silently skipped.
+  // A listed technology without a dictionary does not hide the products of the others, but a
+  // product that is not found names it rather than skipping it silently.
   auto const other = technology == form::technology::root_ttree ? form::technology::root_rntuple
                                                                 : form::technology::root_ttree;
-  CHECK_THROWS_WITH(load_navigation_catalog(storage, file_name, {technology, other}, settings),
+  auto const partial = load_navigation_catalog(storage, file_name, {technology, other}, settings);
+  auto const& [creator, stage, labels, cells] = streams.front();
+  CHECK(partial
+          .select({.creator = creator, .stage = stage, .label = labels.front()},
+                  cells.front().hierarchy)
+          .technology == technology);
+  CHECK_THROWS_WITH(partial.select({.creator = "tracker", .stage = "stage2", .label = "tracks"},
+                                   cells.front().hierarchy),
                     Catch::Matchers::ContainsSubstring(navigation_dictionary_name(other)));
+}
+
+TEST_CASE("Navigation catalog: a malformed dictionary is fatal, an absent one is not", "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+  std::string const file_name =
+    "navigation_catalog_malformed_" + form::technology::to_string(technology) + ".root";
+  auto const dictionary = navigation_dictionary_name(technology);
+  // A dictionary with its first columns but without "stage" and the columns after it.
+  {
+    auto writer = create_storage_writer();
+    form::experimental::config::tech_setting_config const settings;
+    std::vector<placement> places;
+    std::vector<std::pair<placement, std::type_info const*>> containers;
+    for (auto const column : {dictionary_product_name_column, dictionary_creator_column}) {
+      places.emplace_back(file_name, build_full_label(dictionary, column), technology);
+      containers.emplace_back(places.back(), &typeid(std::string));
+    }
+    writer->create_containers(containers, settings);
+    std::string const product{"hits"};
+    std::string const creator{"tracker"};
+    writer->fill_container(places[0], &product, typeid(std::string));
+    writer->fill_container(places[1], &creator, typeid(std::string));
+    writer->commit_containers(places[0]);
+  }
+
+  storage_reader storage;
+  form::experimental::config::tech_setting_config const settings{};
+  CHECK_THROWS_WITH(load_navigation_catalog(storage, file_name, {technology}, settings),
+                    ContainsSubstring(dictionary) && ContainsSubstring("cannot be read"));
+
+  // A technology whose dictionary is absent altogether is recorded, not fatal.
+  auto const other = technology == form::technology::root_ttree ? form::technology::root_rntuple
+                                                                : form::technology::root_ttree;
+  auto const catalog = load_navigation_catalog(storage, file_name, {other}, settings);
+  CHECK_THROWS_WITH(catalog.read_locations({.creator = "tracker", .stage = "", .label = "hits"}),
+                    ContainsSubstring(navigation_dictionary_name(other)));
 }
 
 TEST_CASE("Navigation catalog: one product written for two hierarchies", "[form]")

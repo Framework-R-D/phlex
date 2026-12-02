@@ -1,4 +1,5 @@
 #include "core/technology.hpp"
+#include "form/cell_conversion.hpp"
 #include "form/config.hpp"
 #include "form/form_reader.hpp"
 #include "form/form_source_type_registry.hpp"
@@ -117,7 +118,7 @@ namespace {
         auto provider_func =
           [this, name, product_type](
             phlex::data_cell_index const& id) -> phlex::experimental::product_ptr {
-          return this->read_product_from_form(actual_creator_, name, id.to_string(), product_type);
+          return this->read_product_from_form(actual_creator_, name, id, product_type);
         };
 
         bundles.push_back(
@@ -131,7 +132,9 @@ namespace {
       return bundles;
     }
 
-    // TODO: replace with per-container index lookup driven by metadata payload.
+    // Keep index-based cell enumeration for now. Navigation-based payload reads do not require
+    // navigation-based cell enumeration; the latter can be considered separately as the current
+    // Phlex read workflow does not use form_source::indices() yet.
     // Clang-tidy misdiagnoses the coroutine's generated promise_type access.
     // NOLINTNEXTLINE(readability-static-accessed-through-instance)
     phlex::index_generator indices() override
@@ -148,7 +151,7 @@ namespace {
 
     phlex::experimental::product_ptr read_product_from_form(std::string const& creator,
                                                             std::string const& product_name,
-                                                            std::string const& index_str,
+                                                            phlex::data_cell_index const& index,
                                                             std::type_index product_type)
     {
       form::experimental::form_source_type_entry const* entry =
@@ -156,8 +159,9 @@ namespace {
       if (entry && entry->cpp_type && entry->product_from_data_fn) {
         form::experimental::product_with_name pb{
           .label = product_name, .data = nullptr, .type = entry->cpp_type};
-        reader_->read(creator, stage_, index_str, pb);
-        return entry->product_from_data_fn(pb.data, product_name, index_str);
+        auto const cell = form::experimental::to_cell_index(index);
+        reader_->read(creator, stage_, cell, pb);
+        return entry->product_from_data_fn(pb.data, product_name, cell.id);
       }
       throw std::runtime_error("Unsupported FORM product type: " +
                                boost::core::demangle(product_type.name()));

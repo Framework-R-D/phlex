@@ -3,7 +3,15 @@
 # External dependencies: find_package( PHLEX )
 
 # Component(s) in the package:
-add_library(form SHARED form_reader.cpp form_writer.cpp config.cpp form_source_type_registry.cpp)
+add_library(
+  form
+  SHARED
+  form_reader.cpp
+  form_writer.cpp
+  config.cpp
+  form_source_type_registry.cpp
+  cell_conversion.cpp
+)
 
 target_link_libraries(form PRIVATE persistence form_util PUBLIC phlex::model)
 
