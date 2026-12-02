@@ -134,9 +134,10 @@ For clang-tidy workflow behavior, local command examples, and configuration deta
 
 ## Catch2 Assertions in Framework Tests
 
-Test code that can execute on a framework worker thread must use non-fatal `CHECK`-family
-assertions. Do not use `REQUIRE`, `REQUIRE_FALSE`, `FAIL`, `SECTION`, test-case, generator, or
-benchmark macros from worker threads; fatal assertions can escape Catch2's test-case boundary.
+Test code that can execute on a framework worker thread must use non-fatal `CHECK`-family assertions.
+Do not use `FAIL`, `SKIP`, `REQUIRE`, or any `REQUIRE_*` macros from worker threads; fatal assertions
+and `SKIP` throw exceptions that can escape Catch2's test-case boundary. Do not use `SECTION`,
+test-case, generator, or benchmark macros from worker threads either.
 
 ## On GitHub Copilot
 
