@@ -149,6 +149,7 @@ jobs:
         env:
           SOURCE_SHA: ${{ steps.source_snapshot.outputs.source_sha }}
           SOURCE_REPO: ${{ steps.source_snapshot.outputs.source_repo }}
+          SOURCE_BASE_SHA: ${{ github.event.pull_request.base.sha || steps.setup.outputs.base_sha }}
           PR_NUMBER: >-
             ${{ steps.setup.outputs.pr_number || github.event.pull_request.number || github.event.issue.number }}
         with:
@@ -166,7 +167,8 @@ jobs:
                   repo: context.repo.repo,
                   pull_number: pullNumber
                 });
-                if (before.head.sha === process.env.SOURCE_SHA &&
+                if (process.env.SOURCE_BASE_SHA && before.base.sha === process.env.SOURCE_BASE_SHA &&
+                    before.head.sha === process.env.SOURCE_SHA &&
                     before.head.repo?.full_name === process.env.SOURCE_REPO) {
                   for (let page = 1; ; page++) {
                     const { data: files } = await github.rest.pulls.listFiles({
@@ -184,9 +186,11 @@ jobs:
                     repo: context.repo.repo,
                     pull_number: pullNumber
                   });
-                  relevant = after.head.sha !== process.env.SOURCE_SHA ||
+                  relevant = after.base.sha !== process.env.SOURCE_BASE_SHA ||
+                    after.head.sha !== process.env.SOURCE_SHA ||
                     after.head.repo?.full_name !== process.env.SOURCE_REPO ||
-                    changedPaths.length >= 3000 || changedPaths.some(includesPath);
+                    changedPaths.length >= 3000 || changedPaths.some(includesPath) ||
+                    changedPaths.some(includesToolingInput);
                 }
               } catch (error) {
                 core.warning(`Could not verify PR relevance; running checks conservatively: ${error.message}`);
@@ -202,11 +206,19 @@ jobs:
                   head: process.env.SOURCE_SHA
                 });
                 relevant = comparison.files?.length >= 300 ||
-                  (comparison.files || []).some(file => includesPath(file.filename));
+                  (comparison.files || []).some(file =>
+                    includesPath(file.filename) || includesToolingInput(file.filename));
               } catch (error) {
                 core.warning(`Could not verify push relevance; running checks conservatively: ${error.message}`);
                 relevant = true;
               }
+            }
+            function includesToolingInput(path) {
+              return /^\.github\/workflows\/.*\.ya?ml$/.test(path) ||
+                ['docs/source/conf.py', '.github/actionlint.yaml', '.github/dependabot.yml',
+                 '.pre-commit-config.yaml'].includes(path) ||
+                path.endsWith('.py') && ['plugins/python/python/', 'test/python/'].some(
+                  prefix => path.startsWith(prefix));
             }
             core.setOutput('has_changes', String(relevant));
 
@@ -433,7 +445,7 @@ jobs:
       - name: Resolve pinned Codecov CLI version
         id: codecov_cli
         run: |
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          python3 -I - <<'PY' >> "$GITHUB_OUTPUT"
           import os
           import re
           from pathlib import Path
@@ -520,7 +532,7 @@ jobs:
           ARTIFACT_ROOT: ${{ steps.artifact_staging.outputs.root }}
           TEST_RESULT: ${{ needs.scripts-test.result }}
         run: |
-          python3 - <<'PY'
+          python3 -I - <<'PY'
           import json
           import os
           from pathlib import Path

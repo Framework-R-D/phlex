@@ -194,6 +194,7 @@ jobs:
           SOURCE_SHA: ${{ steps.source_snapshot.outputs.source_sha }}
           SOURCE_REPO: ${{ steps.source_snapshot.outputs.source_repo }}
           BASE_SHA: ${{ steps.setup.outputs.base_sha }}
+          SOURCE_BASE_SHA: ${{ github.event.pull_request.base.sha || steps.setup.outputs.base_sha }}
           PR_NUMBER: ${{ steps.setup.outputs.pr_number }}
           SKIP_DETECTION: ${{ steps.should_skip.outputs.skip }}
         with:
@@ -222,7 +223,8 @@ jobs:
                     repo: context.repo.repo,
                     pull_number: pullNumber
                   });
-                  if (before.head.sha !== process.env.SOURCE_SHA ||
+                  if (!process.env.SOURCE_BASE_SHA || before.base.sha !== process.env.SOURCE_BASE_SHA ||
+                      before.head.sha !== process.env.SOURCE_SHA ||
                       before.head.repo?.full_name !== process.env.SOURCE_REPO) {
                     allLanguages();
                   } else {
@@ -243,7 +245,8 @@ jobs:
                       repo: context.repo.repo,
                       pull_number: pullNumber
                     });
-                    if (after.head.sha !== process.env.SOURCE_SHA ||
+                    if (after.base.sha !== process.env.SOURCE_BASE_SHA ||
+                        after.head.sha !== process.env.SOURCE_SHA ||
                         after.head.repo?.full_name !== process.env.SOURCE_REPO || paths.length >= 3000) {
                       allLanguages();
                     } else {
@@ -427,7 +430,7 @@ jobs:
           RUN_ATTEMPT: ${{ github.run_attempt }}
           LANGUAGE: ${{ matrix.language }}
         run: |
-          python3 - <<'PY'
+          python3 -I - <<'PY'
           import json
           import os
           from pathlib import Path
@@ -555,7 +558,7 @@ jobs:
           PYTHON_ATTEMPT: ${{ steps.artifact_attempts.outputs.python_attempt }}
           ACTIONS_ATTEMPT: ${{ steps.artifact_attempts.outputs.actions_attempt }}
         run: |
-          python3 - <<'PY'
+          python3 -I - <<'PY'
           import json
           import os
           from pathlib import Path
@@ -872,7 +875,7 @@ jobs:
           mkdir -p pr_comment_data
           jq -r '.pull_request.number // empty' "${GITHUB_EVENT_PATH}" > pr_comment_data/pr_number.txt
           cp "${COMMENT_PATH}" pr_comment_data/comment_body.md
-          python3 - <<'PY'
+          python3 -I - <<'PY'
           import json
           import os
           from pathlib import Path

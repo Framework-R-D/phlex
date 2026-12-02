@@ -204,6 +204,7 @@ jobs:
             // Also claim comments written by the previous reporting action, so a
             // clean run removes stale reports created before this workflow change.
             const previous = comments.filter(c =>
+              c.user?.type === 'Bot' && c.user.login === 'github-actions[bot]' &&
               c.body && (c.body.includes(marker) || c.body.startsWith(legacyTitle))
             );
             if (!issues) {

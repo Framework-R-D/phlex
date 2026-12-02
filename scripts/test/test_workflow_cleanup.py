@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for PR comment cleanup steps in GitHub workflows.
 
 The workflows add a marker comment and a cleanup step that removes stale
@@ -114,7 +113,13 @@ def test_coverage_upload_requires_reports_from_successful_matrix(
     result = subprocess.run(
         ["bash", "-c", collector["run"]],
         cwd=tmp_path,
-        env={**os.environ, "GITHUB_OUTPUT": str(output), "COVERAGE_RESULT": coverage_result},
+        env={
+            **os.environ,
+            "GITHUB_OUTPUT": str(output),
+            "COVERAGE_RESULT": coverage_result,
+            "AMD64_DOWNLOAD_OUTCOME": "success",
+            "ARM64_DOWNLOAD_OUTCOME": "success",
+        },
         text=True,
         capture_output=True,
     )

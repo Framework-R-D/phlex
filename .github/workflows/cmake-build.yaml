@@ -151,7 +151,7 @@ jobs:
         env:
           SOURCE_SHA: ${{ steps.source_snapshot.outputs.source_sha }}
           SOURCE_REPO: ${{ steps.source_snapshot.outputs.source_repo }}
-          SOURCE_BASE_SHA: ${{ steps.setup.outputs.base_sha }}
+          SOURCE_BASE_SHA: ${{ github.event.pull_request.base.sha || steps.setup.outputs.base_sha }}
           PR_NUMBER: ${{ steps.setup.outputs.pr_number }}
           SKIP_RELEVANCE: ${{ inputs.skip-relevance-check }}
         with:
