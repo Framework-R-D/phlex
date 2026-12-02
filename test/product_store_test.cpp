@@ -13,6 +13,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <gsl/pointers>
 
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
 #include <tuple>
@@ -104,10 +105,23 @@ TEST_CASE("Product retrieval requires exactly one match", "[data model]")
 
   SECTION("A unique match returns the matching product handle")
   {
+    auto const resolved = phlex::detail::internal::resolve_product(input.query, *store);
+    CHECK(*resolved == first);
+    auto const stored =
+      std::ranges::find_if(*store, [&](auto const& entry) { return entry.first == first; });
+    REQUIRE(stored != store->end());
+    CHECK(resolved.get() == &stored->first);
     auto const retrieved = input.retrieve(msg);
     REQUIRE(retrieved);
     CHECK(*retrieved == 17);
     CHECK(retrieved.suffix() == "first");
+    CHECK(&*retrieved == &store->get_product<int>(resolved));
+    auto const handle_input = phlex::detail::retriever<phlex::handle<int>>{input.query};
+    CHECK(handle_input.retrieve(msg) == retrieved);
+    auto const reference_input = phlex::detail::retriever<int const&>{input.query};
+    CHECK(reference_input.retrieve(msg) == retrieved);
+    auto const pointer_input = phlex::detail::retriever<int const*>{input.query};
+    CHECK(pointer_input.retrieve(msg) == retrieved);
   }
 
   SECTION("Ambiguous matches list only the matching products")

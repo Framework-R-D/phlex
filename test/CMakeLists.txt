@@ -12,6 +12,7 @@ include(CetTest)
 cet_test_env(SPDLOG_LEVEL=debug)
 
 cet_test(accumulator USE_CATCH2_MAIN SOURCE accumulator_test.cpp LIBRARIES phlex::core_internal)
+cet_test(algorithm_bits USE_CATCH2_MAIN SOURCE algorithm_bits_test.cpp LIBRARIES phlex::metaprogramming)
 cet_test(concepts SOURCE concepts_test.cpp LIBRARIES phlex::core_internal)
 cet_test(
   adjust_config
