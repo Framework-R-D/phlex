@@ -165,14 +165,19 @@ Pooled resources
    The token type is the range's value type. Tokens must be copy-constructible,
    move-assignable, and constructible from the range's references.
 
-   Phlex calls ``tokens()`` once during registration and copies the token
-   values into the pool. Each element reference is forwarded to construct its
-   token, so a range yielding rvalue references (for example, a move iterator
-   over a temporary container) moves from its elements, while lvalue references
-   are copied. Because ``tokens()`` is called on a const resource, elements
-   owned by the resource are copied. Temporary ranges and views are supported.
+   Phlex calls ``tokens()`` once during registration and constructs each pool
+   token from the range's reference type, forwarding it unchanged.
+   Which constructor runs depends on the token type and that reference type.
+   Typically, a non-const rvalue reference selects the move constructor, while
+   an lvalue reference or a ``const`` rvalue reference selects the copy
+   constructor. A move iterator can therefore move from the elements it
+   references, including resource-owned elements (for example, those of a
+   ``mutable`` member), but a move iterator over ``const`` elements typically copies them.
+   The limiter owns the constructed tokens.
+   Temporary ranges and views are supported.
    Return explicit pointer values when tokens must refer to resource-owned
-   objects: a range of objects instead supplies copied object values.
+   objects: a token constructed from an object reference holds a new object,
+   not a reference to the original.
    An empty pool throws ``std::runtime_error`` during registration.
 
 Limitations
