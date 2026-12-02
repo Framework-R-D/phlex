@@ -32,8 +32,8 @@ jobs:
       - name: Check out trusted source authorization action
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ github.repository }}
-          ref: ${{ github.workflow_sha }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: workflow-tools
           sparse-checkout: .github/actions/resolve-fix-snapshot
           persist-credentials: false

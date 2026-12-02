@@ -91,8 +91,8 @@ jobs:
       - name: Check out trusted snapshot action
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ github.repository }}
-          ref: ${{ github.workflow_sha }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: workflow-tools
           sparse-checkout: .github/actions/resolve-fix-snapshot
           persist-credentials: false
@@ -160,9 +160,13 @@ jobs:
           FORCE_COLOR: 1
         run: |
           echo "Fixing Python format with ruff"
-          ruff format --config "$RUNNER_TEMP/workflow-tools/pyproject.toml" . || true
+          ruff format --config "$RUNNER_TEMP/workflow-tools/pyproject.toml" .
           echo "Fixing Python linter issues with ruff"
-          ruff check --config "$RUNNER_TEMP/workflow-tools/pyproject.toml" --fix . || true
+          RUFF_EXIT=0
+          ruff check --config "$RUNNER_TEMP/workflow-tools/pyproject.toml" --fix . || RUFF_EXIT=$?
+          if [ "$RUFF_EXIT" -gt 1 ]; then
+            exit "$RUFF_EXIT"
+          fi
 
       - name: Prepare patch artifact
         id: prepare_patch
@@ -202,8 +206,8 @@ jobs:
       - name: Check out trusted report action
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ github.repository }}
-          ref: ${{ github.workflow_sha }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: workflow-tools
           sparse-checkout: .github/actions/report-fix-patch
           persist-credentials: false

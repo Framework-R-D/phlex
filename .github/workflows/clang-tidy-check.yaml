@@ -58,8 +58,8 @@ jobs:
       - name: Check out trusted source resolver
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ github.repository }}
-          ref: ${{ github.workflow_sha }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: workflow-tools
           sparse-checkout: .github/actions/resolve-source-snapshot
           persist-credentials: false
@@ -150,8 +150,8 @@ jobs:
     # warning comment.  The run step exits before invoking clang-tidy when no
     # C/C++ files remain to analyze.
     if: >
-      always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' ||
-      needs.setup.outputs.has_changes == 'true')
+      always() && needs.setup.result == 'success' && (github.event_name == 'workflow_dispatch' || github.event_name ==
+      'pull_request' || needs.setup.outputs.has_changes == 'true')
     runs-on: ubuntu-24.04
     container:
       image: >-

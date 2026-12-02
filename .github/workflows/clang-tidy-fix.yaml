@@ -9,8 +9,8 @@ name: Clang-Tidy Fix
     inputs:
       ref:
         description:
-          "The branch name to checkout and push fixes to (must be a branch, not a commit SHA). Defaults to the
-          repository's default branch."
+          "Run this workflow from the default branch, select the target branch with ref (not a commit SHA), and download
+          the generated patch artifact from the workflow run. Defaults to the repository's default branch."
         required: false
         type: string
       source-sha:
@@ -257,8 +257,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: workflow-tools
-          ref: ${{ github.workflow_sha }}
-          repository: ${{ github.repository }}
+          ref: ${{ job.workflow_sha }}
+          repository: ${{ job.workflow_repository }}
           sparse-checkout: scripts/validate_clang_tidy_fixes.py
           persist-credentials: false
 
