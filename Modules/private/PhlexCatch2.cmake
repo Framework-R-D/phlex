@@ -7,7 +7,8 @@ set(CATCH_CONFIG_THREAD_SAFE_ASSERTIONS ON)
 
 # TODO: Revisit this temporary probe-and-replace machinery: require external
 # Catch2 packages to provide the needed features and fail clearly if unsuitable.
-# Fetch only when absent, if still desired, and simplify test_catch2_cmake.py accordingly.
+# Fetch only when absent, if still desired, and simplify the isolated
+# Catch2-probe setup accordingly.
 
 # Imported targets are directory-scoped, not function-scoped. Probe in a child
 # directory so a rejected package cannot collide with the fallback's targets.
