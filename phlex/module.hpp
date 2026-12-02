@@ -29,6 +29,7 @@ namespace phlex::detail {
     }
 
     using base::fold;
+    using base::make_algorithm_name;
     using base::observe;
     using base::output;
     using base::predicate;
