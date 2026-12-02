@@ -1,6 +1,5 @@
 #include "dyncall.hpp"
 #include "phlex/concurrency.hpp"
-#include "phlex/core/detail/make_algorithm_name.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/identifier.hpp"
@@ -69,18 +68,25 @@ using phlex::product_selector;
 struct phlex::experimental::py_phlex_module {
   PyObject_HEAD
   phlex_module_t const* ph_module;
-  configuration const* config;
 };
 // clang-format on
 
-PyObject* phlex::experimental::wrap_module(phlex_module_t const& module,
-                                           configuration const& config)
+PyObject* phlex::experimental::wrap_module(phlex_module_t const& module)
 {
   py_phlex_module* pymod = PyObject_New(py_phlex_module, &phlex_module_type);
+  if (!pymod) {
+    return nullptr;
+  }
   pymod->ph_module = &module;
-  pymod->config = &config;
 
   return reinterpret_cast<PyObject*>(pymod);
+}
+
+void phlex::experimental::invalidate_module(PyObject* pymod) noexcept
+{
+  if (pymod && PyObject_TypeCheck(pymod, &phlex_module_type)) {
+    reinterpret_cast<py_phlex_module*>(pymod)->ph_module = nullptr;
+  }
 }
 
 // Simple phlex source wrapper
@@ -1060,6 +1066,31 @@ namespace {
     return callable;
   }
 
+  PyObject* parse_module_args(py_phlex_module const* mod,
+                              PyObject* args,
+                              PyObject* kwds,
+                              std::string& functor_name,
+                              std::vector<product_selector>& input_selectors,
+                              std::vector<std::string>& input_types,
+                              std::vector<std::string>& output_suffixes,
+                              std::vector<std::string>& output_types,
+                              concurrency& nconcur)
+  {
+    if (!mod || !mod->ph_module) {
+      PyErr_SetString(PyExc_RuntimeError,
+                      "phlex module wrapper cannot be used outside PHLEX_REGISTER_ALGORITHMS");
+      return nullptr;
+    }
+    return parse_args(args,
+                      kwds,
+                      functor_name,
+                      input_selectors,
+                      input_types,
+                      output_suffixes,
+                      output_types,
+                      nconcur);
+  }
+
   // NOLINTNEXTLINE(readability-function-size)
   bool insert_input_converters(py_phlex_module* mod,
                                std::string const& cname, // TODO: shared_ptr<PyObject>
@@ -1198,8 +1229,7 @@ namespace {
                                             product_selector const& selector)
   {
     std::string const suffix = converted_suffix(selector);
-    return {.creator =
-              internal::make_algorithm_name(mod->config, input_converter_name(name, index)),
+    return {.creator = mod->ph_module->make_algorithm_name(input_converter_name(name, index)),
             .layer = selector.layer,
             .suffix = suffix_t(suffix)};
   }
@@ -1238,10 +1268,9 @@ namespace {
     // Only a single output is supported until typed tuple conversion is implemented.
     std::string const pyname = "py_" + name;
     std::string const pyoutput = output_suffix.empty() ? "py" : output_suffix + "_py";
-    auto output_selector =
-      product_selector{.creator = internal::make_algorithm_name(mod->config, pyname),
-                       .layer = std::move(output_layer),
-                       .suffix = suffix_t(pyoutput)};
+    auto output_selector = product_selector{.creator = mod->ph_module->make_algorithm_name(pyname),
+                                            .layer = std::move(output_layer),
+                                            .suffix = suffix_t(pyoutput)};
 
     auto register_n_args = [&]<std::size_t... Is>(std::index_sequence<Is...>) {
       constexpr std::size_t n = sizeof...(Is);
@@ -1276,8 +1305,15 @@ namespace {
     std::vector<std::string> output_suffixes;
     std::vector<std::string> output_types;
     concurrency nconcur(-1);
-    py_owned const callable{parse_args(
-      args, kwds, cname, input_selectors, input_types, output_suffixes, output_types, nconcur)};
+    py_owned const callable{parse_module_args(mod,
+                                              args,
+                                              kwds,
+                                              cname,
+                                              input_selectors,
+                                              input_types,
+                                              output_suffixes,
+                                              output_types,
+                                              nconcur)};
 
     // verify properties and invariants; helpers will set errors as appropriate
 
@@ -1348,8 +1384,15 @@ namespace {
     std::vector<std::string> output_suffixes;
     std::vector<std::string> output_types;
     concurrency nconcur(-1);
-    py_owned const callable{parse_args(
-      args, kwds, cname, input_selectors, input_types, output_suffixes, output_types, nconcur)};
+    py_owned const callable{parse_module_args(mod,
+                                              args,
+                                              kwds,
+                                              cname,
+                                              input_selectors,
+                                              input_types,
+                                              output_suffixes,
+                                              output_types,
+                                              nconcur)};
 
     // verify properties and invariants; helpers will set errors as appropriate
 

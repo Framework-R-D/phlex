@@ -3,10 +3,13 @@
 
 #include "phlex/concurrency.hpp"
 #include "phlex/core/concepts.hpp"
+#include "phlex/core/detail/make_algorithm_name.hpp"
 #include "phlex/core/glue.hpp"
 #include "phlex/core/node_catalog.hpp"
 #include "phlex/core/registrar.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
+#include "phlex/model/algorithm_name.hpp"
+#include "phlex/model/identifier.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
@@ -55,6 +58,9 @@ namespace phlex::detail {
                 std::vector<std::string>& errors,
                 resource_catalog& resources)
       requires(not is_bound_object<T>);
+
+    /// @brief Qualifies @p name with this proxy's configured plugin label, if any.
+    phlex::experimental::algorithm_name make_algorithm_name(std::string_view name) const;
 
     /// @brief Binds a user algorithm object of type @p U to this proxy.
     ///
@@ -189,6 +195,13 @@ namespace phlex::detail {
     errors_{errors},
     resources_{resources}
   {
+  }
+
+  template <typename T>
+  phlex::experimental::algorithm_name graph_proxy<T>::make_algorithm_name(
+    std::string_view name) const
+  {
+    return phlex::experimental::internal::make_algorithm_name(config_, name);
   }
 
   template <typename T>
