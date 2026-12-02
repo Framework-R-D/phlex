@@ -118,8 +118,10 @@ passed to the plugin's registration function as its
 ``phlex::configuration`` argument.
 The framework also adds a ``module_label`` key holding the entry's label.
 The label becomes the plugin part of every algorithm name the plugin
-registers, so ``product_selector{.creator = "tracking"}`` selects products
-created by any algorithm of the ``tracking`` entry above.
+registers. For example, if the ``tracking`` entry registers an algorithm
+named ``find_tracks``, select its products with
+``product_selector{.creator = "tracking:find_tracks"}``.
+The label ``tracking`` alone does not match that qualified creator name.
 
 Finding plugin libraries
 ~~~~~~~~~~~~~~~~~~~~~~~~

@@ -49,7 +49,7 @@ PHLEX_REGISTER_ALGORITHMS(m, config)
          }
        },
        concurrency::unlimited)
-      .input_family(product_selector{.creator = experimental::identifier{input_creator},
+      .input_family(product_selector{.creator = experimental::algorithm_name{input_creator},
                                      .layer = "event",
                                      .suffix = "cell_numbers"});
     return;
@@ -64,7 +64,8 @@ PHLEX_REGISTER_ALGORITHMS(m, config)
        return values;
      },
      concurrency::unlimited)
-    .input_family(product_selector{
-      .creator = experimental::identifier{input_creator}, .layer = "event", .suffix = "numbers"})
+    .input_family(product_selector{.creator = experimental::algorithm_name{input_creator},
+                                   .layer = "event",
+                                   .suffix = "numbers"})
     .output_product_suffixes("cell_numbers");
 }

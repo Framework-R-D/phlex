@@ -24,12 +24,12 @@ local layers(starting_number) = {
         input_file: input_file,
         plugin: 'stamper',
         algorithm: 'stamp',
-        creator: 'stamper',
+        creator: 'stamper:stamp',
         products: ['cell_numbers'],
       },
     },
     modules: {
-      check: { cpp: 'cell_number_vector', input_creator: 'stamper', check: true },
+      check: { cpp: 'cell_number_vector', input_creator: 'stamper:stamp', check: true },
     },
   },
 }

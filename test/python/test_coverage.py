@@ -46,9 +46,19 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
         (collect_int, "input", "i", "l_int"),
         (collect_float, "input", "f1", "l_float"),
         (collect_double, "input", "d1", "l_double"),
-        (list_int_func, collect_int.__name__, "l_int", "sum_int"),
-        (list_float_func, collect_float.__name__, "l_float", "sum_float"),
-        (list_double_func, collect_double.__name__, "l_double", "sum_double"),
+        (list_int_func, f"{config['module_label']}:{collect_int.__name__}", "l_int", "sum_int"),
+        (
+            list_float_func,
+            f"{config['module_label']}:{collect_float.__name__}",
+            "l_float",
+            "sum_float",
+        ),
+        (
+            list_double_func,
+            f"{config['module_label']}:{collect_double.__name__}",
+            "l_double",
+            "sum_double",
+        ),
     )
 
     for func, creator, suffix, output in tfs:

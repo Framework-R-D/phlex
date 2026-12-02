@@ -14,25 +14,31 @@ An algorithm states which data products it receives with one
 .. code-block:: cpp
 
    m.transform("fit", fit, concurrency::unlimited)
-     .input_family(product_selector{.creator = "finder", .layer = "event", .suffix = "seeds"},
+     .input_family(product_selector{.creator = "finder:find_seeds", .layer = "event", .suffix = "seeds"},
                    product_selector{.creator = "geometry", .layer = "job"});
 
 Every field is optional, and an unset field matches any value.
 The product type is not written in the selector: Phlex takes it from the
 type of the corresponding algorithm parameter.
-Types are compared by their structure rather than by name, so two distinct
-C++ types can match a selector.
-Use additional fields if this causes an ambiguity.
+General selector matching compares types by structure, so two distinct C++
+types can match a selector. An implicit provider must also agree with the
+input's exact C++ type when it is known.
 
 Fields
 ------
 
 ``creator``
-   Matches either the *label* of the plugin that created the product (its
-   key in the ``modules`` table) or the name of the algorithm that created
-   it.
-   For products of explicit providers and sources, it matches the creator
-   name the provider declared.
+   Matches the entire creator name exactly.
+   An algorithm registered as ``find_seeds`` by the plugin labeled
+   ``finder`` creates products with creator ``finder:find_seeds``; neither
+   ``finder`` nor ``find_seeds`` matches that qualified name.
+   An unqualified creator such as ``find_seeds`` matches only that whole
+   unqualified name, even when it is also a component of a qualified name.
+   For products of explicit providers and sources, use the entire creator
+   name declared by the provider or source.
+   Omitting ``creator`` matches any creator.
+   The same whole-name rule applies when matching one selector against
+   another: a specified creator in the query must equal the other's creator.
 
 ``layer``
    The data layer of the product.
@@ -169,7 +175,7 @@ an object with any of the keys ``creator``, ``layer``, ``suffix`` and
      modules: {
        fit: {
          cpp: 'track_fit',
-         seeds: { creator: 'finder', layer: 'event', suffix: 'seeds' },
+         seeds: { creator: 'finder:find_seeds', layer: 'event', suffix: 'seeds' },
          geometry: { creator: 'geometry', layer: 'job' },
        },
      },
@@ -189,9 +195,7 @@ A JSON array of selector objects can be read as
 Only the first ``N`` elements are read: extra elements are ignored without
 an error, and an array with fewer than ``N`` elements makes ``get`` throw.
 Missing keys leave the corresponding fields unset.
-Other keys are currently ignored without an error, so a misspelled key
-(``suffx``) silently widens the selector
-(`issue #1035 <https://github.com/Framework-R-D/phlex/issues/1035>`_).
+When read with ``config.get``, unrecognized keys are rejected.
 
 Designated initializers
 -----------------------

@@ -62,18 +62,14 @@ that job's stage name, so that its products keep their original identity.
 
 Implicit providers, which a ``phlex::source`` returns from
 ``create_providers()``, must set ``provider_bundle::stage`` to a real stage
-name.
-Returning ``"CURRENT"`` is an error, because no substitution takes place for
-implicit providers.
+name. Returning ``"CURRENT"`` in a bundle is an error.
 
 .. note::
 
-   In Phlex v0.4 a ``phlex::source`` has no access to the job's stage, so a
-   source that creates new products, such as an event generator, must take
-   the stage name from its own configuration.
-   Whether sources should support the ``"CURRENT"`` stage name is under
-   discussion in
-   `issue #957 <https://github.com/Framework-R-D/phlex/issues/957>`_.
+   A ``phlex::source`` is not given the job's stage separately. A source that
+   creates products, such as an event generator, can take the stage name from
+   its own configuration. A selector may omit its stage or name another stage,
+   so it is not a reliable way to determine the job's stage.
 
 Selecting products by stage
 ---------------------------
@@ -86,12 +82,8 @@ Not specified
 
 ``"CURRENT"``
    Only products of the job's own stage match.
-   Sources are the exception for now: the selector reaches
-   ``create_providers()`` with the literal ``"CURRENT"``, which a source that
-   checks candidates with ``selector.match(spec, layer, stage)`` will not
-   match (see issue #957).
-   To select a product that a source supplies, leave ``stage`` unspecified
-   or name the stage explicitly.
+   Phlex replaces ``"CURRENT"`` with the job's stage before calling a source's
+   ``create_providers()``.
 
 Any other name
    Only products of that stage match.

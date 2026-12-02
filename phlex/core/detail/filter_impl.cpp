@@ -14,7 +14,7 @@ namespace {
   phlex::product_selectors const& for_output_only()
   {
     static phlex::product_selector const output_dummy = phlex::product_selector{
-      .creator = "for_output_only"_id, .layer = "dummy_layer"_id, .suffix = "for_output_only"_id};
+      .creator = "for_output_only", .layer = "dummy_layer"_id, .suffix = "for_output_only"_id};
     static phlex::product_selectors const for_output_only_queries{output_dummy};
     return for_output_only_queries;
   }

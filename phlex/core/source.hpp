@@ -28,11 +28,15 @@ namespace phlex::detail {
 
     /// @brief Returns providers for the products this source can supply that match the selector.
     ///
-    /// Return an empty vector if the source has no matching product.  Any of the selector's
-    /// fields may be unset; check a candidate with
-    /// @c product_selector::match(spec, layer, stage) rather than reading the fields.
-    /// Each returned bundle becomes a separate provider node, and its @c stage must not be
-    /// @c "CURRENT".  Across all sources, at most one bundle may match a selector.
+    /// Return all matching products without duplicates, or an empty vector if none match.
+    /// Use @c product_selector::match(spec, layer, stage) to check the selector's criteria.
+    /// The selector's @c "CURRENT" stage is replaced with the job's stage before the call.
+    /// A bundle must advertise its actual stage and exact C++ type; it cannot use @c "CURRENT".
+    /// Across all sources, at most one bundle may match an input.
+    ///
+    /// Repeated queries must be safe and consistent. Inputs independently selecting the same
+    /// product from this source may share a provider node. A bundle for the same product must
+    /// return equivalent values for each cell and use the same concurrency limit across queries.
     virtual provider_bundles create_providers(product_selector const&) = 0;
 
     /// @brief Yields the data cells this source holds.

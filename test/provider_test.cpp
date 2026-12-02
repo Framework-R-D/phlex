@@ -44,6 +44,11 @@ namespace {
     return experimental::product_for(vertex_collection::make(id.number()));
   }
 
+  experimental::product_ptr give_me_count_erased(data_cell_index const& id)
+  {
+    return experimental::product_for(static_cast<int>(id.number()));
+  }
+
   // Vertices source for implicit provider test
   class vertices_source : public phlex::source {
   public:
@@ -67,7 +72,7 @@ namespace {
       experimental::product_specification int_spec{
         "vertices_maker", "num_happy_vertices", experimental::make_type_id<int>()};
       if (selector.match(int_spec, identifier{layer}, identifier{stage})) {
-        bundles.push_back(provider_bundle{.provider_function = give_me_vertices_erased,
+        bundles.push_back(provider_bundle{.provider_function = give_me_count_erased,
                                           .max_concurrency = concurrency::unlimited,
                                           .spec = std::move(int_spec),
                                           .layer = layer,
@@ -89,6 +94,75 @@ namespace {
                .spec = std::move(spec),
                .layer = "job",
                .stage = "CURRENT"}};
+    }
+  };
+
+  class inconsistent_concurrency_source : public phlex::source {
+  public:
+    provider_bundles create_providers(product_selector const& selector) override
+    {
+      experimental::product_specification spec{
+        "vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
+      if (!selector.match(spec, "spill"_id, "previous_process"_id)) {
+        return {};
+      }
+      return {{.provider_function = give_me_vertices_erased,
+               .max_concurrency = calls_++ == 0 ? concurrency::serial : concurrency::unlimited,
+               .spec = std::move(spec),
+               .layer = "spill",
+               .stage = "previous_process"}};
+    }
+
+  private:
+    unsigned calls_{};
+  };
+
+  class missing_product_source : public phlex::source {
+  public:
+    provider_bundles create_providers(product_selector const& selector) override
+    {
+      experimental::product_specification spec{
+        "vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
+      if (selector.creator && selector.match(spec, "spill"_id, "previous_process"_id)) {
+        return {{.provider_function = give_me_vertices_erased,
+                 .max_concurrency = concurrency::unlimited,
+                 .spec = std::move(spec),
+                 .layer = "spill",
+                 .stage = "previous_process"}};
+      }
+      return {};
+    }
+  };
+
+  // Deliberately bypass selector matching so graph startup can validate the reply.
+  class fixed_reply_source : public phlex::source {
+  public:
+    explicit fixed_reply_source(provider_bundles bundles) : bundles_{std::move(bundles)} {}
+
+    provider_bundles create_providers(product_selector const&) override { return bundles_; }
+
+  private:
+    provider_bundles bundles_;
+  };
+
+  enum class small_count : unsigned char { one = 1 };
+
+  class exact_count_source : public phlex::source {
+  public:
+    provider_bundles create_providers(product_selector const& selector) override
+    {
+      auto count = []<class T>(T value) -> provider_bundles {
+        return {{.provider_function =
+                   [value](data_cell_index const&) { return experimental::product_for(value); },
+                 .max_concurrency = concurrency::unlimited,
+                 .spec = {"input:count", "count", experimental::make_type_id<T>()},
+                 .layer = "job",
+                 .stage = "previous_process"}};
+      };
+      if (selector.type.exact_type() == typeid(small_count)) {
+        return count(small_count::one);
+      }
+      return count(static_cast<unsigned char>(1));
     }
   };
 
@@ -220,6 +294,42 @@ TEST_CASE("Implicit providers")
   CHECK(g.execution_count("verify_implicit_stage") == num_spills);
 }
 
+TEST_CASE("Repeated implicit candidates must have consistent concurrency")
+{
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(gen);
+  g.add_source<inconsistent_concurrency_source>("source");
+  auto const selector =
+    product_selector{.creator = "vertices_maker", .layer = "spill", .suffix = "happy_vertices"};
+  g.observe("first", [](vertex_collection const&) {}).input_family(selector);
+  g.observe("second", [](vertex_collection const&) {}).input_family(selector);
+  CHECK_THROWS_WITH(g.execute(), ContainsSubstring("inconsistent concurrency"));
+}
+
+TEST_CASE("An independently unresolved input cannot reuse another input's provider")
+{
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(gen);
+  g.add_source<missing_product_source>("source");
+  auto const narrow = product_selector{.creator = "vertices_maker", .layer = "spill"};
+  auto const broad = product_selector{.layer = "spill"};
+  SECTION("Narrow first")
+  {
+    g.observe("a_narrow", [](vertex_collection const&) {}).input_family(narrow);
+    g.observe("z_broad", [](vertex_collection const&) {}).input_family(broad);
+  }
+  SECTION("Broad first")
+  {
+    g.observe("a_broad", [](vertex_collection const&) {}).input_family(broad);
+    g.observe("z_narrow", [](vertex_collection const&) {}).input_family(narrow);
+  }
+  CHECK_THROWS_WITH(g.execute(), ContainsSubstring("No provider found"));
+}
+
 TEST_CASE("Implicit provider cannot use the reserved CURRENT stage")
 {
   auto g = phlex::detail::framework_graph::with_default_driver("test");
@@ -232,6 +342,92 @@ TEST_CASE("Implicit provider cannot use the reserved CURRENT stage")
   CHECK_THROWS_WITH(g.execute(),
                     ContainsSubstring("Implicit provider for product") &&
                       ContainsSubstring("has stage 'CURRENT', which is reserved"));
+}
+
+TEST_CASE("An implicit source resolves CURRENT in the graph stage")
+{
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
+  auto g = phlex::detail::framework_graph::without_driver("previous_process");
+  g.add_driver(gen);
+  g.add_source<vertices_source>("source");
+  g.observe("observer", [](handle<vertex_collection> h) { CHECK(h.stage() == "previous_process"); })
+    .input_family({.creator = "vertices_maker", .layer = "spill", .stage = "CURRENT"_id});
+  g.execute();
+  CHECK(g.execution_count("observer") == 1);
+}
+
+TEST_CASE("An implicit source cannot return a nonmatching bundle")
+{
+  auto g = phlex::detail::framework_graph::with_default_driver("test");
+  g.add_source<fixed_reply_source>(
+    "wrong_source",
+    provider_bundles{{.provider_function = give_me_vertices_erased,
+                      .max_concurrency = concurrency::unlimited,
+                      .spec = {"other:vertices",
+                               "happy_vertices",
+                               experimental::make_type_id<vertex_collection>()},
+                      .layer = "job",
+                      .stage = "previous_process"}});
+  g.observe("observer", [](vertex_collection const&) {})
+    .input_family({.creator = "reco:vertices", .layer = "job", .suffix = "happy_vertices"});
+
+  CHECK_THROWS_WITH(g.execute(),
+                    ContainsSubstring("does not match") && ContainsSubstring("wrong_source") &&
+                      ContainsSubstring("other:vertices/happy_vertices") &&
+                      ContainsSubstring("reco:vertices"));
+}
+
+TEST_CASE("An implicit bundle must advertise an exact type even when it is the only candidate")
+{
+  auto g = phlex::detail::framework_graph::with_default_driver("test");
+  g.add_source<fixed_reply_source>(
+    "untyped_source",
+    provider_bundles{{.provider_function = give_me_count_erased,
+                      .max_concurrency = concurrency::unlimited,
+                      .spec = {"input:count", "count", experimental::type_id{}},
+                      .layer = "job",
+                      .stage = "previous_process"}});
+  g.observe("observer", [](int) {})
+    .input_family({.creator = "input:count", .layer = "job", .suffix = "count"});
+
+  CHECK_THROWS_WITH(g.execute(),
+                    ContainsSubstring("missing exact C++ type") &&
+                      ContainsSubstring("untyped_source"));
+}
+
+TEST_CASE("An implicit bundle must match the input's known exact C++ type")
+{
+  enum class count : unsigned char { one = 1 };
+  auto g = phlex::detail::framework_graph::with_default_driver("test");
+  g.add_source<fixed_reply_source>(
+    "wrong_type",
+    provider_bundles{
+      {.provider_function =
+         [](data_cell_index const&) { return experimental::product_for(count::one); },
+       .max_concurrency = concurrency::unlimited,
+       .spec = {"input:count", "count", experimental::make_type_id<count>()},
+       .layer = "job",
+       .stage = "previous_process"}});
+  g.observe("observer", [](unsigned char) {})
+    .input_family({.creator = "input:count", .layer = "job", .suffix = "count"});
+
+  CHECK_THROWS_WITH(g.execute(),
+                    ContainsSubstring("exact C++ type mismatch") &&
+                      ContainsSubstring("wrong_type") && ContainsSubstring("unsigned char"));
+}
+
+TEST_CASE("Repeated implicit candidates must advertise consistent exact C++ types")
+{
+  auto g = phlex::detail::framework_graph::with_default_driver("test");
+  g.add_source<exact_count_source>("counts");
+  auto const input = product_selector{.creator = "input:count", .layer = "job", .suffix = "count"};
+  g.observe("a_enum", [](small_count) {}).input_family(input);
+  g.observe("b_byte", [](unsigned char) {}).input_family(input);
+
+  CHECK_THROWS_WITH(g.execute(),
+                    ContainsSubstring("inconsistent exact C++ types") &&
+                      ContainsSubstring("counts") && ContainsSubstring("input:count/count"));
 }
 
 TEST_CASE("Throw when two sources with the same name are registered")
@@ -276,10 +472,31 @@ TEST_CASE("Throw when two implicit providers are found for the same product")
     g.execute(),
     ContainsSubstring("Multiple implicit providers found for product '<suffix happy_vertices") &&
       ContainsSubstring("by creator vertices_maker") && ContainsSubstring("in layer spill") &&
-      ContainsSubstring("node 'passer'"));
+      ContainsSubstring("node 'passer'") && ContainsSubstring("vertices_source_1") &&
+      ContainsSubstring("vertices_source_2") &&
+      ContainsSubstring("vertices_maker/happy_vertices") &&
+      ContainsSubstring("stage: previous_process"));
 }
 
-TEST_CASE("Throw when an implicit provider has the same name as an explicit provider")
+TEST_CASE("A source cannot return a duplicate implicit candidate for one input")
+{
+  auto g = phlex::detail::framework_graph::with_default_driver("test");
+  provider_bundle const bundle{
+    .provider_function = give_me_vertices_erased,
+    .max_concurrency = concurrency::unlimited,
+    .spec = {"reco:vertices", "happy_vertices", experimental::make_type_id<vertex_collection>()},
+    .layer = "job",
+    .stage = "previous_process"};
+  g.add_source<fixed_reply_source>("duplicate_source", provider_bundles{bundle, bundle});
+  g.observe("observer", [](vertex_collection const&) {}).input_family({.layer = "job"});
+
+  CHECK_THROWS_WITH(g.execute(),
+                    ContainsSubstring("duplicate implicit candidate") &&
+                      ContainsSubstring("duplicate_source") &&
+                      ContainsSubstring("reco:vertices/happy_vertices"));
+}
+
+TEST_CASE("An existing provider node name does not mask an implicit product creator")
 {
   auto gen = experimental::layer_generator::make();
   gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
@@ -293,13 +510,11 @@ TEST_CASE("Throw when an implicit provider has the same name as an explicit prov
     .input_family(
       product_selector{.creator = "vertices_maker", .layer = "spill", .suffix = "happy_vertices"});
 
-  CHECK_THROWS_WITH(g.execute(),
-                    ContainsSubstring("Failed to create implicit provider for product selector") &&
-                      ContainsSubstring("name 'vertices_maker'") &&
-                      ContainsSubstring("conflicts with an existing provider"));
+  g.execute();
+  CHECK(g.execution_count("passer") == 1);
 }
 
-TEST_CASE("Throw when implicit provider insertion fails")
+TEST_CASE("Implicit providers can supply multiple products from one creator")
 {
   auto gen = experimental::layer_generator::make();
   gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
@@ -312,15 +527,17 @@ TEST_CASE("Throw when implicit provider insertion fails")
     .input_family(
       product_selector{.creator = "vertices_maker", .layer = "spill", .suffix = "happy_vertices"});
   g.observe(
-     "observer", [](int) {}, concurrency::unlimited)
+     "observer",
+     [](handle<int> count) {
+       CHECK(*count == 0);
+       CHECK(count.creator().algorithm == "vertices_maker");
+       CHECK(count.creator().plugin.empty());
+     },
+     concurrency::unlimited)
     .input_family(product_selector{
       .creator = "vertices_maker", .layer = "spill", .suffix = "num_happy_vertices"});
 
-  CHECK_THROWS_WITH(
-    g.execute(),
-    ContainsSubstring(
-      "Failed to create implicit provider for product selector '<suffix happy_vertices") &&
-      ContainsSubstring("by creator vertices_maker") &&
-      ContainsSubstring(
-        "Implicit providers not yet supported for creators that created multiple data products"));
+  g.execute();
+  CHECK(g.execution_count("passer") == 1);
+  CHECK(g.execution_count("observer") == 1);
 }

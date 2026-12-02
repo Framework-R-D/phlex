@@ -58,7 +58,7 @@ TEST_CASE("producer_catalog registers all products from a producer", "[producer_
   CHECK(std::ranges::distance(catalog.values()) == 2);
   for (auto const& spec : node.output()) {
     phlex::product_selector const query{
-      .creator = node.name().algorithm(), .suffix = spec.suffix(), .type = spec.type()};
+      .creator = node.name(), .suffix = spec.suffix(), .type = spec.type()};
     auto const matches =
       catalog.find_producers(query, node_name{"consumer"}, identifier{"test_stage"});
     REQUIRE(matches.size() == 1u);
@@ -71,7 +71,7 @@ TEST_CASE("producer_catalog registers all products from a producer", "[producer_
   // product_selector::type from the consumer callback's parameter types, so an
   // untyped selector matching products of different types can only be tested by
   // calling find_producers directly.
-  phlex::product_selector const ambiguous_query{.creator = node.name().algorithm()};
+  phlex::product_selector const ambiguous_query{.creator = node.name()};
   CHECK_THROWS_WITH(
     catalog.find_producers(ambiguous_query, node_name{"consumer"}, identifier{"test_stage"}),
     "Ambiguous product selector -- see errors");
