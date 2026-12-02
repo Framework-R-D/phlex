@@ -14,7 +14,8 @@ foreach(catch2_include_dir IN LISTS catch2_include_dirs)
     file(
       STRINGS "${catch2_user_config}"
       catch2_thread_safe_assertions
-      REGEX "^[ \t]*#[ \t]*define[ \t]+CATCH_CONFIG_THREAD_SAFE_ASSERTIONS([ \t]|$)"
+      REGEX
+        "^[ \t]*#[ \t]*define[ \t]+CATCH_CONFIG_(EXPERIMENTAL_)?THREAD_SAFE_ASSERTIONS([ \t]|$)"
     )
     if(catch2_thread_safe_assertions)
       file(
