@@ -184,6 +184,10 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
             _make_verify(f"verify_{product}", spec, kind, out),
             input_family=[
                 *inputs,
-                {"creator": f"make_{product}", "layer": config["layer"], "suffix": product},
+                {
+                    "creator": f"{config['module_label']}:make_{product}",
+                    "layer": config["layer"],
+                    "suffix": product,
+                },
             ],
         )

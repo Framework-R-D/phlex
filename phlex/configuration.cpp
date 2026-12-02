@@ -21,6 +21,12 @@ namespace phlex::experimental {
   // The unnamed namespace gives this helper internal linkage. It is inline so that its members
   // are still found by argument-dependent lookup in phlex::experimental.
   inline namespace {
+    algorithm_name tag_invoke(boost::json::value_to_tag<algorithm_name> const&,
+                              boost::json::value const& jv)
+    {
+      return algorithm_name{std::string_view{jv.as_string()}};
+    }
+
     // Boost.JSON conversion to suffix_t, used when reading a product selector's "suffix" field.
     // boost::json::value_to finds tag_invoke overloads by argument-dependent lookup, which
     // searches phlex::experimental, the namespace of suffix_t, and its inline namespaces.
@@ -85,10 +91,11 @@ namespace phlex {
     // field value is copied or moved through a named local. The initializers of a braced list are
     // evaluated in order, so fields are read in declaration order and the first malformed field
     // in that order is the one reported.
-    return product_selector{.creator = in_selector_field<identifier>(query_object, "creator"),
-                            .layer = in_selector_field<identifier>(query_object, "layer"),
-                            .suffix = in_selector_field<suffix_t>(query_object, "suffix"),
-                            .stage = in_selector_field<identifier>(query_object, "stage")};
+    return product_selector{
+      .creator = in_selector_field<experimental::algorithm_name>(query_object, "creator"),
+      .layer = in_selector_field<identifier>(query_object, "layer"),
+      .suffix = in_selector_field<suffix_t>(query_object, "suffix"),
+      .stage = in_selector_field<identifier>(query_object, "stage")};
   }
 
   experimental::identifier experimental::tag_invoke(boost::json::value_to_tag<identifier> const&,

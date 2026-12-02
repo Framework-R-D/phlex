@@ -19,7 +19,7 @@
     },
     verify_bool: {
       py: 'verify',
-      input: [{ creator: 'test_bad_bool', layer: 'event', suffix: 'out_bool' }],
+      input: [{ creator: 'test_bad_bool:bad_bool', layer: 'event', suffix: 'out_bool' }],
       expected_bool: true,
     },
   },

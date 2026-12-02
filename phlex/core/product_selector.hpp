@@ -22,31 +22,6 @@ using namespace phlex::experimental::literals;
 
 namespace phlex {
   namespace detail {
-    class creator_name {
-    public:
-      creator_name() = default;
-      creator_name(std::optional<experimental::identifier>&& content) : content_{std::move(content)}
-      {
-      }
-      template <typename U>
-        requires std::constructible_from<experimental::identifier, U>
-      // NOLINTNEXTLINE(google-explicit-constructor) - Implicit conversion is intentional
-      creator_name(U&& rhs) : content_(std::forward<U>(rhs))
-      {
-      }
-
-      operator bool() const noexcept { return content_.has_value(); }
-      experimental::identifier const& operator*() const noexcept { return content_.operator*(); }
-      friend std::string_view format_as(creator_name const& me) noexcept
-      {
-        return me.content_ ? std::string_view(*me.content_) : "[ANY]";
-      }
-      auto operator<=>(creator_name const&) const noexcept = default;
-
-    private:
-      std::optional<experimental::identifier> content_;
-    };
-
     class layer_name {
     public:
       layer_name() = default;
@@ -92,8 +67,8 @@ namespace phlex {
   /// @c product_selector{.creator = "tracker", .layer = "event", .suffix = "tracks"}, or read
   /// from a configuration object with @c config.get<product_selector>(key).
   struct PHLEX_CORE_EXPORT product_selector {
-    /// Plugin label (configuration key) or algorithm name of the product's creator.
-    detail::creator_name creator;
+    /// Full registered algorithm name of the product's creator, if constrained.
+    std::optional<experimental::algorithm_name> creator;
     /// Data layer of the product.  Required for every input of multi-input algorithms,
     /// folds and unfolds; products from other layers are not delivered.
     detail::layer_name layer;

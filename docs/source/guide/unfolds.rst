@@ -53,9 +53,12 @@ which creates it:
        .output_product_suffixes("number");
 
      m.transform("square", [](int n) { return n * n; }, concurrency::unlimited)
-       .input_family(product_selector{.creator = "split", .layer = "number", .suffix = "number"})
+       .input_family(product_selector{.creator = "splitter:split", .layer = "number", .suffix = "number"})
        .output_product_suffixes("squared");
    }
+
+Here the plugin containing the unfold is configured with the label
+``splitter``.
 
 For each parent data cell, Phlex:
 

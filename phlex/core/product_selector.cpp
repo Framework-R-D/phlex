@@ -75,8 +75,7 @@ namespace phlex {
     if (!creator) {
       return true; // empty creator matches everything
     }
-    experimental::identifier const& creator{*(this->creator)};
-    return alg.plugin() == creator || alg.algorithm() == creator;
+    return *creator == alg;
   }
 
   std::string product_selector::to_string() const
@@ -87,7 +86,7 @@ namespace phlex {
     std::string type_str = this->type.valid() ? fmt::format("<{}>", this->type)
                                               : "[UNSET TYPE]"; // will later be concept
     auto layer_str = std::string_view(layer);
-    std::string_view creator_str = creator ? std::string_view(*creator) : "[ANY]";
+    std::string const creator_str = creator ? creator->to_string() : "[ANY]";
     std::string_view stage_str =
       stage.transform(&identifier::operator std::string_view).value_or("[ANY]");
 

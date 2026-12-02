@@ -22,12 +22,12 @@
     d: {
       cpp: 'verify_difference',
       i: {
-        creator: 'b_creator',
+        creator: 'b_creator:last_index',
         layer: 'event',
         suffix: 'b',
       },
       j: {
-        creator: 'c_creator',
+        creator: 'c_creator:last_index',
         layer: 'event',
         suffix: 'c',
       },

@@ -60,6 +60,9 @@ namespace phlex::experimental {
 
     constexpr bool valid() const { return not(id_ == 0xFF); }
 
+    // An exact type can be available even when there is no structural representation.
+    constexpr bool has_exact_type() const { return exact_ != nullptr; }
+
     constexpr bool is_unsigned() const { return valid() && (id_ & 0x10); }
 
     constexpr bool is_list() const { return valid() && (id_ & 0x20); }

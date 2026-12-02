@@ -13,12 +13,14 @@ The core of the integration is the type conversion layer in `src/modulewrap.cpp`
 - Converting Phlex `Product` objects (C++) into Python objects (e.g., `PyObject*`, `numpy.ndarray`).
 - Converting Python return values back into Phlex `Product` objects.
 
-**Critical Implementation Detail:**
-The type mapping relies on **string comparison** of type names.
+#### Converter Dispatch
 
-- **Mechanism**: The C++ code checks whether `type_name()` contains `"float64]]"` to identify a 2D array of doubles.
-- **Brittleness**: This is a fragile contract. If the type name changes (e.g., `numpy` changes its string representation) or if a user provides a slightly different type (e.g., `float` vs `np.float32`), the bridge may fail.
-- **Extension**: When adding support for new types, you must explicitly add converters in `modulewrap.cpp` for both scalar and vector/array versions.
+Type mapping in `src/modulewrap.cpp` dispatches on normalized annotation strings:
+
+- **Mechanism**: Python annotations are normalized and matched via `scalar_converters` and `vector_converters` (`converter_lookup::dispatch`) against registered keys such as `"bool"`, `"int32_t"`, `"float"`, `"double"`, and `"[float]"`.
+- **Exact dtype correspondence**: Python/NumPy annotations must match the registered C++ product type (`np.float32` corresponds to C++ `float`, whereas Python `float` / `np.float64` corresponds to C++ `double`).
+- **Extension**: When adding support for new types, register explicit converters in `modulewrap.cpp` for both scalar and vector/array forms and add round-trip coverage in `test/python/`.
+- **Agent reference**: See [`../../agents/python-cpp.md`](../../agents/python-cpp.md) for C API GIL (`py_gilraii`), reference ownership (`py_owned`, `py_lifeline`), GC-tracked type, and error-translation rules.
 
 ### 2. Hybrid Configuration
 

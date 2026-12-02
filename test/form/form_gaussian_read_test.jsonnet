@@ -13,7 +13,7 @@
       algorithm: 'add_wires',
       plugin: 'add_standard_and_offset_wires',
       products: ['sums'],
-      creator: 'add_standard_and_offset_wires',
+      creator: 'add_standard_and_offset_wires:add_wires',
     },
     form_standard_and_wider_source: {
       cpp: 'form_source',
@@ -22,7 +22,7 @@
       algorithm: 'add_wires',
       plugin: 'add_standard_and_wider_wires',
       products: ['sums'],
-      creator: 'add_standard_and_wider_wires',
+      creator: 'add_standard_and_wider_wires:add_wires',
     },
   },
   modules: {
@@ -31,8 +31,8 @@
     },
     add_sums_of_wires: {
       cpp: 'generate_vector',
-      lhs_creator: 'add_standard_and_offset_wires',
-      rhs_creator: 'add_standard_and_wider_wires',
+      lhs_creator: 'add_standard_and_offset_wires:add_wires',
+      rhs_creator: 'add_standard_and_wider_wires:add_wires',
     },
     output: {
       cpp: 'form_module',

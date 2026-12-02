@@ -37,7 +37,7 @@ namespace phlex::experimental {
 
   // Phlex' module wrapper to register algorithms
   using phlex_module_t = phlex::detail::module_graph_proxy<phlex::detail::void_tag>;
-  PyObject* wrap_module(phlex_module_t const& mod); // returns new reference
+  PyObject* wrap_module(phlex_module_t const& mod, configuration const& config); // new reference
   // PyType_Ready() modifies PyTypeObject in-place; the Python C API requires non-const.
   // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
   extern PyTypeObject phlex_module_type;

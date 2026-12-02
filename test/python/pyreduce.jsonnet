@@ -20,7 +20,7 @@
     },
     pyverify: {
       py: 'verify',
-      input: [{ creator: 'reduce', layer: 'event', suffix: 'sum' }],
+      input: [{ creator: 'pyreduce:reduce', layer: 'event', suffix: 'sum' }],
       sum_total: 4,
     },
   },

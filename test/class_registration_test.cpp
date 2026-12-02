@@ -61,7 +61,7 @@ namespace {
     return product_selector{.layer = "job", .suffix = std::move(suffix)};
   }
 
-  auto make_product_selector(experimental::identifier creator, experimental::identifier suffix)
+  auto make_product_selector(experimental::algorithm_name creator, experimental::identifier suffix)
   {
     return product_selector{
       .creator = std::move(creator), .layer = "job", .suffix = std::move(suffix)};
