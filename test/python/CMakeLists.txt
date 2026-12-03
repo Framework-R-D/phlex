@@ -277,6 +277,27 @@ add_test(
 )
 list(APPEND ACTIVE_PY_CPHLEX_TESTS py:provide)
 
+foreach(RETENTION IN ITEMS wrapper method)
+  foreach(FAILURE IN ITEMS none provider module)
+    set(cfg ${CMAKE_CURRENT_BINARY_DIR}/pyregistration_lifetime_${RETENTION}_${FAILURE}.jsonnet)
+    configure_file(pyregistration_lifetime.jsonnet.in ${cfg} @ONLY)
+    set(test_name py:registration_lifetime:${RETENTION}:${FAILURE})
+    add_test(
+      NAME ${test_name}
+      COMMAND phlex::phlex -c ${cfg} --stage test
+    )
+    if(NOT FAILURE STREQUAL "none")
+      set_tests_properties(
+        ${test_name}
+        PROPERTIES
+          PASS_REGULAR_EXPRESSION "Expired registration proxy verified after callback failure"
+          FAIL_REGULAR_EXPRESSION "proxy expiration check failed;ModuleNotFoundError;ImportError"
+      )
+    endif()
+    list(APPEND ACTIVE_PY_CPHLEX_TESTS ${test_name})
+  endforeach()
+endforeach()
+
 add_test(
   NAME py:config
   COMMAND phlex::phlex -c ${CMAKE_CURRENT_SOURCE_DIR}/pyconfig.jsonnet --stage test

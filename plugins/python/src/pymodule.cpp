@@ -37,10 +37,15 @@ namespace pymodule_register_providers {
       if (reg) {
         PyObject* pys = wrap_source(m);
         PyObject* pyconfig = wrap_configuration(config);
+        PyObject* res = nullptr;
         if (pys && pyconfig) {
-          PyObject* res = PyObject_CallFunctionObjArgs(reg, pys, pyconfig, nullptr);
-          Py_XDECREF(res);
+          res = PyObject_CallFunctionObjArgs(reg, pys, pyconfig, nullptr);
         }
+        // Invalidate before decref: Python finalizers can invoke retained methods.
+        if (pys) {
+          invalidate_source(pys);
+        }
+        Py_XDECREF(res);
         Py_XDECREF(pyconfig);
         Py_XDECREF(pys);
         Py_DECREF(reg);
@@ -74,10 +79,15 @@ namespace pymodule_register_algorithms {
       if (reg) {
         PyObject* pym = wrap_module(m);
         PyObject* pyconfig = wrap_configuration(config);
+        PyObject* res = nullptr;
         if (pym && pyconfig) {
-          PyObject* res = PyObject_CallFunctionObjArgs(reg, pym, pyconfig, nullptr);
-          Py_XDECREF(res);
+          res = PyObject_CallFunctionObjArgs(reg, pym, pyconfig, nullptr);
         }
+        // Invalidate before decref: Python finalizers can invoke retained methods.
+        if (pym) {
+          invalidate_module(pym);
+        }
+        Py_XDECREF(res);
         Py_XDECREF(pyconfig);
         Py_XDECREF(pym);
         Py_DECREF(reg);

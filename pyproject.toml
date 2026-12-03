@@ -1,6 +1,7 @@
 [tool.mypy]
 mypy_path = "$MYPY_CONFIG_FILE_DIR/plugins/python/python"
 ignore_missing_imports = true
+mypy_path = "plugins/python/python"
 no_implicit_optional = true
 plugins = [
 ]
