@@ -17,6 +17,7 @@
 
 namespace form::detail::experimental {
 
+  /// Not thread-safe on its own: persistence_reader serializes access to the instance it owns.
   class storage_reader : public i_storage_reader {
   public:
     storage_reader() = default;

@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <typeinfo>
 #include <utility>
@@ -43,11 +44,13 @@ persistence_reader::persistence_reader() : store_reader_(create_storage_reader()
 void persistence_reader::configure_tech_settings(
   form::experimental::config::tech_setting_config const& tech_config_settings)
 {
+  std::scoped_lock const lock{mutex_};
   tech_settings_ = tech_config_settings;
 }
 
 void persistence_reader::configure(form::experimental::config::item_config const& config_items)
 {
+  std::scoped_lock const lock{mutex_};
   config_items_ = config_items;
 }
 
@@ -58,6 +61,7 @@ void persistence_reader::read(std::string const& creator,
                               void const** data,
                               std::type_info const& type)
 {
+  std::scoped_lock const lock{mutex_};
   std::unique_ptr<token> const token = get_token(creator, stage, label, id);
   store_reader_->read_container(*token, data, type, tech_settings_);
 }
@@ -69,6 +73,7 @@ void persistence_reader::read(std::string const& creator,
                               void const** data,
                               std::type_info const& type)
 {
+  std::scoped_lock const lock{mutex_};
   auto const token =
     navigate(product_identity{.creator = creator, .stage = stage, .label = label}, cell);
   store_reader_->read_container(token, data, type, tech_settings_);
@@ -79,6 +84,7 @@ void persistence_reader::prime(std::string const& creator,
                                std::string const& label,
                                std::type_info const& type)
 {
+  std::scoped_lock const lock{mutex_};
   // Prime the locations selected by the navigation catalog.
   product_identity const product{.creator = creator, .stage = stage, .label = label};
   auto const file_name = file_of(product);
@@ -92,6 +98,7 @@ std::vector<std::string> persistence_reader::list_indices(std::string const& cre
                                                           std::string const& stage,
                                                           std::string const& label)
 {
+  std::scoped_lock const lock{mutex_};
   auto const config_item = find_config_item(config_items_, label);
 
   if (!config_item) {

@@ -43,6 +43,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <latch>
 #include <memory>
 #include <numbers>
 #include <numeric>
@@ -50,6 +52,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -1443,6 +1446,92 @@ TEST_CASE("Navigation read: one product at the job, [event] and [event, segment]
   for (auto const& cell : cells) {
     CAPTURE(cell.id);
     CHECK(read_through_navigation(*reader, identity("tracker", "hits"), cell) == payload_of(cell));
+  }
+}
+
+TEST_CASE("Persistence read: concurrent first reads through one reader", "[form]")
+{
+  // form_source shares one reader among its products' providers, which may run in parallel.
+  std::string const file_name =
+    "persistence_concurrent_" + form::technology::to_string(technology) + ".root";
+  std::string const creator = "concurrent";
+  auto const* const type = &typeid(std::vector<int>);
+  std::size_t const products = 6;
+  std::uint64_t const events = 40;
+  auto const label_of = [](std::size_t p) { return "p" + std::to_string(p); };
+  auto const payload = [](std::size_t p, std::uint64_t event) {
+    return std::vector<int>{static_cast<int>(p), static_cast<int>(event)};
+  };
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(form::experimental::config::tech_setting_config{});
+    std::vector<std::pair<placement, std::type_info const*>> containers;
+    for (std::size_t p = 0; p != products; ++p) {
+      containers.emplace_back(make_placement(file_name, creator, label_of(p), technology), type);
+    }
+    writer->create_containers(containers);
+    for (std::uint64_t event = 0; event != events; ++event) {
+      std::vector<std::vector<int>> record;
+      record.reserve(products);
+      for (std::size_t p = 0; p != products; ++p) {
+        record.push_back(payload(p, event));
+        writer->register_write(identity(creator, label_of(p)),
+                               make_placement(file_name, creator, label_of(p), technology),
+                               &record.back(),
+                               *type);
+      }
+      writer->commit_place(make_placement(file_name, creator, label_of(0), technology),
+                           event_cell(event));
+    }
+    writer->finalize();
+  }
+
+  std::vector<std::string> labels;
+  for (std::size_t p = 0; p != products; ++p) {
+    labels.push_back(label_of(p));
+  }
+  // Fresh readers ensure that concurrent first calls also exercise cache initialization.
+  for (int round = 0; round != 5; ++round) {
+    auto const reader = reader_of(file_name, labels);
+    // Catch2 assertions are not thread-safe: workers record failures, the main thread checks.
+    std::vector<std::string> failures(2 * products);
+    std::latch start{static_cast<std::ptrdiff_t>(2 * products)};
+    {
+      std::vector<std::jthread> workers;
+      for (std::size_t w = 0; w != 2 * products; ++w) {
+        workers.emplace_back([&, w] {
+          auto const p = w % products;
+          bool const by_navigation = w < products;
+          start.arrive_and_wait();
+          try {
+            if (by_navigation) {
+              reader->prime(creator, test_stage, label_of(p), *type);
+            }
+            for (std::uint64_t event = 0; event != events; ++event) {
+              auto const cell = event_cell(event);
+              void const* raw = nullptr;
+              if (by_navigation) {
+                reader->read(creator, test_stage, label_of(p), cell, &raw, *type);
+              } else {
+                reader->read(creator, test_stage, label_of(p), cell.id, &raw, *type);
+              }
+              std::unique_ptr<std::vector<int> const> const read_back{
+                static_cast<std::vector<int> const*>(raw)};
+              if (!read_back || *read_back != payload(p, event)) {
+                failures[w] = label_of(p) + " read a wrong payload for " + cell.id;
+                return;
+              }
+            }
+          } catch (std::exception const& e) {
+            failures[w] = e.what();
+          }
+        });
+      }
+    }
+    for (auto const& failure : failures) {
+      CAPTURE(round);
+      CHECK(failure == std::string{}); // prints the failure, if any
+    }
   }
 }
 

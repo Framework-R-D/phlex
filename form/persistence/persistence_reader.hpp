@@ -15,6 +15,7 @@
 
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,8 @@ namespace form::experimental::config {
 
 namespace form::detail::experimental {
 
+  /// Supports concurrent calls by serializing access to its shared state and storage reader.
+  /// Lock order: mutex_, then the ROOT container read locks.
   class persistence_reader : public i_persistence_reader {
   public:
     persistence_reader();
@@ -102,6 +105,8 @@ namespace form::detail::experimental {
 
     std::map<std::string, navigation_catalog> catalogs_;
     std::map<rows_key, navigation_rows> rows_;
+
+    std::mutex mutex_;
   };
 
 } // namespace form::detail::experimental
