@@ -54,7 +54,7 @@ namespace phlex {
     using const_reference = value_type const&;
     using const_pointer = value_type const*;
 
-    struct algorithm_name_view {
+    struct node_name_view {
       std::string_view plugin;
       std::string_view algorithm;
     };
@@ -88,7 +88,7 @@ namespace phlex {
     auto const& data_cell_index() const noexcept { return *index_; }
 
     // Product specification information
-    algorithm_name_view creator() const noexcept
+    node_name_view creator() const noexcept
     {
       auto const& creator = spec_->creator();
       auto const& plugin = creator.plugin();

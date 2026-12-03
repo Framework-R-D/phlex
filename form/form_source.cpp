@@ -8,11 +8,11 @@
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/provider_node.hpp"
 #include "phlex/core/source.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/index_generator.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/source.hpp"
@@ -79,7 +79,7 @@ namespace {
     form_input_source(form::experimental::config::item_config const& input_cfg,
                       form::experimental::config::tech_setting_config const& tech_cfg,
                       std::string actual_creator,
-                      phlex::experimental::algorithm_name advertised_creator,
+                      phlex::experimental::node_name advertised_creator,
                       std::string stage,
                       std::vector<std::string> const& products) :
       reader_(std::make_shared<form::experimental::form_reader_interface>(input_cfg, tech_cfg)),
@@ -171,7 +171,7 @@ namespace {
   private:
     std::shared_ptr<form::experimental::form_reader_interface> reader_;
     std::string actual_creator_;
-    phlex::experimental::algorithm_name advertised_creator_;
+    phlex::experimental::node_name advertised_creator_;
     std::string stage_;
     std::vector<std::string> products_;
   };
@@ -186,7 +186,7 @@ PHLEX_REGISTER_SOURCE(s, config)
   // Parse the creator once, here, where its parameter name is known.
   auto const advertised_creator = [&creator_text] {
     try {
-      return phlex::experimental::algorithm_name{creator_text};
+      return phlex::experimental::node_name{creator_text};
     } catch (std::invalid_argument const& e) {
       throw std::invalid_argument{std::string{"Invalid parameter 'creator': "} + e.what()};
     }

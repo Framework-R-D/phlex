@@ -1,9 +1,9 @@
 #include "dyncall.hpp"
 #include "phlex/concurrency.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "wrap.hpp"
 
 #include <fmt/format.h>
@@ -1554,7 +1554,7 @@ namespace {
   bool register_provider(py_phlex_source* src,
                          std::string const& name,
                          PyObject* callable,
-                         algorithm_name const& creator,
+                         node_name const& creator,
                          suffix_t const& suffix,
                          identifier const& layer,
                          std::string const& output_type)
@@ -1583,7 +1583,7 @@ namespace {
       PyErr_SetString(PyExc_TypeError, "selector should be a product specification");
       return nullptr;
     }
-    auto creator = try_item<algorithm_name>(registration->output, "creator", false);
+    auto creator = try_item<node_name>(registration->output, "creator", false);
     if (PyErr_Occurred()) {
       return nullptr;
     }

@@ -197,7 +197,7 @@ namespace phlex::detail {
 
     // TODO: Should probably use the parameter name (e.g.) 'plugin_label' instead of
     //        'module_label', but that requires adjusting other parts of the system
-    //        (e.g. make_algorithm_name).
+    //        (e.g. make_node_name).
     // adjusted_config["module_label"] = label;       // already set by adjust_config
 
     configuration const config{adjusted_config};

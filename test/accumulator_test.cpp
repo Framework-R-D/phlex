@@ -1,9 +1,9 @@
 #include "phlex/core/detail/accumulator_node.hpp"
 #include "phlex/core/message.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/type_id.hpp"
 #include "test/ostream_logger.hpp"
@@ -45,7 +45,7 @@ namespace {
   // The single product emitted by the accumulator: its creator is explicit and its suffix is empty.
   product_specification result_specification()
   {
-    return {phlex::experimental::algorithm_name{"accumulator"},
+    return {phlex::experimental::node_name{"accumulator"},
             phlex::experimental::suffix_t{},
             phlex::experimental::type_id{}};
   }

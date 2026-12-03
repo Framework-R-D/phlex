@@ -3,8 +3,8 @@
 
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/provider_node.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/index_generator.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/model/type_id.hpp"

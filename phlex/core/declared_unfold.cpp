@@ -2,9 +2,9 @@
 
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/utilities/hashing.hpp"
@@ -21,7 +21,7 @@
 namespace phlex::detail {
 
   generator::generator(phlex::experimental::product_store_const_ptr const& parent,
-                       gsl::not_null<phlex::experimental::algorithm_name const*> node_name,
+                       gsl::not_null<phlex::experimental::node_name const*> node_name,
                        gsl::not_null<phlex::experimental::identifier const*> stage,
                        std::string const& child_layer_name) :
     parent_{std::const_pointer_cast<phlex::experimental::product_store>(parent)},
@@ -42,7 +42,7 @@ namespace phlex::detail {
       child_index, node_name_, stage_, std::move(new_products));
   }
 
-  declared_unfold::declared_unfold(phlex::experimental::algorithm_name const& name,
+  declared_unfold::declared_unfold(phlex::experimental::node_name const& name,
                                    std::vector<std::string> predicates,
                                    product_selectors input_products,
                                    tbb::flow::graph& graph,

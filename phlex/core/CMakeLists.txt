@@ -12,7 +12,7 @@ cet_make_library(
   declared_transform.cpp
   declared_unfold.cpp
   detail/filter_impl.cpp
-  detail/make_algorithm_name.cpp
+  detail/make_node_name.cpp
   detail/maybe_predicates.cpp
   detail/repeater_node.cpp
   filter.cpp
@@ -95,7 +95,7 @@ install(
   FILES
     detail/accumulator_node.hpp
     detail/filter_impl.hpp
-    detail/make_algorithm_name.hpp
+    detail/make_node_name.hpp
     detail/maybe_predicates.hpp
     detail/repeater_node.hpp
   DESTINATION include/phlex/core/detail

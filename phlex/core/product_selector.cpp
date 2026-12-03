@@ -1,7 +1,7 @@
 #include "phlex/core/product_selector.hpp"
 
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
 
@@ -70,7 +70,7 @@ namespace phlex {
   }
 
   // Check if an algorithm name matches this query's creator
-  bool product_selector::creator_match(experimental::algorithm_name const& alg) const
+  bool product_selector::creator_match(experimental::node_name const& alg) const
   {
     if (!creator) {
       return true; // empty creator matches everything

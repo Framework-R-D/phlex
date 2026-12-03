@@ -1,8 +1,8 @@
 #ifndef PHLEX_MODEL_PRODUCT_SPECIFICATION_HPP
 #define PHLEX_MODEL_PRODUCT_SPECIFICATION_HPP
 
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/type_id.hpp"
 #include "phlex/phlex_model_export.hpp"
 
@@ -30,10 +30,10 @@ namespace phlex::experimental {
     product_specification(std::string const& name);
     product_specification(std::string_view name);
     // NOLINTEND(google-explicit-constructor)
-    product_specification(algorithm_name creator, suffix_t suffix, type_id type);
+    product_specification(node_name creator, suffix_t suffix, type_id type);
 
     std::string to_string() const;
-    algorithm_name const& creator() const noexcept { return creator_; }
+    node_name const& creator() const noexcept { return creator_; }
     suffix_t const& suffix() const noexcept { return suffix_; }
     type_id type() const noexcept { return type_id_; }
 
@@ -45,7 +45,7 @@ namespace phlex::experimental {
     friend struct std::hash<product_specification>;
 
   private:
-    experimental::algorithm_name creator_;
+    experimental::node_name creator_;
     experimental::suffix_t suffix_;
     type_id type_id_{};
   };
@@ -56,7 +56,7 @@ namespace phlex::experimental {
 
 namespace phlex::detail {
   PHLEX_MODEL_EXPORT experimental::product_specifications to_product_specifications(
-    experimental::algorithm_name const& algo_name,
+    experimental::node_name const& algo_name,
     std::vector<std::string> output_suffixes,
     type_ids output_types);
 }

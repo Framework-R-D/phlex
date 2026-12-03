@@ -70,7 +70,7 @@ namespace phlex::detail::internal {
       return {.index = index, .partial_result = partial_result, .id = new_id};
     }
 
-    message release_as_message(gsl::not_null<phlex::experimental::algorithm_name const*> node_name,
+    message release_as_message(gsl::not_null<phlex::experimental::node_name const*> node_name,
                                gsl::not_null<phlex::experimental::identifier const*> stage,
                                phlex::experimental::product_specifications const& output,
                                std::size_t original_id)
@@ -100,7 +100,7 @@ namespace phlex::detail::internal {
 
   public:
     accumulator_node(tbb::flow::graph& g,
-                     phlex::experimental::algorithm_name node_name,
+                     phlex::experimental::node_name node_name,
                      phlex::experimental::identifier stage,
                      phlex::experimental::identifier partition_layer_name,
                      phlex::experimental::product_specifications output,
@@ -154,7 +154,7 @@ namespace phlex::detail::internal {
     tbb::flow::indexer_node<index_message, indexed_end_token, index_message, std::size_t> indexer_;
     multifunction_node_t repeater_;
     cache_t cached_results_;
-    phlex::experimental::algorithm_name node_name_;
+    phlex::experimental::node_name node_name_;
     phlex::experimental::identifier stage_;
     phlex::experimental::identifier partition_layer_;
     result_initializer_t initializer_;
@@ -167,7 +167,7 @@ namespace phlex::detail::internal {
 
   template <typename Result>
   accumulator_node<Result>::accumulator_node(tbb::flow::graph& g,
-                                             phlex::experimental::algorithm_name node_name,
+                                             phlex::experimental::node_name node_name,
                                              phlex::experimental::identifier stage,
                                              phlex::experimental::identifier partition_layer_name,
                                              phlex::experimental::product_specifications output,

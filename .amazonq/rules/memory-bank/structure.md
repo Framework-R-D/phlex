@@ -29,7 +29,7 @@ The main framework implementation containing the execution engine and core abstr
   - `data_layer_hierarchy.cpp/hpp`: Hierarchical data organization
   - `data_cell_index.cpp/hpp`, `data_cell_counter.cpp/hpp`: Data cell management
   - `handle.hpp`: Type-safe handles to data products
-  - `identifier.cpp/hpp`, `algorithm_name.cpp/hpp`: Naming and identification
+  - `identifier.cpp/hpp`, `node_name.cpp/hpp`: Naming and identification
   - `type_id.hpp`: Type identification system
 
 - **`graph/`**: Graph-based execution components

@@ -2,7 +2,7 @@
 
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/algorithm_name.hpp"
+#include "phlex/model/node_name.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
@@ -11,7 +11,7 @@
 #include <vector>
 
 namespace phlex::detail {
-  declared_transform::declared_transform(phlex::experimental::algorithm_name name,
+  declared_transform::declared_transform(phlex::experimental::node_name name,
                                          std::vector<std::string> predicates,
                                          product_selectors input_products,
                                          tbb::flow::graph& graph) :

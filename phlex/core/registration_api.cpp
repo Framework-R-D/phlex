@@ -2,7 +2,7 @@
 
 #include "phlex/concurrency.hpp"
 #include "phlex/core/declared_output.hpp"
-#include "phlex/core/detail/make_algorithm_name.hpp"
+#include "phlex/core/detail/make_node_name.hpp"
 #include "phlex/core/detail/maybe_predicates.hpp"
 #include "phlex/core/registrar.hpp"
 
@@ -20,7 +20,7 @@ namespace phlex::detail {
                          tbb::flow::graph& g,
                          internal::output_function_t&& f,
                          concurrency c) :
-    name_{experimental::internal::make_algorithm_name(config, name)},
+    name_{experimental::internal::make_node_name(config, name)},
     graph_{g},
     ft_{std::move(f)},
     concurrency_{c},

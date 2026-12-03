@@ -1,4 +1,4 @@
-#include "phlex/model/algorithm_name.hpp"
+#include "phlex/model/node_name.hpp"
 
 #include "phlex/model/detail/excerpt.hpp"
 #include "phlex/model/identifier.hpp"
@@ -17,7 +17,7 @@ namespace {
   [[noreturn]] void throw_invalid(std::string_view name, std::string_view reason)
   {
     throw std::invalid_argument{
-      fmt::format("Invalid algorithm name {}: {}", phlex::detail::excerpt(name), reason)};
+      fmt::format("Invalid node name {}: {}", phlex::detail::excerpt(name), reason)};
   }
 
   // Constructing an identifier is the one place where character rules are checked. The
@@ -40,33 +40,31 @@ namespace {
 namespace phlex::experimental {
   namespace {
     // Splits `spec` into an optional plugin label and an algorithm, then validates them through
-    // the component overload of `algorithm_name::create`.
-    algorithm_name parse(std::string_view spec)
+    // the component overload of `node_name::create`.
+    node_name parse(std::string_view spec)
     {
       auto const colon = spec.find(':');
       if (colon == std::string_view::npos) {
-        return algorithm_name::create(std::nullopt, spec);
+        return node_name::create(std::nullopt, spec);
       }
       auto const algorithm = spec.substr(colon + 1);
       if (algorithm.contains(':')) {
         throw_invalid(spec, fmt::format("it contains more than one ':'. {}", expected_forms));
       }
-      return algorithm_name::create(spec.substr(0, colon), algorithm);
+      return node_name::create(spec.substr(0, colon), algorithm);
     }
   }
 
-  algorithm_name::algorithm_name(char const* spec) : algorithm_name{std::string_view{spec}} {}
-  algorithm_name::algorithm_name(std::string const& spec) : algorithm_name{std::string_view{spec}}
-  {
-  }
-  algorithm_name::algorithm_name(std::string_view spec) : algorithm_name{parse(spec)} {}
+  node_name::node_name(char const* spec) : node_name{std::string_view{spec}} {}
+  node_name::node_name(std::string const& spec) : node_name{std::string_view{spec}} {}
+  node_name::node_name(std::string_view spec) : node_name{parse(spec)} {}
 
-  algorithm_name::algorithm_name(std::optional<identifier> plugin, identifier algorithm) :
+  node_name::node_name(std::optional<identifier> plugin, identifier algorithm) :
     plugin_{std::move(plugin)}, algorithm_{std::move(algorithm)}
   {
   }
 
-  std::string algorithm_name::to_string() const
+  std::string node_name::to_string() const
   {
     if (plugin_) {
       return fmt::format("{}:{}", *plugin_, algorithm_);
@@ -74,10 +72,9 @@ namespace phlex::experimental {
     return fmt::format("{}", algorithm_);
   }
 
-  bool algorithm_name::match(algorithm_name const& other) const { return operator==(other); }
+  bool node_name::match(node_name const& other) const { return operator==(other); }
 
-  algorithm_name algorithm_name::create(std::optional<std::string_view> plugin,
-                                        std::string_view algorithm)
+  node_name node_name::create(std::optional<std::string_view> plugin, std::string_view algorithm)
   {
     auto const name = plugin ? fmt::format("{}:{}", *plugin, algorithm) : std::string{algorithm};
 
