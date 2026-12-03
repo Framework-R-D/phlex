@@ -204,7 +204,7 @@ namespace phlex::detail {
                               std::vector<layer_path> const& layer_paths_from_driver,
                               unfold_data const& unfolds,
                               provider_input_ports_t provider_input_ports,
-                              std::map<std::string, join_registration> const& multilayer_join_ports)
+                              join_registrations const& multilayer_join_ports)
   {
     using namespace phlex::experimental::literals;
     if (layer_paths_from_driver.empty()) {
@@ -326,26 +326,27 @@ namespace phlex::detail {
   // --------------------------------------------------------------------------------------------
   // Product inputs drive invocations only on paths satisfying every participant's ancestry.
   // Resolve the domain once so routing and completion cannot select different branches.
-  void index_router::build_multilayer_join_slots(
-    tbb::flow::graph& g, std::map<std::string, join_registration> const& multilayer_join_ports)
+  void index_router::build_multilayer_join_slots(tbb::flow::graph& g,
+                                                 join_registrations const& multilayer_join_ports)
   {
-    for (auto const& [node_name, registration] : multilayer_join_ports) {
-      assert(not registration.participants.empty());
-      assert(not registration.input_layers.empty());
+    multilayer_join_slots_.reserve(multilayer_join_ports.size());
+    for (auto const& [name, input_layers, participants] : multilayer_join_ports) {
+      assert(not participants.empty());
+      assert(not input_layers.empty());
 
-      spdlog::trace("Making multilayer slots for {}", node_name);
+      spdlog::trace("Making multilayer slots for {}", name.to_string());
 
       internal::join_node_slots node_slots;
       for (auto const& path : sorted_layer_paths_) {
-        if (matches_input_chain(path, registration.input_layers) and
-            std::ranges::all_of(registration.participants, [&path](auto const& participant) {
+        if (matches_input_chain(path, input_layers) and
+            std::ranges::all_of(participants, [&path](auto const& participant) {
               return path.contains(participant.layer);
             })) {
           node_slots.invocation_paths.push_back(path);
         }
       }
-      node_slots.slots.reserve(registration.participants.size());
-      for (auto const& participant : registration.participants) {
+      node_slots.slots.reserve(participants.size());
+      for (auto const& participant : participants) {
         bool const pass_through =
           std::ranges::any_of(node_slots.invocation_paths,
                               [&](auto const& p) { return p.ends_with(participant.layer); });
@@ -358,17 +359,17 @@ namespace phlex::detail {
           throw std::runtime_error(fmt::format(
             "The join for '{}' has an ambiguous configuration: input layers [{}] match paths "
             "[{}], but their ancestor relationship differs between those paths.",
-            node_name,
-            fmt::join(registration.input_layers, ", "),
+            name.to_string(),
+            fmt::join(input_layers, ", "),
             fmt::join(node_slots.invocation_paths, ", ")));
         }
         if (participant.partition_port and not cached) {
           throw std::runtime_error(fmt::format(
             "Fold '{}' partition layer '{}' is not a strict ancestor of any eligible invocation "
             "path for input layers [{}].",
-            node_name,
+            name.to_string(),
             participant.layer,
-            fmt::join(registration.input_layers, ", ")));
+            fmt::join(input_layers, ", ")));
         }
         auto slot = std::make_shared<internal::multilayer_slot>(g, participant);
         std::unordered_set<std::size_t> accepted_hashes;
@@ -393,7 +394,7 @@ namespace phlex::detail {
         }
         node_slots.slots.push_back(std::move(slot));
       }
-      multilayer_join_slots_.emplace(node_name, std::move(node_slots));
+      multilayer_join_slots_.push_back(std::move(node_slots));
     }
   }
 
@@ -519,7 +520,7 @@ namespace phlex::detail {
     internal::multilayer_slots message_slots;
     internal::end_token_entries end_token_entries;
 
-    for (auto const& node_slots : multilayer_join_slots_ | std::views::values) {
+    for (auto const& node_slots : multilayer_join_slots_) {
       auto [resolved_message_slots, resolved_end_token_entries] =
         resolve_join_slots(layer_path, node_slots);
       message_slots.append_range(std::views::as_rvalue(resolved_message_slots));

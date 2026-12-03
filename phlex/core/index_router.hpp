@@ -93,7 +93,7 @@ namespace phlex::detail {
                   std::vector<phlex::experimental::layer_path> const& layer_paths_from_driver,
                   unfold_data const& unfolds,
                   provider_input_ports_t provider_input_ports,
-                  std::map<std::string, join_registration> const& multilayer_join_ports);
+                  join_registrations const& multilayer_join_ports);
     void drain(index_flushes const& flushes);
 
     tbb::flow::function_node<index_message, data_cell_index_ptr>& unfold_index_receiver()
@@ -119,8 +119,8 @@ namespace phlex::detail {
       std::vector<phlex::experimental::layer_path> const& layer_paths_from_driver,
       unfold_data const& unfolds);
     void wire_provider_index_sets(tbb::flow::graph& g, provider_input_ports_t provider_input_ports);
-    void build_multilayer_join_slots(
-      tbb::flow::graph& g, std::map<std::string, join_registration> const& multilayer_join_ports);
+    void build_multilayer_join_slots(tbb::flow::graph& g,
+                                     join_registrations const& multilayer_join_ports);
     internal::index_set_node_ptr index_set_node_for(phlex::experimental::layer_path const& layer);
     internal::index_set_node_ptr index_set_node_for(data_cell_index_ptr const& index);
     std::pair<internal::multilayer_slots_ptr, internal::end_token_entries_ptr> multilayer_slots_for(
@@ -153,8 +153,8 @@ namespace phlex::detail {
 
     // ==========================================================================================
     // Routing to multi-layer join nodes
-    // Maps from join-node name to the multilayer slots for that node.
-    tbb::concurrent_unordered_map<std::string, internal::join_node_slots> multilayer_join_slots_;
+    // Built during finalization and read-only during routing.
+    std::vector<internal::join_node_slots> multilayer_join_slots_;
 
     // This struct lets multilayer_slots_for return message slots and end-token entries together,
     // instead of passing concurrent_hash_map accessors as output parameters. End-token entries

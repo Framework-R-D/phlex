@@ -107,9 +107,9 @@ namespace phlex::detail {
 
     // Register the product-driven invocation domain and each repeater's receivers.
     // No participants are needed when all inputs share the same layer.
-    join_registration index_ports()
+    join_registration make_join_registration(phlex::experimental::node_name const& name)
     {
-      join_registration result{.input_layers = layers_, .participants = {}};
+      join_registration result{.name = name, .input_layers = layers_, .participants = {}};
       result.participants.reserve(repeaters_.size());
       for (std::size_t i = 0; i != repeaters_.size(); ++i) {
         result.participants.push_back({.layer = layers_[i],
@@ -134,7 +134,10 @@ namespace phlex::detail {
     // Stateless placeholder used instead of multilayer_join_node when a node has only a
     // single input (no joining is required).
     struct no_join {
-      static join_registration index_ports() { return {}; }
+      static join_registration make_join_registration(phlex::experimental::node_name const& name)
+      {
+        return {.name = name, .input_layers = {}, .participants = {}};
+      }
     };
 
     // Maps the number of inputs to the appropriate join type: a real multilayer_join_node

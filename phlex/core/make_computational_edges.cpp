@@ -226,12 +226,13 @@ namespace phlex::detail {
       return result;
     }
 
-    std::map<std::string, join_registration> multilayer_ports(std::span<consumer* const> consumers)
+    join_registrations multilayer_ports(std::span<consumer* const> consumers)
     {
-      std::map<std::string, join_registration> result;
+      join_registrations result;
+      result.reserve(consumers.size());
       for (auto* node : consumers) {
-        if (auto const& ports = node->index_ports(); not ports.participants.empty()) {
-          result.try_emplace(node->name().to_string(), ports);
+        if (auto ports = node->join_registration(); not ports.participants.empty()) {
+          result.push_back(std::move(ports));
         }
       }
       return result;
@@ -252,11 +253,11 @@ namespace phlex::detail {
     }
   }
 
-  std::tuple<index_router::provider_input_ports_t, std::map<std::string, join_registration>>
-  make_computational_edges(node_catalog& nodes,
-                           std::map<std::string, filter>& filters,
-                           tbb::flow::graph& g,
-                           phlex::experimental::identifier const& stage)
+  std::tuple<index_router::provider_input_ports_t, join_registrations> make_computational_edges(
+    node_catalog& nodes,
+    std::map<std::string, filter>& filters,
+    tbb::flow::graph& g,
+    phlex::experimental::identifier const& stage)
   {
     auto const producers = nodes.producers();
     auto const consumers = nodes.consumers();
