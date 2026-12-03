@@ -3,10 +3,10 @@
 #include "storage_write_container.hpp"
 
 #include "storage/istorage.hpp"
+#include "util/error.hpp"
 
 #include <cstdint>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <typeinfo>
 #include <utility>

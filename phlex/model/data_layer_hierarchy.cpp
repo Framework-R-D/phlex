@@ -4,6 +4,7 @@
 #include "phlex/model/layer_path.hpp"
 #include "phlex/utilities/bulleted_list.hpp"
 
+#include <fmt/base.h>
 #include <fmt/format.h>
 
 #include <cstddef>

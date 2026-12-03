@@ -27,8 +27,6 @@
 #include "root_storage/root_rntuple_write_container.hpp"
 #endif
 
-#include <stdexcept>
-
 namespace form::detail::experimental {
 
   using major = form::technology::major;

@@ -225,6 +225,9 @@ namespace phlex::detail {
       product_specification output_spec(
         std::move(creator), std::move(suffix), make_type_id<return_type_t>());
 
+      // Clang 22/libc++ loses track of std::function ownership through nested aggregate returns.
+      // The capture owns the callable and transfers it to the registrar below.
+      // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
       auto type_erased_alg = [alg = alg_.release_algorithm()](data_cell_index const& index) {
         return product_for(std::invoke(alg, index));
       };

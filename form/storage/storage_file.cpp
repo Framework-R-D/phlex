@@ -3,10 +3,10 @@
 #include "storage_file.hpp"
 
 #include "descriptor.hpp"
+#include "util/error.hpp"
 
 #include <memory>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>

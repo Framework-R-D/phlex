@@ -16,7 +16,6 @@
 #include <iostream>
 #include <memory>
 #include <set>
-#include <stdexcept>
 #include <string>
 #include <typeinfo>
 #include <utility>

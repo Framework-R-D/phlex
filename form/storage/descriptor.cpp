@@ -9,7 +9,6 @@
 #include <optional>
 #include <set>
 #include <source_location>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>

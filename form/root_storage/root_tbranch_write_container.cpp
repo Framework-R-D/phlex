@@ -11,6 +11,7 @@
 
 #include <RtypesCore.h>
 #include <TBranch.h>
+#include <TClass.h>
 #include <TDataType.h>
 #include <TDictionary.h>
 #include <TLeaf.h>
@@ -19,7 +20,6 @@
 #include <cstdint>
 #include <map>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <typeinfo>
 
