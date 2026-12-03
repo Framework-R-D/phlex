@@ -151,9 +151,9 @@ token persistence_reader::navigate(product_identity const& product, cell_index c
   if (found.presence == cell_presence::present) {
     return token{file_name, location.container_name, location.technology, found.row};
   }
-  auto const reason = found.presence == cell_presence::absent
-                        ? "records the cell, but the product's stream wrote nothing there"
-                        : "does not record the cell";
+  auto const* const reason = found.presence == cell_presence::absent
+                               ? "records the cell, but the product's stream wrote nothing there"
+                               : "does not record the cell";
   error("Cannot read product '" + product.label + "' from creator '" + product.creator +
         "' at stage '" + product.stage + "' for data cell " + cell.id + " in file '" + file_name +
         "': navigation table '" + location.navigation_container + "' " + reason);
