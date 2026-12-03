@@ -3,7 +3,6 @@
 #ifndef FORM_FORM_FORM_READER_HPP
 #define FORM_FORM_FORM_READER_HPP
 
-#include "core/cell_index.hpp"
 #include "form/config.hpp"
 #include "form/product_with_name.hpp"
 #include "persistence/ipersistence_reader.hpp"
@@ -13,6 +12,10 @@
 #include <string>
 #include <typeinfo>
 #include <vector>
+
+namespace form::detail::experimental {
+  struct cell_index;
+}
 
 namespace form::experimental {
 

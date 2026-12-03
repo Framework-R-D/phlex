@@ -3,8 +3,6 @@
 #ifndef FORM_PERSISTENCE_IPERSISTENCE_READER_HPP
 #define FORM_PERSISTENCE_IPERSISTENCE_READER_HPP
 
-#include "core/cell_index.hpp"
-
 #include <map>
 #include <memory>
 #include <string>
@@ -17,6 +15,8 @@ namespace form::experimental::config {
 }
 
 namespace form::detail::experimental {
+
+  struct cell_index;
 
   class i_persistence_reader {
   public:
