@@ -4,7 +4,9 @@ Concurrency and scheduling
 .. note::
 
    This page describes Phlex ``main``, which will be released as v0.5.
-   Phlex v0.4.3 may behave differently; see the ``v0.4.3`` tag for its code.
+   Other versions may behave differently; see
+   `the tags <https://github.com/Framework-R-D/phlex/tags>`_ for the
+   corresponding code.
 
 Phlex runs each registered algorithm as a node of a oneTBB flow graph.
 Nodes run as soon as their inputs are available, on the threads of a single

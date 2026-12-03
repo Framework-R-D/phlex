@@ -71,8 +71,8 @@ namespace phlex::detail {
 
     /// @brief Registers a fold algorithm node.
     ///
-    /// The accumulator is the first parameter of @p f. Input selectors correspond to
-    /// the remaining product parameters in declaration order.
+    /// Accumulators are the leading non-const lvalue-reference parameters of @p f.
+    /// Input selectors correspond to the remaining product parameters in declaration order.
     /// Calls follow the deepest eligible input cells on a common ancestor chain.
     /// The @p partition must be a strict ancestor of those cells, but may share a layer
     /// with an ancestor input. Existing eligible partitions with no invocation cells

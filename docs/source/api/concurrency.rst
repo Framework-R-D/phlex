@@ -4,12 +4,14 @@ concurrency
 .. note::
 
    This page describes Phlex ``main``, which will be released as v0.5.
-   Phlex v0.4.3 may behave differently; see the ``v0.4.3`` tag for its code.
+   Other versions may behave differently; see
+   `the tags <https://github.com/Framework-R-D/phlex/tags>`_ for the
+   corresponding code.
 
-This value sets a per-node limit. Declared serialized and pooled resources
-can impose additional limits shared across nodes, even with
-``concurrency::unlimited``.
-See :doc:`../guide/concurrency` and :doc:`../guide/resources`.
+This value sets a concurrency limit on the node itself.
+See :doc:`../guide/concurrency` and :doc:`../guide/resources` for
+information on how declared resources can impose additional limits shared
+across nodes.
 
 .. doxygenstruct:: phlex::concurrency
    :members:

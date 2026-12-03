@@ -4,7 +4,9 @@ Unfolds
 .. note::
 
    This page describes Phlex ``main``, which will be released as v0.5.
-   Phlex v0.4.3 may behave differently; see the ``v0.4.3`` tag for its code.
+   Other versions may behave differently; see
+   `the tags <https://github.com/Framework-R-D/phlex/tags>`_ for the
+   corresponding code.
 
 An *unfold* generates a family of child data cells for a parent data cell,
 in a new, lower data layer, and populates each child with a data product
@@ -112,10 +114,10 @@ Products may refer to the inputs
 Input layers
 ------------
 
-Phlex v0.4.3 rejects an unfold whose input selectors name different layers,
-throwing ``std::invalid_argument`` with the message ``Unfolds cannot yet
-accept multi-layer inputs``. Phlex v0.5 (``main``) accepts such unfolds, as
-described below.
+Versions of Phlex before v0.5 reject an unfold whose input selectors name
+different layers, throwing ``std::invalid_argument`` with the message
+``Unfolds cannot yet accept multi-layer inputs``.
+Phlex v0.5 (``main``) accepts such unfolds, as described below.
 
 The parent of the generated children is the data cell in the deepest selected
 input layer. The unfolder's constructor receives that cell's selected products
@@ -134,8 +136,9 @@ geometry and generates seeds beneath each eligible spill:
 Inputs from sibling branches are not combined; see
 :doc:`product_selectors` for the ancestry rules. As for other multi-input
 algorithms, selecting layers that occur in opposite orders on different
-hierarchy paths, such as ``a`` and ``b`` on both ``/job/a/b`` and
-``/job/b/a``, fails graph construction with an ambiguous-configuration error.
+hierarchy paths, such as ``spill`` and ``run`` on both ``/job/spill/run`` and
+``/job/run/spill``, fails graph construction with an ambiguous-configuration
+error.
 
 Algorithms downstream of an unfold may combine child-layer products with
 products from the parent or higher layers.

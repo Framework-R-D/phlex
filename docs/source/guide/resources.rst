@@ -4,7 +4,9 @@ Resources
 .. note::
 
    This page describes Phlex ``main``, which will be released as v0.5.
-   Phlex v0.4.3 may behave differently; see the ``v0.4.3`` tag for its code.
+   Other versions may behave differently; see
+   `the tags <https://github.com/Framework-R-D/phlex/tags>`_ for the
+   corresponding code.
 
 A *resource* is an object that the framework owns for the whole job and
 hands to the algorithms that declare they use it, such as a calibration

@@ -4,7 +4,9 @@ Product selectors
 .. note::
 
    This page describes Phlex ``main``, which will be released as v0.5.
-   Phlex v0.4.3 may behave differently; see the ``v0.4.3`` tag for its code.
+   Other versions may behave differently; see
+   `the tags <https://github.com/Framework-R-D/phlex/tags>`_ for the
+   corresponding code.
 
 An algorithm states which data products it receives with one
 ``phlex::product_selector`` per input, passed to ``input_family(...)``:
@@ -86,7 +88,7 @@ Each invocation requires a hierarchy path containing every selected input
 layer. Transforms place their outputs in this invocation layer.
 
 For example, on ``job -> run -> spill``, an algorithm selecting ``run`` and
-``spill`` inputs runs once per spill, reusing its run's product.
+``spill`` inputs executes once per spill, reusing its run's product.
 
 Products from sibling branches are not combined. A separate ``job -> spill``
 branch cannot supply an invocation for that algorithm because it has no run
@@ -102,9 +104,16 @@ invocation layer on one path and an ancestor on the other.
 Fold partitions
 ---------------
 
-A fold accumulates input products into one result per data cell in its
-*partition* layer. The accumulator is the first function parameter;
-selectors describe the remaining product parameters in declaration order.
+A fold accumulates input products into one or more results (or
+_accumulators_) per data cell in its *partition* layer.
+For folds with one accumulator, the accumulator is the first function
+parameter; for multiple accumulators, see [#multiple-fold-accumulators]_.
+Selectors describe the remaining product parameters in declaration order.
+
+.. [#multiple-fold-accumulators] In a fold function with multiple accumulators,
+   the accumulator parameters come first. They are the leading non-const lvalue
+   references; the remaining parameters receive input products.
+
 For example, this fold sums event-level values separately for each run:
 
 .. code-block:: cpp
