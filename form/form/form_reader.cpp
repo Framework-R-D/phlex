@@ -8,7 +8,6 @@
 #include "persistence/ipersistence_reader.hpp"
 #include "util/error.hpp"
 
-#include <stdexcept>
 #include <typeinfo>
 #include <vector>
 

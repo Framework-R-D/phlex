@@ -1,0 +1,15 @@
+---
+InheritParentConfig: true
+
+# Catch2's TEST_CASE macros generate static functions and registration objects
+# that trigger linkage and static-initialization warnings at invocation sites.
+# Expanded assertions also inflate function-size metrics, and clang-tidy 22
+# lacks readability-function-size.IgnoreMacros. Suppress these checks only in
+# tests; this also disables them for handwritten test helpers.
+Checks:
+  - '-misc-use-anonymous-namespace'
+  - '-bugprone-throwing-static-initialization'
+  - '-cert-err58-cpp'
+  - '-readability-function-size'
+  # Catch2 CHECK_FALSE combines enum flags, triggering this analyzer diagnostic.
+  - '-clang-analyzer-optin.core.EnumCastOutOfRange'

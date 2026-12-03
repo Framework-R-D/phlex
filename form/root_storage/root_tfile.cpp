@@ -10,7 +10,6 @@
 #include <TFile.h>
 
 #include <memory>
-#include <stdexcept>
 #include <string>
 
 using namespace form::detail::experimental;

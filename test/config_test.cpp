@@ -1,5 +1,6 @@
 #include "phlex/configuration.hpp"
 #include "phlex/core/product_selector.hpp"
+#include "phlex/model/identifier.hpp"
 
 #include <boost/json/object.hpp>
 #include <catch2/catch_test_macros.hpp>

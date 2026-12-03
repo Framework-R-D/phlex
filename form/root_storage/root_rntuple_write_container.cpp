@@ -18,7 +18,6 @@
 #include <iostream>
 #include <memory>
 #include <source_location>
-#include <stdexcept>
 #include <string>
 #include <typeinfo>
 #include <utility>

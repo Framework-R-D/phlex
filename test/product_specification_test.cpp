@@ -7,7 +7,6 @@
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
-#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string>
