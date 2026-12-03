@@ -2,12 +2,19 @@
 
 #include "navigation_rows.hpp"
 
+#include "core/cell_index.hpp"
+#include "core/container_naming.hpp"
+#include "core/token.hpp"
+#include "form/config.hpp"
+#include "navigation_catalog.hpp"
+#include "navigation_naming.hpp"
 #include "storage/istorage.hpp"
 #include "util/error.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -79,5 +86,31 @@ namespace form::detail::experimental {
   std::size_t navigation_rows::layer_count() const { return layer_count_; }
 
   std::size_t navigation_rows::cell_count() const { return rows_.size(); }
+
+  navigation_rows load_navigation_rows(
+    i_storage_reader& storage,
+    std::string const& file_name,
+    product_location const& location,
+    cell_hierarchy const& hierarchy,
+    form::experimental::config::tech_setting_config const& settings)
+  {
+    auto const& table = location.navigation_container;
+    auto const column = [&](std::string const& name) {
+      try {
+        return storage.read_uint64_column(
+          token{file_name, build_full_label(table, name), location.technology}, settings);
+      } catch (std::runtime_error const& e) {
+        error("navigation table '" + table + "' in file '" + file_name + "' cannot read column '" +
+              name + "': " + e.what());
+      }
+    };
+
+    std::vector<std::vector<std::uint64_t>> layers;
+    layers.reserve(hierarchy.layer_names.size());
+    for (std::size_t position = 0; position != hierarchy.layer_names.size(); ++position) {
+      layers.push_back(column(layer_column_name(hierarchy.layer_names[position], position)));
+    }
+    return navigation_rows{table, layers, column(location.navigation_column)};
+  }
 
 }

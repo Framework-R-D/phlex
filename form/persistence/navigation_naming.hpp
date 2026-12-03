@@ -33,6 +33,8 @@ namespace form::detail::experimental {
   }
 
   /// Flatten a hierarchy for use in a container name.
+  // Layer names are currently joined with '_' to form the hierarchy key. A more explicit and
+  // unambiguous representation may be introduced through a future FORM layout version evolution.
   inline std::string hierarchy_key(cell_hierarchy const& hierarchy)
   {
     if (hierarchy.layer_names.empty()) {

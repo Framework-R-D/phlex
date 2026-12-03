@@ -19,6 +19,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -144,8 +145,7 @@ namespace form::detail::experimental {
       holders.push_back(location.technology);
     }
     if (holders.empty()) {
-      error("file '" + file_name_ + "' holds no " + describe(key) + " for hierarchy '" + wanted +
-            "'");
+      missing(key, " for hierarchy '" + wanted + "'");
     }
 
     // `holders` is not empty, so a technology is always chosen.
@@ -153,6 +153,50 @@ namespace form::detail::experimental {
     return *std::ranges::find_if(found, [&](product_location const& location) {
       return at_hierarchy(location) && location.technology == chosen;
     });
+  }
+
+  std::vector<product_location> navigation_catalog::read_locations(
+    product_identity const& key) const
+  {
+    auto const& found = locations(key);
+    if (found.empty()) {
+      missing(key, "");
+    }
+
+    // Per hierarchy, keep the location of the technology select() would choose there.
+    std::vector<product_location> chosen;
+    for (auto const& location : found) {
+      std::vector<form::technology::id> holders;
+      for (auto const& other : found) {
+        if (other.hierarchy_key == location.hierarchy_key) {
+          holders.push_back(other.technology);
+        }
+      }
+      if (choose_read_technology(holders) == location.technology) {
+        chosen.push_back(location);
+      }
+    }
+    return chosen;
+  }
+
+  void navigation_catalog::add_unreadable(form::technology::id const technology, std::string reason)
+  {
+    if (!technologies_.insert(technology).second) {
+      error("the product dictionary for '" +
+            std::string{form::technology::on_disk_token(technology)} + "' in file '" + file_name_ +
+            "' was added twice");
+    }
+    unreadable_.emplace(technology, std::move(reason));
+  }
+
+  void navigation_catalog::missing(product_identity const& key, std::string const& where) const
+  {
+    std::string message = "file '" + file_name_ + "' holds no " + describe(key) + where;
+    for (auto const& [technology, reason] : unreadable_) {
+      message += "; it may be in '" + std::string{form::technology::on_disk_token(technology)} +
+                 "', whose product dictionary could not be read: " + reason;
+    }
+    error(message);
   }
 
   product_dictionary read_product_dictionary(
@@ -192,6 +236,18 @@ namespace form::detail::experimental {
   {
     navigation_catalog catalog{file_name};
     for (auto const technology : technologies) {
+      // A dictionary whose first column cannot be read is unreadable and does not prevent reading
+      // other technologies. Once that column is read, any failure means it is malformed: fatal.
+      try {
+        storage.read_string_column(token{file_name,
+                                         build_full_label(navigation_dictionary_name(technology),
+                                                          dictionary_product_name_column),
+                                         technology},
+                                   settings);
+      } catch (std::runtime_error const& e) {
+        catalog.add_unreadable(technology, e.what());
+        continue;
+      }
       catalog.add(technology, read_product_dictionary(storage, file_name, technology, settings));
     }
     return catalog;

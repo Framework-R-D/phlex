@@ -4,6 +4,7 @@
 #include "core/product_identity.hpp"
 #include "core/technology.hpp"
 #include "core/token.hpp"
+#include "form/cell_conversion.hpp"
 #include "form/config.hpp"
 #include "form/form_reader.hpp"
 #include "form/form_source_type_registry.hpp"
@@ -16,6 +17,7 @@
 #include "persistence/navigation_rows.hpp"
 #include "persistence/persistence_reader.hpp"
 #include "persistence/persistence_writer.hpp"
+#include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/type_id.hpp"
 #include "storage/descriptor.hpp"
 #include "storage/factories.hpp"
@@ -740,6 +742,69 @@ TEST_CASE("navigation catalog: a product is located per technology and hierarchy
   CHECK_THROWS_WITH(catalog.select(hits, runs), ContainsSubstring("for hierarchy 'run'"));
 }
 
+TEST_CASE("navigation catalog: the locations to read, one per hierarchy", "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  product_identity const hits{.creator = "tracker", .stage = "stage1", .label = "hits"};
+  product_identity const tracks{.creator = "tracker", .stage = "stage1", .label = "tracks"};
+  cell_hierarchy const events{{"event"}};
+  cell_hierarchy const segments{{"event", "segment"}};
+
+  auto ttree = dictionary_of({hits}, root_ttree, events);
+  add_row(ttree, hits, root_ttree, segments);
+  navigation_catalog catalog{"read_locations.root"};
+  catalog.add(root_ttree, ttree);
+  catalog.add(root_rntuple, dictionary_of({hits}, root_rntuple, events));
+
+  // The same choice select() makes for each hierarchy: RNTuple for events, TTree for segments.
+  auto const chosen = catalog.read_locations(hits);
+  REQUIRE(chosen.size() == 2);
+  for (auto const& hierarchy : {events, segments}) {
+    CAPTURE(hierarchy_key(hierarchy));
+    CHECK(std::ranges::count(chosen, catalog.select(hits, hierarchy)) == 1);
+  }
+  CHECK_THROWS_WITH(catalog.read_locations(tracks), ContainsSubstring("holds no product 'tracks'"));
+}
+
+TEST_CASE("navigation catalog: an unreadable dictionary is named when a product is not found",
+          "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  product_identity const hits{.creator = "tracker", .stage = "stage1", .label = "hits"};
+  product_identity const tracks{.creator = "tracker", .stage = "stage1", .label = "tracks"};
+  cell_hierarchy const events{{"event"}};
+
+  navigation_catalog catalog{"unreadable.root"};
+  catalog.add(root_rntuple, dictionary_of({hits}, root_rntuple, events));
+  catalog.add_unreadable(root_ttree, "no such container");
+
+  // Products in the readable dictionary are located as usual.
+  CHECK(catalog.select(hits, events).technology == root_rntuple);
+  // A product not found may have been in the unreadable one, so the message says so.
+  CHECK_THROWS_WITH(catalog.select(tracks, events),
+                    ContainsSubstring("holds no product 'tracks'") &&
+                      ContainsSubstring("'root_ttree', whose product dictionary could not be "
+                                        "read: no such container"));
+  CHECK_THROWS_WITH(catalog.read_locations(tracks), ContainsSubstring("no such container"));
+  // If the preferred technology's dictionary is unreadable, a readable one is used.
+  navigation_catalog fallback{"fallback.root"};
+  fallback.add(root_ttree, dictionary_of({hits}, root_ttree, events));
+  fallback.add_unreadable(root_rntuple, "no such container");
+  CHECK(fallback.select(hits, events).technology == root_ttree);
+  CHECK(fallback.read_locations(hits) == std::vector{fallback.select(hits, events)});
+
+  // A technology is recorded once, whether read or not.
+  CHECK_THROWS_WITH(catalog.add_unreadable(root_ttree, "again"), ContainsSubstring("added twice"));
+  CHECK_THROWS_WITH(catalog.add(root_ttree, dictionary_of({}, root_ttree)),
+                    ContainsSubstring("added twice"));
+}
+
 TEST_CASE("navigation catalog: a malformed dictionary is refused", "[form]")
 {
   using Catch::Matchers::ContainsSubstring;
@@ -951,6 +1016,26 @@ TEST_CASE("form_reader_interface::read throws for missing product config", "[for
   form::experimental::product_with_name product{
     .label = "missing", .data = nullptr, .type = &typeid(int)};
   CHECK_THROWS_AS(reader.read("creator", test_stage, "segment", product), std::runtime_error);
+  CHECK_THROWS_AS(reader.read("creator", test_stage, event_cell(1), product), std::runtime_error);
+}
+
+TEST_CASE("cell conversion: a Phlex data cell becomes FORM's cell, outermost layer first", "[form]")
+{
+  using form::experimental::to_cell_index;
+
+  // The job root is not a layer.
+  auto const job = phlex::data_cell_index::job();
+  auto const job_cell = to_cell_index(*job);
+  CHECK(job_cell.is_job());
+  CHECK(job_cell.consistent());
+  CHECK(job_cell.id == job->to_string());
+
+  auto const event = job->make_child("run", 3)->make_child("event", 7);
+  auto const cell = to_cell_index(*event);
+  CHECK(cell.hierarchy.layer_names == std::vector<std::string>{"run", "event"});
+  CHECK(cell.layer_values == std::vector<std::uint64_t>{3, 7});
+  CHECK(cell.consistent());
+  CHECK(cell.id == event->to_string());
 }
 
 TEST_CASE("form_writer_interface handles missing product config without crashing", "[form]")
