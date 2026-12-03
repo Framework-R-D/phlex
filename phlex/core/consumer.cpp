@@ -3,8 +3,8 @@
 #include "phlex/core/join_registration.hpp"
 #include "phlex/core/message.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/utilities/bulleted_list.hpp"
 
 #include <fmt/format.h>
@@ -33,7 +33,7 @@ namespace {
 
   void validate_layers(phlex::detail::require_layers layers_required,
                        phlex::product_selectors const& inputs,
-                       phlex::experimental::algorithm_name const& algo)
+                       phlex::experimental::node_name const& algo)
   {
     using namespace phlex::detail;
     if (layers_required == require_layers::multi_input_only && inputs.size() <= 1) {
@@ -57,7 +57,7 @@ namespace {
 }
 
 namespace phlex::detail {
-  consumer::consumer(phlex::experimental::algorithm_name name,
+  consumer::consumer(phlex::experimental::node_name name,
                      std::vector<std::string> predicates,
                      product_selectors input_products,
                      tbb::flow::graph& graph,
@@ -74,7 +74,7 @@ namespace phlex::detail {
 
   consumer::~consumer() = default;
 
-  phlex::experimental::algorithm_name const& consumer::name() const noexcept { return name_; }
+  phlex::experimental::node_name const& consumer::name() const noexcept { return name_; }
 
   std::vector<std::string> const& consumer::when() const noexcept { return predicates_; }
 

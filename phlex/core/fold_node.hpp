@@ -15,9 +15,9 @@
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource_api.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/phlex_core_export.hpp"
@@ -77,7 +77,7 @@ namespace phlex::detail {
     using node_t = builder::node_t;
 
   public:
-    fold_node(phlex::experimental::algorithm_name algo_name,
+    fold_node(phlex::experimental::node_name algo_name,
               phlex::experimental::identifier const& stage,
               std::size_t concurrency,
               std::vector<std::string> predicates,

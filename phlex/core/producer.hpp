@@ -2,7 +2,7 @@
 #define PHLEX_CORE_PRODUCER_HPP
 
 #include "phlex/core/message.hpp"
-#include "phlex/model/algorithm_name.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/phlex_core_export.hpp"
 
@@ -13,7 +13,7 @@ namespace phlex::detail {
   public:
     virtual ~producer() = default;
 
-    virtual phlex::experimental::algorithm_name const& name() const noexcept = 0;
+    virtual phlex::experimental::node_name const& name() const noexcept = 0;
     virtual tbb::flow::sender<message>& output_port() = 0;
     virtual phlex::experimental::product_specifications const& output() const = 0;
   };

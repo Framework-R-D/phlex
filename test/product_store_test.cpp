@@ -1,9 +1,9 @@
 #include "phlex/core/input_arguments.hpp"
 #include "phlex/core/message.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/type_id.hpp"
@@ -32,7 +32,7 @@ TEST_CASE("Product store default source", "[data model]")
 
 TEST_CASE("Product store insertion", "[data model]")
 {
-  auto const creator = algorithm_name{"test_algorithm"};
+  auto const creator = node_name{"test_algorithm"};
   auto const stage = "test_stage"_id;
   auto creator_ptr = gsl::make_not_null(&creator);
   auto stage_ptr = gsl::make_not_null(&stage);
@@ -74,7 +74,7 @@ TEST_CASE("Product retrieval requires exactly one match", "[data model]")
 {
   using Catch::Matchers::ContainsSubstring;
 
-  auto const creator = algorithm_name{"test_algorithm"};
+  auto const creator = node_name{"test_algorithm"};
   auto const stage = "test_stage"_id;
   auto store = product_store::base(gsl::make_not_null(&creator), gsl::make_not_null(&stage));
   phlex::detail::message const msg{.store = store};
@@ -126,7 +126,7 @@ TEST_CASE("Product store derivation", "[data model]")
 {
   using namespace phlex::experimental::detail;
 
-  auto const creator = algorithm_name{"test_algorithm"};
+  auto const creator = node_name{"test_algorithm"};
   auto const stage = "test_stage"_id;
   auto creator_ptr = gsl::make_not_null(&creator);
   auto stage_ptr = gsl::make_not_null(&stage);

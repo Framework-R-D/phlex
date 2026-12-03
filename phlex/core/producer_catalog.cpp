@@ -2,8 +2,8 @@
 
 #include "phlex/core/producer.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/type_id.hpp"
 #include "phlex/utilities/bulleted_list.hpp"
 
@@ -85,7 +85,7 @@ namespace {
   void check_postconditions(product_selector const& query,
                             std::vector<named_output_port const*> const& candidates,
                             std::set<suffix_t> const& suffixes,
-                            std::set<algorithm_name> const& creators,
+                            std::set<node_name> const& creators,
                             std::set<type_id> const& types)
   {
     if (candidates.empty()) {
@@ -98,7 +98,7 @@ namespace {
       return;
     }
 
-    static auto const port_to_node = [](named_output_port const* p) -> algorithm_name const& {
+    static auto const port_to_node = [](named_output_port const* p) -> node_name const& {
       return p->node;
     };
     std::string const msg =
@@ -124,9 +124,8 @@ namespace {
       spdlog::error("Selector matches multiple products with different creators.\n"
                     "Creator must be specified to disambiguate\n"
                     "Creators found: {}",
-                    creators | std::views::transform([](experimental::algorithm_name const& p) {
-                      return p.to_string();
-                    }));
+                    creators | std::views::transform(
+                                 [](experimental::node_name const& p) { return p.to_string(); }));
     }
     if (types.size() > 1) {
       spdlog::error("Selector matches multiple products with different types.\n"
@@ -155,7 +154,7 @@ namespace phlex::detail {
 
   std::vector<producer_catalog::named_output_port const*> producer_catalog::find_producers(
     product_selector const& query,
-    phlex::experimental::algorithm_name const& consumer_name,
+    phlex::experimental::node_name const& consumer_name,
     phlex::experimental::identifier const& stage) const
   {
     if (providers_only(query, producers_, stage)) {
@@ -177,7 +176,7 @@ namespace phlex::detail {
     if (query.suffix.has_value()) {
       suffixes.insert(*query.suffix);
     }
-    std::set<experimental::algorithm_name> creators;
+    std::set<experimental::node_name> creators;
     std::set<experimental::type_id> types;
 
     for (auto const& [key, producer] : std::ranges::subrange{b, e}) {

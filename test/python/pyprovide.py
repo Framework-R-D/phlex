@@ -147,13 +147,13 @@ def PHLEX_REGISTER_PROVIDERS(s, config):
         except ValueError as e:
             assert f'Invalid product selector field "{field}"' in str(e)
 
-    # a malformed provider name is a ValueError that quotes the composed algorithm name
+    # a malformed provider name is a ValueError that quotes the composed node name
     bad_name = Variant(lambda di: 42, {"di": "data_cell_index", "return": int}, "bad name")
     try:
         s.provide(bad_name, {"creator": "a", "layer": "b", "suffix": "c"})
         assert not "supposed to be here"
     except ValueError as e:
-        assert 'Invalid algorithm name "provider:bad name"' in str(e)
+        assert 'Invalid node name "provider:bad name"' in str(e)
 
 
 def PHLEX_REGISTER_ALGORITHMS(m, config):

@@ -1,7 +1,7 @@
 #include "phlex/model/product_specification.hpp"
 
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/type_id.hpp"
 
 #include <fmt/format.h>
@@ -30,9 +30,8 @@ namespace phlex::experimental {
         throw std::runtime_error(
           fmt::format("The product specification '{}' does not name a creator.", s));
       }
-      return {algorithm_name{s.substr(0, forward_slash)},
-              suffix_t(s.substr(forward_slash + 1)),
-              type_id{}};
+      return {
+        node_name{s.substr(0, forward_slash)}, suffix_t(s.substr(forward_slash + 1)), type_id{}};
     }
   }
 
@@ -49,7 +48,7 @@ namespace phlex::experimental {
   {
   }
 
-  product_specification::product_specification(experimental::algorithm_name creator,
+  product_specification::product_specification(experimental::node_name creator,
                                                experimental::suffix_t suffix,
                                                type_id type) :
     creator_{std::move(creator)}, suffix_{std::move(suffix)}, type_id_{std::move(type)}
@@ -64,7 +63,7 @@ namespace phlex::experimental {
 
 namespace phlex::detail {
   experimental::product_specifications to_product_specifications(
-    experimental::algorithm_name const& algo_name,
+    experimental::node_name const& algo_name,
     std::vector<std::string> output_suffixes,
     type_ids output_types)
   {

@@ -1,16 +1,16 @@
 #include "phlex/configuration.hpp"
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/declared_output.hpp"
-#include "phlex/core/detail/make_algorithm_name.hpp"
+#include "phlex/core/detail/make_node_name.hpp"
 #include "phlex/core/glue.hpp"
 #include "phlex/core/join_registration.hpp"
 #include "phlex/core/message.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/registrar.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/utilities/bulleted_list.hpp"
 
@@ -34,7 +34,7 @@ namespace {
   class test_consumer : public phlex::detail::consumer {
   public:
     test_consumer(oneapi::tbb::flow::graph& graph, phlex::product_selectors inputs) :
-      consumer{phlex::experimental::algorithm_name{"test_consumer"},
+      consumer{phlex::experimental::node_name{"test_consumer"},
                {},
                std::move(inputs),
                graph,
@@ -80,7 +80,7 @@ namespace {
   };
 }
 
-TEST_CASE("algorithm_name tests", "[model]")
+TEST_CASE("node_name tests", "[model]")
 {
   using namespace phlex::detail;
   using namespace phlex::experimental;
@@ -88,118 +88,113 @@ TEST_CASE("algorithm_name tests", "[model]")
 
   SECTION("Create from string with colon")
   {
-    auto an = algorithm_name{"plugin:algo"};
+    auto an = node_name{"plugin:algo"};
     CHECK(an.to_string() == "plugin:algo");
   }
   SECTION("Create from string without colon")
   {
-    auto an = algorithm_name{"algo"};
+    auto an = node_name{"algo"};
     // For 'either' cases, the word is stored as algorithm_
     CHECK(an.to_string() == "algo");
   }
   SECTION("Create from char pointer")
   {
-    auto an = algorithm_name{"ptr:algo"};
+    auto an = node_name{"ptr:algo"};
     CHECK(an.to_string() == "ptr:algo");
   }
   SECTION("Unqualified name has no plugin")
   {
-    auto const an = algorithm_name{"algo"};
+    auto const an = node_name{"algo"};
     CHECK_FALSE(an.plugin().has_value());
     CHECK(an.algorithm() == "algo"_id);
   }
   SECTION("Qualified name has plugin and algorithm")
   {
-    auto const an = algorithm_name{"plugin:algo"};
+    auto const an = node_name{"plugin:algo"};
     REQUIRE(an.plugin().has_value());
     CHECK(an.plugin().value() == "plugin"_id);
     CHECK(an.algorithm() == "algo"_id);
   }
   SECTION("Construct from typed components")
   {
-    algorithm_name const unqualified{std::nullopt, "algo"_id};
+    node_name const unqualified{std::nullopt, "algo"_id};
     CHECK_FALSE(unqualified.plugin().has_value());
     CHECK(unqualified.to_string() == "algo");
-    CHECK(unqualified == algorithm_name{"algo"});
+    CHECK(unqualified == node_name{"algo"});
 
-    algorithm_name const qualified{"plugin"_id, "algo"_id};
+    node_name const qualified{"plugin"_id, "algo"_id};
     REQUIRE(qualified.plugin().has_value());
     CHECK(qualified.to_string() == "plugin:algo");
-    CHECK(qualified == algorithm_name{"plugin:algo"});
+    CHECK(qualified == node_name{"plugin:algo"});
     CHECK(qualified != unqualified);
   }
   SECTION("Create error - structural problems are reported as invalid_argument")
   {
     auto const* const forms = R"( Expected "algorithm" or "plugin_label:algorithm".)";
     auto const message = [forms](std::string_view text, std::string_view reason) {
-      return std::string{"Invalid algorithm name \""} + std::string{text} +
+      return std::string{"Invalid node name \""} + std::string{text} +
              "\": " + std::string{reason} + forms;
     };
 
-    CHECK_THROWS_AS(algorithm_name{""}, std::invalid_argument);
-    CHECK_THROWS_WITH(algorithm_name{""}, message("", "it is empty."));
-    CHECK_THROWS_WITH(algorithm_name{"plugin:"},
+    CHECK_THROWS_AS(node_name{""}, std::invalid_argument);
+    CHECK_THROWS_WITH(node_name{""}, message("", "it is empty."));
+    CHECK_THROWS_WITH(node_name{"plugin:"},
                       message("plugin:", "the algorithm after ':' is missing."));
-    CHECK_THROWS_WITH(algorithm_name{":algo"},
+    CHECK_THROWS_WITH(node_name{":algo"},
                       message(":algo", "the plugin label before ':' is missing."));
-    CHECK_THROWS_WITH(algorithm_name{":"}, message(":", "the plugin label before ':' is missing."));
-    CHECK_THROWS_WITH(algorithm_name{"a:b:c"}, message("a:b:c", "it contains more than one ':'."));
+    CHECK_THROWS_WITH(node_name{":"}, message(":", "the plugin label before ':' is missing."));
+    CHECK_THROWS_WITH(node_name{"a:b:c"}, message("a:b:c", "it contains more than one ':'."));
   }
   SECTION("Create error - malformed components are reported as invalid_argument")
   {
     auto const rule = std::string{phlex::detail::identifier_rule};
 
-    CHECK_THROWS_AS(algorithm_name{"_x"}, std::invalid_argument);
-    CHECK_THROWS_WITH(algorithm_name{"_x"},
-                      "Invalid algorithm name \"_x\": algorithm \"_x\" " + rule);
-    CHECK_THROWS_WITH(algorithm_name{"a[0]"},
-                      "Invalid algorithm name \"a[0]\": algorithm \"a[0]\" " + rule);
-    CHECK_THROWS_WITH(algorithm_name{"a b"},
-                      "Invalid algorithm name \"a b\": algorithm \"a b\" " + rule);
-    CHECK_THROWS_WITH(algorithm_name{"1p:a"},
-                      "Invalid algorithm name \"1p:a\": plugin label \"1p\" " + rule);
-    CHECK_THROWS_WITH(algorithm_name{"pl ugin:algo"},
-                      "Invalid algorithm name \"pl ugin:algo\": plugin label \"pl ugin\" " + rule);
-    CHECK_THROWS_WITH(algorithm_name{"p:1a"},
-                      "Invalid algorithm name \"p:1a\": algorithm \"1a\" " + rule);
+    CHECK_THROWS_AS(node_name{"_x"}, std::invalid_argument);
+    CHECK_THROWS_WITH(node_name{"_x"}, "Invalid node name \"_x\": algorithm \"_x\" " + rule);
+    CHECK_THROWS_WITH(node_name{"a[0]"}, "Invalid node name \"a[0]\": algorithm \"a[0]\" " + rule);
+    CHECK_THROWS_WITH(node_name{"a b"}, "Invalid node name \"a b\": algorithm \"a b\" " + rule);
+    CHECK_THROWS_WITH(node_name{"1p:a"}, "Invalid node name \"1p:a\": plugin label \"1p\" " + rule);
+    CHECK_THROWS_WITH(node_name{"pl ugin:algo"},
+                      "Invalid node name \"pl ugin:algo\": plugin label \"pl ugin\" " + rule);
+    CHECK_THROWS_WITH(node_name{"p:1a"}, "Invalid node name \"p:1a\": algorithm \"1a\" " + rule);
     // Only the first problem is reported, and the plugin label is checked first.
-    CHECK_THROWS_WITH(algorithm_name{"1p:1a"},
-                      "Invalid algorithm name \"1p:1a\": plugin label \"1p\" " + rule);
+    CHECK_THROWS_WITH(node_name{"1p:1a"},
+                      "Invalid node name \"1p:1a\": plugin label \"1p\" " + rule);
   }
   SECTION("Create error - long text is shortened in the message")
   {
     std::string const text = std::string(100, 'a') + "-";
     std::string const shown = std::string(64, 'a') + "...";
-    CHECK_THROWS_WITH(algorithm_name{text},
+    CHECK_THROWS_WITH(node_name{text},
                       Catch::Matchers::ContainsSubstring("\"" + shown + "\"") &&
                         !Catch::Matchers::ContainsSubstring(text));
   }
   SECTION("Create from optional plugin and algorithm")
   {
-    CHECK(algorithm_name::create(std::nullopt, "algo") == algorithm_name{"algo"});
-    CHECK(algorithm_name::create("plugin", "algo") == algorithm_name{"plugin:algo"});
+    CHECK(node_name::create(std::nullopt, "algo") == node_name{"algo"});
+    CHECK(node_name::create("plugin", "algo") == node_name{"plugin:algo"});
     // An empty plugin is not the same as an absent plugin.
-    CHECK_THROWS_AS(algorithm_name::create("", "algo"), std::invalid_argument);
-    CHECK_THROWS_AS(algorithm_name::create(std::nullopt, ""), std::invalid_argument);
-    CHECK_THROWS_AS(algorithm_name::create("plugin", ""), std::invalid_argument);
+    CHECK_THROWS_AS(node_name::create("", "algo"), std::invalid_argument);
+    CHECK_THROWS_AS(node_name::create(std::nullopt, ""), std::invalid_argument);
+    CHECK_THROWS_AS(node_name::create("plugin", ""), std::invalid_argument);
     // The overload does not split on colons, so a colon in a component violates the character rule.
-    CHECK_THROWS_AS(algorithm_name::create(std::nullopt, "a:b"), std::invalid_argument);
+    CHECK_THROWS_AS(node_name::create(std::nullopt, "a:b"), std::invalid_argument);
   }
   SECTION("Match both")
   {
-    algorithm_name const an = algorithm_name{"p:a"};
-    CHECK(an.match(algorithm_name{"p:a"}));
-    CHECK_FALSE(an.match(algorithm_name{"p:b"}));
+    node_name const an = node_name{"p:a"};
+    CHECK(an.match(node_name{"p:a"}));
+    CHECK_FALSE(an.match(node_name{"p:b"}));
   }
-  SECTION("Bulleted list of algorithm_name")
+  SECTION("Bulleted list of node_name")
   {
-    std::vector<algorithm_name> const ans = {algorithm_name{"p:a1"}, algorithm_name{"p:a2"}};
+    std::vector<node_name> const ans = {node_name{"p:a1"}, node_name{"p:a2"}};
     CHECK(bulleted_list(ans) == "  - p:a1\n  - p:a2");
   }
   SECTION("Empty bulleted list")
   {
     CHECK(bulleted_list(std::vector<identifier>{}).empty());
-    CHECK(bulleted_list(std::vector<algorithm_name>{}).empty());
+    CHECK(bulleted_list(std::vector<node_name>{}).empty());
   }
 }
 
@@ -210,7 +205,7 @@ TEST_CASE("consumer checks layers and accepted cell paths", "[core][consumer]")
   using namespace phlex::experimental;
 
   oneapi::tbb::flow::graph graph;
-  auto const creator = algorithm_name{"input"};
+  auto const creator = node_name{"input"};
   identifier const stage{"test_stage"};
   auto const job = data_cell_index::job();
   auto const run = job->make_child("run", 1);
@@ -276,7 +271,7 @@ TEST_CASE("consumer shares acceptance across registrations and ports per input",
   using namespace phlex::experimental;
 
   oneapi::tbb::flow::graph graph;
-  auto const creator = algorithm_name{"input"};
+  auto const creator = node_name{"input"};
   identifier const stage{"test_stage"};
   auto const run = data_cell_index::job()->make_child("run", 1);
   auto const store =
@@ -318,15 +313,15 @@ TEST_CASE("consumer shares acceptance across registrations and ports per input",
   CHECK_FALSE(consumer.try_get(1, output));
 }
 
-TEST_CASE("make_algorithm_name tests", "[core]")
+TEST_CASE("make_node_name tests", "[core]")
 {
   using namespace phlex::experimental;
   using namespace phlex::experimental::literals;
-  using internal::make_algorithm_name;
+  using internal::make_node_name;
 
   SECTION("Without configuration the plugin is absent")
   {
-    auto const name = make_algorithm_name(nullptr, "my_algorithm");
+    auto const name = make_node_name(nullptr, "my_algorithm");
     CHECK_FALSE(name.plugin().has_value());
     CHECK(name.algorithm() == "my_algorithm"_id);
   }
@@ -337,7 +332,7 @@ TEST_CASE("make_algorithm_name tests", "[core]")
     obj["module_label"] = "my_module";
     phlex::configuration const config{obj};
 
-    auto const name = make_algorithm_name(&config, "my_algorithm");
+    auto const name = make_node_name(&config, "my_algorithm");
     REQUIRE(name.plugin().has_value());
     CHECK(name.plugin().value() == "my_module"_id);
     CHECK(name.to_string() == "my_module:my_algorithm");
@@ -345,18 +340,16 @@ TEST_CASE("make_algorithm_name tests", "[core]")
 
   SECTION("An empty algorithm name is rejected with the same message as create")
   {
-    CHECK_THROWS_AS(make_algorithm_name(nullptr, ""), std::invalid_argument);
-    CHECK_THROWS_WITH(
-      make_algorithm_name(nullptr, ""),
-      Catch::Matchers::ContainsSubstring("Invalid algorithm name \"\": it is empty"));
+    CHECK_THROWS_AS(make_node_name(nullptr, ""), std::invalid_argument);
+    CHECK_THROWS_WITH(make_node_name(nullptr, ""),
+                      Catch::Matchers::ContainsSubstring("Invalid node name \"\": it is empty"));
 
     boost::json::object obj;
     obj["module_label"] = "my_module";
     phlex::configuration const config{obj};
-    CHECK_THROWS_WITH(
-      make_algorithm_name(&config, ""),
-      Catch::Matchers::ContainsSubstring(
-        "Invalid algorithm name \"my_module:\": the algorithm after ':' is missing"));
+    CHECK_THROWS_WITH(make_node_name(&config, ""),
+                      Catch::Matchers::ContainsSubstring(
+                        "Invalid node name \"my_module:\": the algorithm after ':' is missing"));
   }
 
   SECTION("A malformed algorithm name is reported with the composed name")
@@ -365,14 +358,14 @@ TEST_CASE("make_algorithm_name tests", "[core]")
     obj["module_label"] = "my_module";
     phlex::configuration const config{obj};
 
-    CHECK_THROWS_AS(make_algorithm_name(&config, "my-algorithm"), std::invalid_argument);
+    CHECK_THROWS_AS(make_node_name(&config, "my-algorithm"), std::invalid_argument);
     CHECK_THROWS_WITH(
-      make_algorithm_name(&config, "my-algorithm"),
-      Catch::Matchers::ContainsSubstring("Invalid algorithm name "
+      make_node_name(&config, "my-algorithm"),
+      Catch::Matchers::ContainsSubstring("Invalid node name "
                                          "\"my_module:my-algorithm\": algorithm "
                                          "\"my-algorithm\" " +
                                          std::string{phlex::detail::identifier_rule}));
-    CHECK_THROWS_AS(make_algorithm_name(nullptr, "a[0]"), std::invalid_argument);
+    CHECK_THROWS_AS(make_node_name(nullptr, "a[0]"), std::invalid_argument);
   }
 
   SECTION("A malformed module label is reported as a bad plugin label")
@@ -381,7 +374,7 @@ TEST_CASE("make_algorithm_name tests", "[core]")
     obj["module_label"] = "1module";
     phlex::configuration const config{obj};
 
-    CHECK_THROWS_WITH(make_algorithm_name(&config, "my_algorithm"),
+    CHECK_THROWS_WITH(make_node_name(&config, "my_algorithm"),
                       Catch::Matchers::ContainsSubstring(
                         "plugin label \"1module\" " + std::string{phlex::detail::identifier_rule}));
   }
@@ -408,7 +401,7 @@ TEST_CASE("Moving a registrar transfers node creation", "[core]")
   int creations = 0;
   auto creator = [&](auto const&, auto const&) -> declared_output_ptr {
     ++creations;
-    return std::make_unique<declared_output>(phlex::experimental::algorithm_name{"output"},
+    return std::make_unique<declared_output>(phlex::experimental::node_name{"output"},
                                              1,
                                              std::vector<std::string>{},
                                              graph,

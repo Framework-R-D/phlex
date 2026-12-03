@@ -1,6 +1,6 @@
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/type_id.hpp"
 
@@ -102,11 +102,10 @@ TEST_CASE("Selectors match product specifications by creator, suffix, and type",
   using experimental::type_id;
 
   product_specification const qualified{
-    experimental::algorithm_name{"plugin:algo"}, "prod"_id, make_type_id<int>()};
+    experimental::node_name{"plugin:algo"}, "prod"_id, make_type_id<int>()};
   product_specification const unqualified{
-    experimental::algorithm_name{"algo"}, "prod"_id, make_type_id<int>()};
-  product_specification const empty_suffix{
-    experimental::algorithm_name{"algo"}, suffix_t{}, type_id{}};
+    experimental::node_name{"algo"}, "prod"_id, make_type_id<int>()};
+  product_specification const empty_suffix{experimental::node_name{"algo"}, suffix_t{}, type_id{}};
 
   SECTION("A creator selects by plugin or by algorithm")
   {

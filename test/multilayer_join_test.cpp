@@ -2,9 +2,9 @@
 #include "phlex/core/message.hpp"
 #include "phlex/core/multilayer_join_node.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
 
@@ -40,13 +40,13 @@ namespace {
   };
 
   template <typename T>
-  product_specification spec(algorithm_name const& creator)
+  product_specification spec(node_name const& creator)
   {
     return {creator, suffix_t{}, make_type_id<T>()};
   }
 
   template <typename T>
-  product_store_ptr store_with_product(gsl::not_null<algorithm_name const*> creator,
+  product_store_ptr store_with_product(gsl::not_null<node_name const*> creator,
                                        gsl::not_null<identifier const*> stage,
                                        T value)
   {
@@ -61,8 +61,8 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
   oneapi::tbb::flow::graph graph;
 
   auto const stage = "test_stage"_id;
-  auto const left_creator_name = algorithm_name{"left_input"};
-  auto const right_creator_name = algorithm_name{"right_input"};
+  auto const left_creator_name = node_name{"left_input"};
+  auto const right_creator_name = node_name{"right_input"};
 
   auto left_store = store_with_product(
     gsl::make_not_null(&left_creator_name), gsl::make_not_null(&stage), input_type_1{17});
@@ -135,9 +135,9 @@ TEST_CASE("Same-layer join receiver lookup and input ordering", "[join]")
   multilayer_join_node<3> join{graph, "same_layer_join", {"event"_id, "event"_id, "event"_id}};
   CHECK(join.index_ports().participants.empty());
 
-  auto const left_creator = algorithm_name{"left"};
-  auto const middle_creator = algorithm_name{"middle"};
-  auto const right_creator = algorithm_name{"right"};
+  auto const left_creator = node_name{"left"};
+  auto const middle_creator = node_name{"middle"};
+  auto const right_creator = node_name{"right"};
 
   product_selectors const selectors{{.creator = left_creator.to_string()},
                                     {.creator = middle_creator.to_string()},
@@ -228,7 +228,7 @@ TEST_CASE("Same-layer joins match message IDs rather than arrival order", "[join
 TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
 {
   tbb::flow::graph graph;
-  auto const name = algorithm_name{"fold_join_test"};
+  auto const name = node_name{"fold_join_test"};
   fold_join_node<int, 2> join{graph,
                               name,
                               "test_stage"_id,

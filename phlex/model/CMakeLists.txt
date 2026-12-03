@@ -3,7 +3,7 @@ cet_make_library(
   phlex_model
   SHARED
   SOURCE
-  algorithm_name.cpp
+  node_name.cpp
   detail/excerpt.cpp
   data_cell_counts.cpp
   data_cell_tracker.cpp
@@ -31,7 +31,7 @@ cet_make_library(
 
 install(
   FILES
-    algorithm_name.hpp
+    node_name.hpp
     index_generator.hpp
     fixed_hierarchy.hpp
     flush_messages.hpp

@@ -116,7 +116,7 @@ namespace phlex {
                experimental::identifier const& stage) const;
 
     // Check if an algorithm name matches this query's creator
-    bool creator_match(experimental::algorithm_name const& alg) const;
+    bool creator_match(experimental::node_name const& alg) const;
 
     std::string to_string() const;
 

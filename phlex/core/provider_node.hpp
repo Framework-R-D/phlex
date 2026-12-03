@@ -3,8 +3,8 @@
 
 #include "phlex/concurrency.hpp"
 #include "phlex/core/message.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/data_cell_index.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
@@ -46,7 +46,7 @@ namespace phlex::detail {
   public:
     provider_node(tbb::flow::graph& g, provider_bundle bundle);
 
-    provider_node(phlex::experimental::algorithm_name algo_name,
+    provider_node(phlex::experimental::node_name algo_name,
                   std::size_t concurrency,
                   tbb::flow::graph& g,
                   phlex::experimental::provider_function provider_func,
@@ -54,7 +54,7 @@ namespace phlex::detail {
                   phlex::experimental::identifier output_layer,
                   phlex::experimental::identifier stage);
 
-    phlex::experimental::algorithm_name const& name() const noexcept;
+    phlex::experimental::node_name const& name() const noexcept;
     phlex::experimental::product_specification const& output_product() const noexcept;
     phlex::experimental::identifier const& layer() const noexcept;
     phlex::experimental::identifier const& stage() const noexcept;
@@ -64,7 +64,7 @@ namespace phlex::detail {
     std::size_t num_calls() const { return calls_.load(); }
 
   private:
-    phlex::experimental::algorithm_name name_;
+    phlex::experimental::node_name name_;
     phlex::experimental::product_specification output_;
     phlex::experimental::identifier layer_;
     phlex::experimental::identifier stage_;
