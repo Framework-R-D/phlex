@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <typeinfo>
@@ -84,12 +85,13 @@ std::optional<std::vector<std::pair<std::string, std::string>>> storage_reader::
   return create_file(technology, file_name, 'i')->read_descriptor();
 }
 
-i_storage_read_container& storage_reader::container_for(
+std::shared_ptr<i_storage_read_container> storage_reader::container_for(
   token const& token, form::experimental::config::tech_setting_config const& settings)
 {
+  std::scoped_lock const lock{mutex_};
   auto const cont_key = std::make_pair(token.file_name(), token.container_name());
   if (auto const found = read_containers_.find(cont_key); found != read_containers_.end()) {
-    return *found->second;
+    return found->second;
   }
   auto const& file = open_file(token.file_name(), token.technology(), settings);
   auto container = create_read_container(token.technology(), token.container_name());
@@ -99,17 +101,17 @@ i_storage_read_container& storage_reader::container_for(
     container->set_attribute(key, value);
   }
   // Cache the container only after its settings have been applied successfully.
-  return *read_containers_.emplace(cont_key, std::move(container)).first->second;
+  return read_containers_.emplace(cont_key, std::move(container)).first->second;
 }
 
 template <typename T>
 std::vector<T> storage_reader::read_column(
   token const& token, form::experimental::config::tech_setting_config const& settings)
 {
-  auto& container = container_for(token, settings);
+  auto const container = container_for(token, settings);
   std::vector<T> values;
   void const* raw = nullptr;
-  for (std::uint64_t row = 0; container.read(row, &raw, typeid(T)); ++row) {
+  for (std::uint64_t row = 0; container->read(row, &raw, typeid(T)); ++row) {
     std::unique_ptr<T const> const value{static_cast<T const*>(raw)};
     if (!value) {
       error("row " + std::to_string(row) + " of container: " + token.container_name() +
@@ -138,7 +140,7 @@ void storage_reader::prime(token const& token,
                            std::type_info const& type,
                            form::experimental::config::tech_setting_config const& settings)
 {
-  container_for(token, settings).prime(type);
+  container_for(token, settings)->prime(type);
 }
 
 std::vector<std::string> storage_reader::list_indices(
@@ -156,10 +158,14 @@ std::map<std::string, std::uint64_t> const& storage_reader::index_map(
   token const& token, form::experimental::config::tech_setting_config const& settings)
 {
   auto const cont_key = std::make_pair(token.file_name(), token.container_name());
-  if (auto const built = index_maps_.find(cont_key); built != index_maps_.end()) {
-    return built->second;
+  {
+    std::scoped_lock const lock{mutex_};
+    if (auto const built = index_maps_.find(cont_key); built != index_maps_.end()) {
+      return built->second;
+    }
   }
 
+  // Built without the lock: reading the column takes it. Another thread may publish first.
   std::map<std::string, std::uint64_t> index;
   std::uint64_t row = 0;
   for (auto& id : read_column<std::string>(token, settings)) {
@@ -173,7 +179,8 @@ std::map<std::string, std::uint64_t> const& storage_reader::index_map(
     error("Unable to read index data from container: " + token.container_name() +
           " of file: " + token.file_name());
   }
-  return index_maps_.emplace(cont_key, std::move(index)).first->second;
+  std::scoped_lock const lock{mutex_};
+  return index_maps_.try_emplace(cont_key, std::move(index)).first->second;
 }
 
 void storage_reader::read_container(token const& token,
@@ -181,7 +188,7 @@ void storage_reader::read_container(token const& token,
                                     std::type_info const& type,
                                     form::experimental::config::tech_setting_config const& settings)
 {
-  container_for(token, settings).read(token.id(), data, type);
+  container_for(token, settings)->read(token.id(), data, type);
 }
 
 std::vector<std::uint64_t> storage_reader::read_uint64_column(

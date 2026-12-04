@@ -18,6 +18,8 @@ namespace form::detail::experimental {
 
   struct cell_index;
 
+  /// Implementations must support concurrent calls because a single reader is shared by all product
+  /// providers of a form_source, which may run in parallel.
   class i_persistence_reader {
   public:
     i_persistence_reader() = default;

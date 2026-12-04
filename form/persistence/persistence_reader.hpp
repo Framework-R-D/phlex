@@ -15,6 +15,7 @@
 
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,10 @@ namespace form::experimental::config {
 
 namespace form::detail::experimental {
 
+  /// Supports concurrent reads after configuration. mutex_ guards the configuration and lookup
+  /// caches while a call resolves its location. Loading a cache may call the storage reader with
+  /// mutex_ held; payload reads, priming and index listing run outside it.
+  /// Lock order: mutex_, then the storage reader's locks.
   class persistence_reader : public i_persistence_reader {
   public:
     persistence_reader();
@@ -102,6 +107,8 @@ namespace form::detail::experimental {
 
     std::map<std::string, navigation_catalog> catalogs_;
     std::map<rows_key, navigation_rows> rows_;
+
+    std::mutex mutex_;
   };
 
 } // namespace form::detail::experimental
