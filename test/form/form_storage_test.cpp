@@ -1529,8 +1529,8 @@ TEST_CASE("Persistence read: concurrent first reads through one reader", "[form]
       }
     }
     for (auto const& failure : failures) {
-      CAPTURE(round);
-      CHECK(failure == std::string{}); // prints the failure, if any
+      CAPTURE(round, failure);
+      CHECK(failure.empty());
     }
   }
 }
