@@ -1605,10 +1605,10 @@ TEST_CASE("Persistence read: concurrent reads of TTree and RNTuple products in o
     std::string label;
     form::technology::id tech;
   };
-  std::vector<product> const products{{"tree0", root_ttree},
-                                      {"tree1", root_ttree},
-                                      {"tuple0", root_rntuple},
-                                      {"tuple1", root_rntuple}};
+  std::vector<product> const products{{.label = "tree0", .tech = root_ttree},
+                                      {.label = "tree1", .tech = root_ttree},
+                                      {.label = "tuple0", .tech = root_rntuple},
+                                      {.label = "tuple1", .tech = root_rntuple}};
   auto const payload = [](std::size_t p, std::uint64_t event) {
     return std::vector<int>{static_cast<int>(p), static_cast<int>(event)};
   };
@@ -1616,6 +1616,7 @@ TEST_CASE("Persistence read: concurrent reads of TTree and RNTuple products in o
     auto writer = create_persistence_writer();
     writer->configure_tech_settings(form::experimental::config::tech_setting_config{});
     std::vector<std::pair<placement, std::type_info const*>> containers;
+    containers.reserve(products.size());
     for (auto const& [label, tech] : products) {
       containers.emplace_back(make_placement(file_name, creator, label, tech), type);
     }
@@ -1635,13 +1636,16 @@ TEST_CASE("Persistence read: concurrent reads of TTree and RNTuple products in o
             identity(creator, products[p].label), place, &record.back(), *type);
           committed = place;
         }
-        writer->commit_place(*committed, event_cell(event));
+        if (committed) {
+          writer->commit_place(*committed, event_cell(event));
+        }
       }
     }
     writer->finalize();
   }
 
   std::vector<std::string> labels;
+  labels.reserve(products.size());
   for (auto const& [label, tech] : products) {
     labels.push_back(label);
   }
