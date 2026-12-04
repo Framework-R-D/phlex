@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -17,7 +18,8 @@
 
 namespace form::detail::experimental {
 
-  /// Not thread-safe on its own: persistence_reader serializes access to the instance it owns.
+  /// Safe to call concurrently. mutex_ protects the file, container and index caches; reads run
+  /// outside it and are synchronized by the containers' own locks.
   class storage_reader : public i_storage_reader {
   public:
     storage_reader() = default;
@@ -44,16 +46,19 @@ namespace form::detail::experimental {
       std::string const& file_name, form::technology::major technology) override;
 
   private:
+    /// Opens the file once. Called with mutex_ held.
     std::shared_ptr<i_storage_file> const& open_file(
       std::string const& file_name,
       form::technology::id technology,
       form::experimental::config::tech_setting_config const& settings);
 
-    i_storage_read_container& container_for(
+    /// Finds or creates the token's container; the shared_ptr keeps it usable without the lock.
+    std::shared_ptr<i_storage_read_container> container_for(
       token const& token, form::experimental::config::tech_setting_config const& settings);
     template <typename T>
     std::vector<T> read_column(token const& token,
                                form::experimental::config::tech_setting_config const& settings);
+    /// Returns the container's index, built once and never modified afterwards.
     std::map<std::string, std::uint64_t> const& index_map(
       token const& token, form::experimental::config::tech_setting_config const& settings);
 
@@ -63,6 +68,8 @@ namespace form::detail::experimental {
                        pair_hash>
       read_containers_;
     std::map<std::pair<std::string, std::string>, std::map<std::string, std::uint64_t>> index_maps_;
+
+    std::mutex mutex_;
   };
 
 } // namespace form::detail::experimental

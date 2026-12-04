@@ -1535,6 +1535,155 @@ TEST_CASE("Persistence read: concurrent first reads through one reader", "[form]
   }
 }
 
+TEST_CASE("storage_reader: concurrent first index lookups agree", "[form]")
+{
+  // get_index runs under the persistence lock, so only direct storage calls (or list_indices)
+  // can build the same index concurrently; whichever build is published, every caller sees it.
+  std::string const file_name =
+    "storage_concurrent_index_" + form::technology::to_string(technology) + ".root";
+  std::string const creator = "concurrent_index";
+  std::vector<cell_index> cells;
+  for (std::uint64_t event = 0; event != 30; ++event) {
+    cells.push_back(make_cell(event, 0));
+  }
+  write_cells(file_name, creator, cells);
+  auto const expected = ids_of(cells);
+
+  std::size_t const threads = 8;
+  for (int round = 0; round != 5; ++round) {
+    storage_reader reader;
+    form::experimental::config::tech_setting_config const settings{};
+    std::vector<std::string> failures(threads);
+    std::latch start{static_cast<std::ptrdiff_t>(threads)};
+    {
+      std::vector<std::jthread> workers;
+      for (std::size_t w = 0; w != threads; ++w) {
+        workers.emplace_back([&, w] {
+          start.arrive_and_wait();
+          try {
+            // Half list the index, half look up each id; both build it on first use.
+            if (w % 2 == 0) {
+              if (reader.list_indices(index_token_of(file_name, creator), settings) != expected) {
+                failures[w] = "list_indices returned a different index";
+              }
+              return;
+            }
+            for (std::size_t row = 0; row != expected.size(); ++row) {
+              if (reader.get_index(index_token_of(file_name, creator), expected[row], settings) !=
+                  row) {
+                failures[w] = "get_index returned a wrong row for " + expected[row];
+                return;
+              }
+            }
+          } catch (std::exception const& e) {
+            failures[w] = e.what();
+          }
+        });
+      }
+    }
+    for (auto const& failure : failures) {
+      CAPTURE(round, failure);
+      CHECK(failure.empty());
+    }
+  }
+}
+
+#ifdef USE_RNTUPLE_STORAGE
+TEST_CASE("Persistence read: concurrent reads of TTree and RNTuple products in one file", "[form]")
+{
+  // Payload reads run outside the FORM locks. TTree and RNTuple use separate container locks, so
+  // concurrent reads of the two technologies are not serialized by those locks.
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  std::string const file_name =
+    "persistence_concurrent_mixed_" + form::technology::to_string(technology) + ".root";
+  std::string const creator = "concurrent_mixed";
+  auto const* const type = &typeid(std::vector<int>);
+  std::uint64_t const events = 30;
+  struct product {
+    std::string label;
+    form::technology::id tech;
+  };
+  std::vector<product> const products{{"tree0", root_ttree},
+                                      {"tree1", root_ttree},
+                                      {"tuple0", root_rntuple},
+                                      {"tuple1", root_rntuple}};
+  auto const payload = [](std::size_t p, std::uint64_t event) {
+    return std::vector<int>{static_cast<int>(p), static_cast<int>(event)};
+  };
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(form::experimental::config::tech_setting_config{});
+    std::vector<std::pair<placement, std::type_info const*>> containers;
+    for (auto const& [label, tech] : products) {
+      containers.emplace_back(make_placement(file_name, creator, label, tech), type);
+    }
+    writer->create_containers(containers);
+    for (std::uint64_t event = 0; event != events; ++event) {
+      std::vector<std::vector<int>> record;
+      record.reserve(products.size());
+      for (auto const tech : {root_ttree, root_rntuple}) {
+        std::optional<placement> committed;
+        for (std::size_t p = 0; p != products.size(); ++p) {
+          if (products[p].tech != tech) {
+            continue;
+          }
+          auto const place = make_placement(file_name, creator, products[p].label, tech);
+          record.push_back(payload(p, event));
+          writer->register_write(
+            identity(creator, products[p].label), place, &record.back(), *type);
+          committed = place;
+        }
+        writer->commit_place(*committed, event_cell(event));
+      }
+    }
+    writer->finalize();
+  }
+
+  std::vector<std::string> labels;
+  for (auto const& [label, tech] : products) {
+    labels.push_back(label);
+  }
+  // Two threads per product, all started together, with fresh readers each round.
+  std::size_t const threads = 2 * products.size();
+  for (int round = 0; round != 5; ++round) {
+    auto const reader = reader_of(file_name, labels);
+    std::vector<std::string> failures(threads);
+    std::latch start{static_cast<std::ptrdiff_t>(threads)};
+    {
+      std::vector<std::jthread> workers;
+      for (std::size_t w = 0; w != threads; ++w) {
+        workers.emplace_back([&, w] {
+          auto const p = w % products.size();
+          auto const& label = products[p].label;
+          start.arrive_and_wait();
+          try {
+            reader->prime(creator, test_stage, label, *type);
+            for (std::uint64_t event = 0; event != events; ++event) {
+              void const* raw = nullptr;
+              reader->read(creator, test_stage, label, event_cell(event), &raw, *type);
+              std::unique_ptr<std::vector<int> const> const read_back{
+                static_cast<std::vector<int> const*>(raw)};
+              if (!read_back || *read_back != payload(p, event)) {
+                failures[w] = label + " read a wrong payload for event " + std::to_string(event);
+                return;
+              }
+            }
+          } catch (std::exception const& e) {
+            failures[w] = e.what();
+          }
+        });
+      }
+    }
+    for (auto const& failure : failures) {
+      CAPTURE(round, failure);
+      CHECK(failure.empty());
+    }
+  }
+}
+#endif
+
 #ifdef USE_RNTUPLE_STORAGE
 TEST_CASE("Navigation read: a product held by TTree and RNTuple is read from RNTuple", "[form]")
 {

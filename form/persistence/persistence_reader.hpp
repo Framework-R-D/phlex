@@ -27,8 +27,10 @@ namespace form::experimental::config {
 
 namespace form::detail::experimental {
 
-  /// Supports concurrent calls by serializing access to its shared state and storage reader.
-  /// Lock order: mutex_, then the ROOT container read locks.
+  /// Supports concurrent reads after configuration. mutex_ guards the configuration and lookup
+  /// caches while a call resolves its location. Loading a cache may call the storage reader with
+  /// mutex_ held; payload reads, priming and index listing run outside it.
+  /// Lock order: mutex_, then the storage reader's locks.
   class persistence_reader : public i_persistence_reader {
   public:
     persistence_reader();
