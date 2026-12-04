@@ -1,6 +1,11 @@
 Unfolds
 =======
 
+.. note::
+
+   This page describes Phlex ``main``, which will be released as v0.5.
+   Phlex v0.4.3 may behave differently; see the ``v0.4.3`` tag for its code.
+
 An *unfold* generates a family of child data cells for a parent data cell,
 in a new, lower data layer, and populates each child with a data product
 created from the parent's input products: for example, the events contained
@@ -107,33 +112,42 @@ Products may refer to the inputs
 Input layers
 ------------
 
-Every input selector of an unfold must name a data layer, and all of them
-must name the *same* layer.
-Since Phlex v0.4.3, an unfold whose inputs come from different layers (for
-example, a spill-layer product and a run-layer product) is rejected with an
-``std::invalid_argument`` exception, ``Unfolds cannot yet accept multi-layer
-inputs``, before any data is processed.
-Earlier versions accepted such unfolds but could leave the higher layer
-unflushed, so that folds over it never produced results
-(`issue #955 <https://github.com/Framework-R-D/phlex/issues/955>`_).
-Support is planned for Phlex v0.5.
+Phlex v0.4.3 rejects an unfold whose input selectors name different layers,
+throwing ``std::invalid_argument`` with the message ``Unfolds cannot yet
+accept multi-layer inputs``. Phlex v0.5 (``main``) accepts such unfolds, as
+described below.
 
-Until then, combine the products in a transform on the parent layer and
-unfold its single output:
+The parent of the generated children is the data cell in the deepest selected
+input layer. The unfolder's constructor receives that cell's selected products
+and any selected products from its nearest matching ancestors, in selector
+order. Every input selector must name a data layer.
+
+For example, this unfolder receives spill-level hits followed by job-level
+geometry and generates seeds beneath each eligible spill:
 
 .. code-block:: cpp
 
-   // spill-layer transform that bundles what the unfolder needs
-   m.transform("prepare", prepare, concurrency::unlimited)
-     .input_family(product_selector{.creator = "hits", .layer = "spill"},
-                   product_selector{.creator = "geometry", .layer = "job"})
-     .output_product_suffixes("context");
-
    m.unfold<SeedFinder>("seeds", &SeedFinder::more, &SeedFinder::next, "seed")
-     .input_family(product_selector{.creator = "prepare", .layer = "spill", .suffix = "context"});
+     .input_family(product_selector{.creator = "hits", .layer = "spill"},
+                   product_selector{.creator = "geometry", .layer = "job"});
+
+Inputs from sibling branches are not combined; see
+:doc:`product_selectors` for the ancestry rules. As for other multi-input
+algorithms, selecting layers that occur in opposite orders on different
+hierarchy paths, such as ``a`` and ``b`` on both ``/job/a/b`` and
+``/job/b/a``, fails graph construction with an ambiguous-configuration error.
 
 Algorithms downstream of an unfold may combine child-layer products with
 products from the parent or higher layers.
+
+Hierarchy construction
+----------------------
+
+An unfold may consume products from another unfold, forming successive child
+layers. Registration order is independent of these dependencies.
+Graph construction rejects cyclic layer production and output paths already
+supplied by the driver or another unfold. These checks concern complete
+hierarchy paths, not just layer names.
 
 Resources
 ---------

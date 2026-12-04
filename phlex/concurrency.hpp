@@ -15,7 +15,7 @@ namespace phlex {
   /// may arrive in any order, even for a serial node), does not tie the calls to one
   /// thread, and does not exclude other nodes, even nodes bound to the same object.
   struct PHLEX_CORE_EXPORT concurrency {
-    /// No limit beyond the number of threads available to the job.
+    /// No per-node limit; available threads and declared limited resources still constrain calls.
     static PHLEX_CORE_EXPORT concurrency const unlimited;
     /// At most one call at a time.
     static PHLEX_CORE_EXPORT concurrency const serial;
