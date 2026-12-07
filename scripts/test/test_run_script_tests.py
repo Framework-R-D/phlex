@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from run_script_tests import _all_tests, select_tests
+import pytest
+from run_script_tests import _all_tests, main, select_tests
 
 
 def test_no_changed_paths_selects_all_tests() -> None:
@@ -54,6 +55,38 @@ def test_changed_shared_configuration_selects_all_tests() -> None:
 def test_changed_unmapped_script_code_selects_all_tests() -> None:
     """Run all tests for script code not represented in the dependency map."""
     assert select_tests(["scripts/new_helper.py"]) == _all_tests()
+
+
+def test_unmapped_dependencies_warn_and_run_all_tests(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Expose missing mappings without skipping tests or failing the hook."""
+    calls: list[list[str]] = []
+
+    def record_pytest(args: list[str]) -> int:
+        calls.append(args)
+        return 0
+
+    monkeypatch.setattr(pytest, "main", record_pytest)
+    assert main(["scripts/new_helper.sh", "ci/new_helper.py", "scripts/new_helper.py"]) == 0
+    assert calls == [["-v", *_all_tests()]]
+    assert capsys.readouterr().err == (
+        "Warning: unmapped dependencies encountered: ci/new_helper.py, "
+        "scripts/new_helper.py, scripts/new_helper.sh; running all script tests. "
+        "Please update TEST_DEPENDENCIES in scripts/run_script_tests.py.\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [[], ["pyproject.toml"], ["scripts/clang_tidy_check_summary.py"], ["docs/design.md"]],
+)
+def test_known_or_unrelated_paths_do_not_warn(
+    paths: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Reserve missing-mapping warnings for unknown script or CI dependencies."""
+    select_tests(paths)
+    assert capsys.readouterr().err == ""
 
 
 def test_unrelated_file_selects_no_tests() -> None:

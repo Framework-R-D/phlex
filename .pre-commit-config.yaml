@@ -45,6 +45,7 @@ repos:
       - id: scripts-unit-tests
         name: scripts, CI, and devcontainer affected unit tests
         entry: python scripts/run_script_tests.py
+        verbose: true
         language: python
         language_version: python3.12
         additional_dependencies:

@@ -94,6 +94,7 @@ def select_tests(changed_paths: Iterable[str]) -> list[str]:
         return all_tests
 
     selected: set[str] = set()
+    unmapped: set[str] = set()
     for path in changed:
         if path in all_tests:
             selected.add(path)
@@ -111,15 +112,23 @@ def select_tests(changed_paths: Iterable[str]) -> list[str]:
             for pattern in dependencies
         )
         if path.startswith("ci/") and not mapped:
-            return all_tests
+            unmapped.add(path)
         if (
             path.startswith("scripts/")
             and not path.startswith(f"{TEST_DIR.as_posix()}/")
             and path.endswith((".py", ".sh"))
             and not mapped
         ):
-            # Run everything when new or unmapped script code changes.
-            return all_tests
+            unmapped.add(path)
+
+    if unmapped:
+        print(
+            f"Warning: unmapped dependencies encountered: {', '.join(sorted(unmapped))}; "
+            "running all script tests. Please update TEST_DEPENDENCIES in "
+            "scripts/run_script_tests.py.",
+            file=sys.stderr,
+        )
+        return all_tests
 
     return sorted(selected)
 
