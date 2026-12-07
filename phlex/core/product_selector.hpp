@@ -68,7 +68,7 @@ namespace phlex {
   /// from a configuration object with @c config.get<product_selector>(key).
   struct PHLEX_CORE_EXPORT product_selector {
     /// Full registered algorithm name of the product's creator, if constrained.
-    std::optional<experimental::algorithm_name> creator;
+    std::optional<experimental::node_name> creator;
     /// Data layer of the product.  Required for every input of multi-input algorithms,
     /// folds and unfolds; products from other layers are not delivered.
     detail::layer_name layer;

@@ -257,7 +257,7 @@ namespace phlex::detail {
           while (providers.get(provider_name)) {
             provider_name = fmt::format("implicit_provider_{}", next_provider_id++);
           }
-          auto node = std::make_unique<provider_node>(experimental::algorithm_name{provider_name},
+          auto node = std::make_unique<provider_node>(experimental::node_name{provider_name},
                                                       bundle.max_concurrency.value,
                                                       g,
                                                       std::move(bundle.provider_function),

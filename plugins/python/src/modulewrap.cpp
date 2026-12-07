@@ -331,7 +331,7 @@ namespace {
       return std::nullopt;
     }
 
-    auto c = try_item<algorithm_name>(pysel, "creator", allow_optionals);
+    auto c = try_item<node_name>(pysel, "creator", allow_optionals);
     if (PyErr_Occurred()) {
       return std::nullopt;
     }
@@ -1229,7 +1229,7 @@ namespace {
                                             product_selector const& selector)
   {
     std::string const suffix = converted_suffix(selector);
-    return {.creator = mod->ph_module->make_algorithm_name(input_converter_name(name, index)),
+    return {.creator = mod->ph_module->make_node_name(input_converter_name(name, index)),
             .layer = selector.layer,
             .suffix = suffix_t(suffix)};
   }
@@ -1268,7 +1268,7 @@ namespace {
     // Only a single output is supported until typed tuple conversion is implemented.
     std::string const pyname = "py_" + name;
     std::string const pyoutput = output_suffix.empty() ? "py" : output_suffix + "_py";
-    auto output_selector = product_selector{.creator = mod->ph_module->make_algorithm_name(pyname),
+    auto output_selector = product_selector{.creator = mod->ph_module->make_node_name(pyname),
                                             .layer = std::move(output_layer),
                                             .suffix = suffix_t(pyoutput)};
 
