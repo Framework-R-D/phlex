@@ -23,6 +23,7 @@
 #include <map>
 #include <memory>
 #include <ranges>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <tuple>
@@ -241,12 +242,17 @@ namespace phlex::detail {
                           producer_catalog const& producers,
                           declared_outputs& outputs)
     {
+      // Catalog entries describe products, but output modules receive whole stores.
+      std::set<tbb::flow::sender<message>*> producer_ports;
+      for (auto const& named_port : producers.values()) {
+        producer_ports.insert(named_port.output_port);
+      }
       for (auto const& [output_name, output_node] : outputs) {
         for (auto const& provider : providers | std::views::values) {
           make_edge(provider->output_port(), output_node->port());
         }
-        for (auto const& named_port : producers.values()) {
-          make_edge(*named_port.output_port, output_node->port());
+        for (auto* port : producer_ports) {
+          make_edge(*port, output_node->port());
         }
       }
     }
