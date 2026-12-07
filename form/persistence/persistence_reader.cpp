@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <typeinfo>
 #include <utility>
@@ -43,11 +44,13 @@ persistence_reader::persistence_reader() : store_reader_(create_storage_reader()
 void persistence_reader::configure_tech_settings(
   form::experimental::config::tech_setting_config const& tech_config_settings)
 {
+  std::scoped_lock const lock{mutex_};
   tech_settings_ = tech_config_settings;
 }
 
 void persistence_reader::configure(form::experimental::config::item_config const& config_items)
 {
+  std::scoped_lock const lock{mutex_};
   config_items_ = config_items;
 }
 
@@ -58,8 +61,11 @@ void persistence_reader::read(std::string const& creator,
                               void const** data,
                               std::type_info const& type)
 {
-  std::unique_ptr<token> const token = get_token(creator, stage, label, id);
-  store_reader_->read_container(*token, data, type, tech_settings_);
+  auto const located = [&] {
+    std::scoped_lock const lock{mutex_};
+    return get_token(creator, stage, label, id);
+  }();
+  store_reader_->read_container(*located, data, type, tech_settings_);
 }
 
 void persistence_reader::read(std::string const& creator,
@@ -69,9 +75,11 @@ void persistence_reader::read(std::string const& creator,
                               void const** data,
                               std::type_info const& type)
 {
-  auto const token =
-    navigate(product_identity{.creator = creator, .stage = stage, .label = label}, cell);
-  store_reader_->read_container(token, data, type, tech_settings_);
+  auto const located = [&] {
+    std::scoped_lock const lock{mutex_};
+    return navigate(product_identity{.creator = creator, .stage = stage, .label = label}, cell);
+  }();
+  store_reader_->read_container(located, data, type, tech_settings_);
 }
 
 void persistence_reader::prime(std::string const& creator,
@@ -81,8 +89,13 @@ void persistence_reader::prime(std::string const& creator,
 {
   // Prime the locations selected by the navigation catalog.
   product_identity const product{.creator = creator, .stage = stage, .label = label};
-  auto const file_name = file_of(product);
-  for (auto const& location : catalog_of(file_name).read_locations(product)) {
+  auto const [file_name, locations] = [&] {
+    std::scoped_lock const lock{mutex_};
+    auto file = file_of(product);
+    auto chosen = catalog_of(file).read_locations(product);
+    return std::pair{std::move(file), std::move(chosen)};
+  }();
+  for (auto const& location : locations) {
     store_reader_->prime(
       token{file_name, location.container_name, location.technology}, type, tech_settings_);
   }
@@ -92,17 +105,18 @@ std::vector<std::string> persistence_reader::list_indices(std::string const& cre
                                                           std::string const& stage,
                                                           std::string const& label)
 {
-  auto const config_item = find_config_item(config_items_, label);
-
-  if (!config_item) {
-    error("No configuration found for product: " + label + " from creator: " + creator);
-  }
-  auto const file_technology = technology_for_product(config_item->file_name, label);
-
-  std::string const full_label =
-    build_full_label(build_row_space_name(file_technology, creator, stage), "index");
-  return store_reader_->list_indices(token{config_item->file_name, full_label, file_technology},
-                                     tech_settings_);
+  auto const index = [&] {
+    std::scoped_lock const lock{mutex_};
+    auto const config_item = find_config_item(config_items_, label);
+    if (!config_item) {
+      error("No configuration found for product: " + label + " from creator: " + creator);
+    }
+    auto const file_technology = technology_for_product(config_item->file_name, label);
+    std::string const full_label =
+      build_full_label(build_row_space_name(file_technology, creator, stage), "index");
+    return token{config_item->file_name, full_label, file_technology};
+  }();
+  return store_reader_->list_indices(index, tech_settings_);
 }
 
 std::unique_ptr<token> persistence_reader::get_token(std::string const& creator,
