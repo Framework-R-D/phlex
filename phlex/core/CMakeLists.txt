@@ -12,12 +12,11 @@ cet_make_library(
   declared_transform.cpp
   declared_unfold.cpp
   detail/filter_impl.cpp
-  detail/make_algorithm_name.cpp
+  detail/make_node_name.cpp
   detail/maybe_predicates.cpp
   detail/repeater_node.cpp
   filter.cpp
   framework_graph.cpp
-  glue.cpp
   index_router.cpp
   make_computational_edges.cpp
   message.cpp
@@ -27,6 +26,7 @@ cet_make_library(
   provider_node.cpp
   registrar.cpp
   registration_api.cpp
+  resource/entries.cpp
   LIBRARIES
   PUBLIC
   TBB::tbb
@@ -35,7 +35,9 @@ cet_make_library(
   phlex::model
   phlex::utilities
   PRIVATE
+  Boost::headers
   Boost::json
+  fmt::fmt
   spdlog::spdlog
 )
 
@@ -60,6 +62,7 @@ install(
     glue.hpp
     graph_proxy.hpp
     input_arguments.hpp
+    join_registration.hpp
     message.hpp
     multilayer_join_node.hpp
     index_router.hpp
@@ -92,7 +95,7 @@ install(
   FILES
     detail/accumulator_node.hpp
     detail/filter_impl.hpp
-    detail/make_algorithm_name.hpp
+    detail/make_node_name.hpp
     detail/maybe_predicates.hpp
     detail/repeater_node.hpp
   DESTINATION include/phlex/core/detail
@@ -119,7 +122,7 @@ phlex_make_internal_library(
   phlex::metaprogramming
   phlex_model_internal
   phlex_utilities_internal
-  PRIVATE Boost::json spdlog::spdlog
+  PRIVATE Boost::headers Boost::json fmt::fmt spdlog::spdlog
 )
 target_compile_definitions(
   phlex_core_internal

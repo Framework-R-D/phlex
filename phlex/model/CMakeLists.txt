@@ -3,7 +3,8 @@ cet_make_library(
   phlex_model
   SHARED
   SOURCE
-  algorithm_name.cpp
+  node_name.cpp
+  detail/excerpt.cpp
   data_cell_counts.cpp
   data_cell_tracker.cpp
   flush_gate.cpp
@@ -23,14 +24,14 @@ cet_make_library(
   spdlog::spdlog
   fmt::fmt
   Microsoft.GSL::GSL
+  TBB::tbb
   PRIVATE
   phlex::utilities
-  TBB::tbb
 )
 
 install(
   FILES
-    algorithm_name.hpp
+    node_name.hpp
     index_generator.hpp
     fixed_hierarchy.hpp
     flush_messages.hpp
@@ -59,8 +60,8 @@ phlex_apply_optimizations(phlex_model)
 phlex_make_internal_library(
   phlex_model
   LIBRARIES
-  PUBLIC Boost::boost spdlog::spdlog fmt::fmt Microsoft.GSL::GSL
-  PRIVATE phlex_utilities_internal TBB::tbb
+  PUBLIC Boost::boost spdlog::spdlog fmt::fmt Microsoft.GSL::GSL TBB::tbb
+  PRIVATE phlex_utilities_internal
 )
 add_library(phlex::model_internal ALIAS phlex_model_internal)
 

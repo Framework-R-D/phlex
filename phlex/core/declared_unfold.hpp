@@ -5,9 +5,9 @@
 #include "phlex/core/message.hpp"
 #include "phlex/core/producer.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
 
@@ -26,7 +26,7 @@ namespace phlex::detail {
   class PHLEX_CORE_EXPORT generator {
   public:
     explicit generator(phlex::experimental::product_store_const_ptr const& parent,
-                       gsl::not_null<phlex::experimental::algorithm_name const*> node_name,
+                       gsl::not_null<phlex::experimental::node_name const*> node_name,
                        gsl::not_null<phlex::experimental::identifier const*> stage,
                        std::string const& child_layer_name);
 
@@ -37,7 +37,7 @@ namespace phlex::detail {
   private:
     phlex::experimental::product_store_ptr parent_;
     // References declared_unfold data members, which outlive this short-lived object.
-    gsl::not_null<phlex::experimental::algorithm_name const*> node_name_;
+    gsl::not_null<phlex::experimental::node_name const*> node_name_;
     gsl::not_null<phlex::experimental::identifier const*> stage_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
     std::string const& child_layer_name_;
@@ -47,14 +47,14 @@ namespace phlex::detail {
 
   class PHLEX_CORE_EXPORT declared_unfold : public consumer, public producer {
   public:
-    declared_unfold(phlex::experimental::algorithm_name const& name,
+    declared_unfold(phlex::experimental::node_name const& name,
                     std::vector<std::string> predicates,
                     product_selectors input_products,
                     tbb::flow::graph& graph,
                     std::string child_layer);
     ~declared_unfold() override;
 
-    phlex::experimental::algorithm_name const& name() const noexcept override
+    phlex::experimental::node_name const& name() const noexcept override
     {
       return consumer::name();
     }

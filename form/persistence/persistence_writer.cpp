@@ -8,10 +8,11 @@
 #include "core/product_identity.hpp"
 #include "core/technology.hpp"
 #include "core/token.hpp"
-#include "descriptor.hpp"
 #include "navigation_naming.hpp"
 #include "persistence/ipersistence_writer.hpp"
+#include "storage/descriptor.hpp"
 #include "storage/istorage.hpp"
+#include "util/error.hpp"
 
 #include <array>
 #include <cstddef>
@@ -19,7 +20,6 @@
 #include <map>
 #include <memory>
 #include <set>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -38,8 +38,7 @@ namespace {
     auto const file_major = planned.begin()->major;
     for (auto const& tech : planned) {
       if (tech.major != file_major) {
-        throw std::runtime_error("persistence_writer: file '" + file_name +
-                                 "' mixes major technologies; its layout cannot be described");
+        error("file '" + file_name + "' mixes major technologies; its layout cannot be described");
       }
     }
 
@@ -49,16 +48,15 @@ namespace {
     }
     for (auto const& tech : actual->second) {
       if (!planned.contains(tech)) {
-        throw std::runtime_error("persistence_writer: file '" + file_name + "' holds '" +
-                                 std::string{form::technology::on_disk_token(tech)} +
-                                 "' products that were never planned; its descriptor would be "
-                                 "inconsistent with its contents");
+        error("file '" + file_name + "' holds '" +
+              std::string{form::technology::on_disk_token(tech)} +
+              "' products that were never planned; its descriptor would be "
+              "inconsistent with its contents");
       }
     }
   }
 
-  std::vector<std::pair<std::string, std::string>> descriptor_entries(
-    std::set<form::technology::id> const& technologies)
+  descriptor_entries build_descriptor_entries(std::set<form::technology::id> const& technologies)
   {
     std::string technology_names;
     for (auto const& tech : technologies) {
@@ -141,14 +139,12 @@ void persistence_writer::create_containers(
     // Reserve the "navigation_prefix" namespace for navigation containers.
     auto const row_space = row_space_of(plcmnt.container_name());
     if (row_space.starts_with(navigation_prefix)) {
-      throw std::runtime_error("persistence_writer::create_containers row space '" + row_space +
-                               "' begins with '" + std::string{navigation_prefix} +
-                               "', which is reserved for FORM navigation containers");
+      error("row space '" + row_space + "' begins with '" + std::string{navigation_prefix} +
+            "', which is reserved for FORM navigation containers");
     }
     if (row_space.starts_with(form_block_prefix)) {
-      throw std::runtime_error("persistence_writer::create_containers row space '" + row_space +
-                               "' begins with '" + std::string{form_block_prefix} +
-                               "', which is reserved for FORM's own file-level containers");
+      error("row space '" + row_space + "' begins with '" + std::string{form_block_prefix} +
+            "', which is reserved for FORM's own file-level containers");
     }
 
     staged_technologies[plcmnt.file_name()].insert(plcmnt.technology());
@@ -203,10 +199,9 @@ token persistence_writer::register_write(product_identity const& product,
   // located on read; reject it here rather than return an unusable token.
   if (row == invalid_row_id) {
     abandon_record();
-    throw std::runtime_error("persistence_writer::register_write backend for container '" +
-                             plcmnt.container_name() +
-                             "' does not address rows; cannot produce a token locating the "
-                             "written product");
+    error("backend for container '" + plcmnt.container_name() +
+          "' does not address rows; cannot produce a token locating the "
+          "written product");
   }
 
   // Remember the write for navigation table; commit_place() supplies the data cell that keys it.
@@ -244,15 +239,15 @@ std::map<persistence_writer::stream_key, std::uint64_t> persistence_writer::rows
   std::set<product_identity> seen;
   for (auto const& write : pending) {
     if (!seen.insert(write.product).second) {
-      throw std::runtime_error("persistence_writer: product '" + write.product.label + "' of " +
-                               stream_text(write.product.creator, write.product.stage) +
-                               " was written more than once for data cell " + cell.id);
+      error("product '" + write.product.label + "' of " +
+            stream_text(write.product.creator, write.product.stage) +
+            " was written more than once for data cell " + cell.id);
     }
     auto const [it, inserted] = row_by_stream.try_emplace(write.stream(), write.row);
     if (!inserted && it->second != write.row) {
-      throw std::runtime_error(
-        "persistence_writer: " + stream_text(write.product.creator, write.product.stage) +
-        " wrote container '" + write.container_name + "' at row " + std::to_string(write.row) +
+      error(
+        stream_text(write.product.creator, write.product.stage) + " wrote container '" +
+        write.container_name + "' at row " + std::to_string(write.row) +
         " but its other products for data cell " + cell.id + " went to row " +
         std::to_string(it->second) +
         "; all products in a stream for one data cell must share a row navigation to locate them");
@@ -290,10 +285,9 @@ void persistence_writer::check_row_space_owner(placement const& plcmnt,
   if (it == row_space_owners_.end() || it->second == stream) {
     return;
   }
-  throw std::runtime_error("persistence_writer: " + stream_text(stream.creator, stream.stage) +
-                           " and " + stream_text(it->second.creator, it->second.stage) +
-                           " both map to row space '" + row_space + "' in file '" +
-                           plcmnt.file_name() + "'");
+  error("" + stream_text(stream.creator, stream.stage) + " and " +
+        stream_text(it->second.creator, it->second.stage) + " both map to row space '" + row_space +
+        "' in file '" + plcmnt.file_name() + "'");
 }
 
 persistence_writer::staged_record persistence_writer::stage_navigation(placement const& plcmnt,
@@ -304,10 +298,8 @@ persistence_writer::staged_record persistence_writer::stage_navigation(placement
   auto pending = std::exchange(pending_by_place_[place], {});
 
   if (!cell.consistent()) {
-    throw std::runtime_error("persistence_writer: data cell " + cell.id + " has " +
-                             std::to_string(cell.hierarchy.layer_names.size()) +
-                             " layer names but " + std::to_string(cell.layer_values.size()) +
-                             " layer values");
+    error("data cell " + cell.id + " has " + std::to_string(cell.hierarchy.layer_names.size()) +
+          " layer names but " + std::to_string(cell.layer_values.size()) + " layer values");
   }
 
   if (pending.empty()) {
@@ -406,10 +398,10 @@ bool persistence_writer::check_table_name(navigation_key const& key,
     return true;
   }
   if (it->second != key.hierarchy) {
-    throw std::runtime_error(
-      "persistence_writer: hierarchies [" + layer_names_text(it->second) + "] and [" +
-      layer_names_text(key.hierarchy) + "] both name their navigation container '" + table_name +
-      "' in file '" + key.file_name + "'; rename a layer so the two can be told apart on disk");
+    error("hierarchies [" + layer_names_text(it->second) + "] and [" +
+          layer_names_text(key.hierarchy) + "] both name their navigation container '" +
+          table_name + "' in file '" + key.file_name +
+          "'; rename a layer so the two can be told apart on disk");
   }
   return false;
 }
@@ -428,8 +420,8 @@ void persistence_writer::check_rows_are_new(
   }
   for (auto const& [stream, row] : row_by_stream) {
     if (rows_it->second.contains(stream)) {
-      throw std::runtime_error("persistence_writer: " + stream_text(stream.creator, stream.stage) +
-                               " wrote data cell " + cell.id + " more than once");
+      error("" + stream_text(stream.creator, stream.stage) + " wrote data cell " + cell.id +
+            " more than once");
     }
   }
 }
@@ -441,20 +433,19 @@ void persistence_writer::stage_column(std::map<std::string, std::string>& staged
                                       std::string const& source)
 {
   auto const clash = [&](std::string const& holder) {
-    return std::runtime_error("persistence_writer: in navigation table '" + table_name + "', " +
-                              holder + " and " + source + " both name column '" + column +
-                              "'; rename one so the two can be told apart on disk");
+    error("in navigation table '" + table_name + "', " + holder + " and " + source +
+          " both name column '" + column + "'; rename one so the two can be told apart on disk");
   };
 
   if (table != nullptr) {
     auto const it = table->column_sources.find(column);
     if (it != table->column_sources.end()) {
-      throw clash(it->second);
+      clash(it->second);
     }
   }
   auto const [it, inserted] = staged.try_emplace(column, source);
   if (!inserted) {
-    throw clash(it->second);
+    clash(it->second);
   }
 }
 
@@ -511,29 +502,21 @@ void persistence_writer::write_descriptors()
 
   for (auto const& [file_name, technologies] : written) {
     if (!planned_technologies_.contains(file_name)) {
-      throw std::runtime_error("persistence_writer: file '" + file_name +
-                               "' holds products but was never planned; it would be written "
-                               "without a descriptor");
+      error("file '" + file_name +
+            "' holds products but was never planned; it would be written "
+            "without a descriptor");
     }
   }
 
   for (auto const& [file_name, technologies] : planned_technologies_) {
     check_file_is_describable(file_name, technologies, written);
-    store_writer_->write_descriptor(file_name, descriptor_entries(technologies));
+    store_writer_->write_descriptor(file_name, build_descriptor_entries(technologies));
   }
 }
 
 void persistence_writer::write_product_dictionaries()
 {
   // Technology is encoded in the dictionary container name.
-  static constexpr std::array<std::string_view, 7> column_names{"product_name",
-                                                                "creator",
-                                                                "stage",
-                                                                "container_name",
-                                                                "hierarchy_key",
-                                                                "navigation_container",
-                                                                "navigation_column"};
-
   for (auto const& [place, entries] : dictionaries_) {
     if (entries.empty()) {
       continue;
@@ -541,8 +524,8 @@ void persistence_writer::write_product_dictionaries()
     auto const& [file_name, tech] = place;
 
     std::vector<std::string> columns;
-    columns.reserve(column_names.size());
-    for (auto const column : column_names) {
+    columns.reserve(product_dictionary_columns.size());
+    for (auto const column : product_dictionary_columns) {
       columns.emplace_back(column);
     }
 
@@ -550,13 +533,14 @@ void persistence_writer::write_product_dictionaries()
       file_name, tech, navigation_dictionary_name(tech), columns, typeid(std::string));
 
     for (auto const& [dict_key, entry] : entries) {
-      std::array<std::string const*, column_names.size()> const values{&entry.product_name,
-                                                                       &entry.creator,
-                                                                       &entry.stage,
-                                                                       &entry.container_name,
-                                                                       &entry.hierarchy_key,
-                                                                       &entry.navigation_container,
-                                                                       &entry.navigation_column};
+      std::array<std::string const*, product_dictionary_columns.size()> const values{
+        &entry.product_name,
+        &entry.creator,
+        &entry.stage,
+        &entry.container_name,
+        &entry.hierarchy_key,
+        &entry.navigation_container,
+        &entry.navigation_column};
       for (std::size_t column = 0; column < values.size(); ++column) {
         store_writer_->fill_container(places.at(column), values.at(column), typeid(std::string));
       }

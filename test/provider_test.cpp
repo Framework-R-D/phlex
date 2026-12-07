@@ -14,9 +14,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <oneapi/tbb/flow_graph.h>
 #include <spdlog/spdlog.h>
 
-#include <cassert>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -83,7 +83,7 @@ namespace {
     {
       experimental::product_specification spec{
         "vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
-      assert(selector.match(spec, "job"_id, "CURRENT"_id));
+      CHECK(selector.match(spec, "job"_id, "CURRENT"_id));
       return {{.provider_function = give_me_vertices_erased,
                .max_concurrency = concurrency::unlimited,
                .spec = std::move(spec),
@@ -93,6 +93,22 @@ namespace {
   };
 
   unsigned pass_on(vertex_collection const& vertices) { return vertices.data; }
+}
+
+TEST_CASE("Provider nodes take their name from the advertised product creator")
+{
+  tbb::flow::graph graph;
+  experimental::product_specification const spec{
+    "reco:vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
+  provider_bundle const bundle{.provider_function = give_me_vertices_erased,
+                               .max_concurrency = concurrency::unlimited,
+                               .spec = spec,
+                               .layer = "spill",
+                               .stage = "previous_process"};
+
+  detail::provider_node const node{graph, bundle};
+  CHECK(node.name() == spec.creator());
+  CHECK(node.output_product() == spec);
 }
 
 TEST_CASE("Explicit providers")
@@ -261,6 +277,26 @@ TEST_CASE("Throw when two implicit providers are found for the same product")
     ContainsSubstring("Multiple implicit providers found for product '<suffix happy_vertices") &&
       ContainsSubstring("by creator vertices_maker") && ContainsSubstring("in layer spill") &&
       ContainsSubstring("node 'passer'"));
+}
+
+TEST_CASE("Throw when an implicit provider has the same name as an explicit provider")
+{
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
+
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(std::move(gen));
+  g.provide("vertices_maker", give_me_vertices, concurrency::unlimited)
+    .output_product("other_creator", "other_vertices", "job");
+  g.add_source<vertices_source>("vertices_source");
+  g.transform("passer", pass_on, concurrency::unlimited)
+    .input_family(
+      product_selector{.creator = "vertices_maker", .layer = "spill", .suffix = "happy_vertices"});
+
+  CHECK_THROWS_WITH(g.execute(),
+                    ContainsSubstring("Failed to create implicit provider for product selector") &&
+                      ContainsSubstring("name 'vertices_maker'") &&
+                      ContainsSubstring("conflicts with an existing provider"));
 }
 
 TEST_CASE("Throw when implicit provider insertion fails")

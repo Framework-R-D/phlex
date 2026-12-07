@@ -1,7 +1,7 @@
 #include "phlex/core/product_selector.hpp"
 
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
 
@@ -70,7 +70,7 @@ namespace phlex {
   }
 
   // Check if an algorithm name matches this query's creator
-  bool product_selector::creator_match(experimental::algorithm_name const& alg) const
+  bool product_selector::creator_match(experimental::node_name const& alg) const
   {
     if (!creator) {
       return true; // empty creator matches everything
@@ -83,8 +83,7 @@ namespace phlex {
   {
     // Will generate <<suffix>::<concept> by <creator> (of <stage>) in <layer>>
     using experimental::identifier;
-    std::string_view suffix_str =
-      suffix.transform(&identifier::operator std::string_view).value_or("[ANY]");
+    std::string_view suffix_str = suffix ? suffix->text() : "[ANY]";
     std::string type_str = this->type.valid() ? fmt::format("<{}>", this->type)
                                               : "[UNSET TYPE]"; // will later be concept
     auto layer_str = std::string_view(layer);

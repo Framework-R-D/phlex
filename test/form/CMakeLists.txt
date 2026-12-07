@@ -210,6 +210,41 @@ if(FORM_USE_ROOT_STORAGE AND FORM_USE_RNTUPLE_STORAGE)
     ENVIRONMENT
     "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
   )
+
+  cet_test(
+    job:form_write_without_vector_dictionary
+    HANDBUILT
+    TEST_EXEC
+    phlex::phlex
+    TEST_ARGS
+    -c
+    ${CMAKE_CURRENT_SOURCE_DIR}/form_write_without_vector_dictionary.jsonnet
+    --stage test
+    TEST_WORKDIR
+    form_without_vector_dictionary
+    TEST_PROPERTIES
+    ENVIRONMENT
+    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+  )
+
+  cet_test(
+    job::form_read_without_vector_dictionary
+    HANDBUILT
+    TEST_EXEC
+    phlex::phlex
+    TEST_ARGS
+    -c
+    ${CMAKE_CURRENT_SOURCE_DIR}/form_read_without_vector_dictionary.jsonnet
+    --stage test2
+    DIRTY_WORKDIR
+    TEST_WORKDIR
+    form_without_vector_dictionary
+    TEST_PROPERTIES
+    DEPENDS
+    job:form_write_without_vector_dictionary
+    ENVIRONMENT
+    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+  )
 endif()
 
 # form_module output configurations, exercised on the DUNE hit example. The jobs take their stage
@@ -345,6 +380,24 @@ if(FORM_USE_ROOT_STORAGE)
       "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
     )
   endforeach()
+
+  # A malformed creator is rejected when form_source is registered, naming the parameter.
+  cet_test(
+    job:form_source_bad_creator
+    HANDBUILT
+    TEST_EXEC
+    phlex::phlex
+    TEST_ARGS
+    -c
+    ${CMAKE_CURRENT_SOURCE_DIR}/form_source_bad_creator.jsonnet
+    --stage
+    test
+    TEST_PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "Invalid parameter 'creator': Invalid node name \"bad creator\": algorithm \"bad creator\" must not be empty and must start with"
+    ENVIRONMENT
+    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+  )
 endif()
 
 if(FORM_USE_ROOT_STORAGE AND FORM_USE_RNTUPLE_STORAGE)
@@ -384,7 +437,8 @@ if(FORM_USE_ROOT_STORAGE AND FORM_USE_RNTUPLE_STORAGE)
   )
 endif()
 
-set(form_basics_test_libraries form)
+# Link persistence directly for now; form does not yet pull in the navigation catalog.
+set(form_basics_test_libraries form persistence)
 if(FORM_USE_ROOT_STORAGE)
   list(APPEND form_basics_test_libraries root_storage)
 endif()
@@ -399,8 +453,10 @@ if(FORM_USE_ROOT_STORAGE)
   endif()
 endif()
 
-add_library(generate_vector MODULE generate_vector.cpp)
-target_link_libraries(generate_vector PRIVATE phlex::module)
+if(FORM_USE_ROOT_STORAGE)
+  add_library(generate_vector MODULE generate_vector.cpp)
+  target_link_libraries(generate_vector PRIVATE phlex::module)
+endif()
 
 add_library(form_source_extra_types MODULE form_source_extra_types.cpp)
 target_link_libraries(form_source_extra_types PRIVATE phlex::module form)
@@ -408,6 +464,9 @@ target_include_directories(form_source_extra_types PRIVATE ${PROJECT_SOURCE_DIR}
 
 add_library(passthrough_vector MODULE passthrough_vector.cpp)
 target_link_libraries(passthrough_vector PRIVATE phlex::module)
+
+add_library(generate_waveform MODULE generate_waveform.cpp)
+target_link_libraries(generate_waveform PRIVATE phlex::module phlex::form form_test_data_products)
 
 cet_test(
   job:form_source_coverage_write_ttree

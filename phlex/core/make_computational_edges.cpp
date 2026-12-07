@@ -4,6 +4,7 @@
 #include "phlex/core/declared_output.hpp"
 #include "phlex/core/filter.hpp"
 #include "phlex/core/index_router.hpp"
+#include "phlex/core/join_registration.hpp"
 #include "phlex/core/message.hpp"
 #include "phlex/core/node_catalog.hpp"
 #include "phlex/core/producer_catalog.hpp"
@@ -156,7 +157,7 @@ namespace phlex::detail {
           if (bundles.size() > 1ull) {
             auto error_msg = fmt::format(
               "Multiple implicit providers found for product '{}', required by node '{}':\n",
-              input_product.to_string(),
+              input_product,
               node_name);
             throw std::runtime_error(error_msg);
           }
@@ -164,18 +165,28 @@ namespace phlex::detail {
           auto& bundle = bundles[0];
           auto node = std::make_unique<provider_node>(g, std::move(bundle));
           auto const provider_name = node->name().to_string();
-          auto&& [it, inserted] =
-            provider_input_ports.try_emplace(provider_name, input_product, node->input_port());
-          // Rewrite the stored layer if it's empty
-          if (!input_product.layer) {
-            it->second.input_product.layer = node->layer();
-          }
-          if (!inserted) {
+          if (provider_input_ports.contains(provider_name)) {
             throw std::runtime_error(
               fmt::format("Failed to create implicit provider for product selector '{}'\n"
                           "Implicit providers not yet supported for creators that created multiple "
                           "data products",
                           input_product));
+          }
+          if (providers.get(provider_name)) {
+            throw std::runtime_error(
+              fmt::format("Failed to create implicit provider for product selector '{}'\n"
+                          "Implicit provider for this product has the name '{}' (derived from "
+                          "its node name), which conflicts with an existing provider. "
+                          "Providers must have unique names.",
+                          input_product,
+                          provider_name));
+          }
+          auto it =
+            provider_input_ports.try_emplace(provider_name, input_product, node->input_port())
+              .first;
+          // Rewrite the stored layer if it's empty
+          if (!input_product.layer) {
+            it->second.input_product.layer = node->layer();
           }
           make_edge(node->output_port(), *port);
           providers.try_emplace(provider_name, std::move(node));
@@ -215,11 +226,11 @@ namespace phlex::detail {
       return result;
     }
 
-    std::map<std::string, named_index_ports> multilayer_ports(std::span<consumer* const> consumers)
+    std::map<std::string, join_registration> multilayer_ports(std::span<consumer* const> consumers)
     {
-      std::map<std::string, named_index_ports> result;
+      std::map<std::string, join_registration> result;
       for (auto* node : consumers) {
-        if (auto const& ports = node->index_ports(); not ports.empty()) {
+        if (auto const& ports = node->index_ports(); not ports.participants.empty()) {
           result.try_emplace(node->name().to_string(), ports);
         }
       }
@@ -241,7 +252,7 @@ namespace phlex::detail {
     }
   }
 
-  std::tuple<index_router::provider_input_ports_t, std::map<std::string, named_index_ports>>
+  std::tuple<index_router::provider_input_ports_t, std::map<std::string, join_registration>>
   make_computational_edges(node_catalog& nodes,
                            std::map<std::string, filter>& filters,
                            tbb::flow::graph& g,

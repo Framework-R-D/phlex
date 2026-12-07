@@ -1,11 +1,11 @@
 #ifndef PHLEX_MODEL_PRODUCT_STORE_HPP
 #define PHLEX_MODEL_PRODUCT_STORE_HPP
 
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/phlex_model_export.hpp"
 
@@ -22,11 +22,11 @@ namespace phlex::experimental {
   class PHLEX_MODEL_EXPORT product_store {
   public:
     explicit product_store(data_cell_index_ptr id,
-                           gsl::not_null<algorithm_name const*> source,
+                           gsl::not_null<node_name const*> source,
                            gsl::not_null<identifier const*> stage,
                            phlex::detail::products new_products = {});
     ~product_store();
-    static product_store_ptr base(gsl::not_null<algorithm_name const*> creator,
+    static product_store_ptr base(gsl::not_null<node_name const*> creator,
                                   gsl::not_null<identifier const*> stage);
 
     auto begin() const noexcept { return products_.begin(); }
@@ -35,7 +35,7 @@ namespace phlex::experimental {
     bool empty() const noexcept { return products_.empty(); }
 
     identifier const& layer_name() const noexcept;
-    algorithm_name const& source() const noexcept;
+    node_name const& source() const noexcept;
     identifier const& stage() const noexcept;
     data_cell_index_ptr const& index() const noexcept;
 
@@ -54,12 +54,12 @@ namespace phlex::experimental {
     void add_product(product_specification const& key, std::unique_ptr<product<T>>&& t);
 
     // default Source identifier
-    static experimental::algorithm_name default_source();
+    static experimental::node_name default_source();
 
   private:
     phlex::detail::products products_;
     data_cell_index_ptr id_;
-    gsl::not_null<algorithm_name const*> source_;
+    gsl::not_null<node_name const*> source_;
     gsl::not_null<identifier const*> stage_;
   };
 

@@ -4,19 +4,22 @@
 #include "core/product_identity.hpp"
 #include "core/technology.hpp"
 #include "core/token.hpp"
+#include "form/cell_conversion.hpp"
 #include "form/config.hpp"
 #include "form/form_reader.hpp"
 #include "form/form_source_type_registry.hpp"
 #include "form/form_writer.hpp"
 #include "form/product_with_name.hpp"
-#include "persistence/descriptor.hpp"
 #include "persistence/ipersistence_reader.hpp"
 #include "persistence/ipersistence_writer.hpp"
+#include "persistence/navigation_catalog.hpp"
 #include "persistence/navigation_naming.hpp"
+#include "persistence/navigation_rows.hpp"
 #include "persistence/persistence_reader.hpp"
 #include "persistence/persistence_writer.hpp"
-#include "phlex/model/products.hpp"
+#include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/type_id.hpp"
+#include "storage/descriptor.hpp"
 #include "storage/factories.hpp"
 #include "storage/istorage.hpp"
 #include "storage/storage_associative_write_container.hpp"
@@ -47,6 +50,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <typeindex>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -546,6 +550,17 @@ TEST_CASE("storage_reader basic operations", "[form]")
   CHECK_THROWS_AS(storage->get_index(product_token, "[event:1]", settings), std::runtime_error);
 }
 
+TEST_CASE("storage_reader read columns: a backend without rows yields empty columns", "[form]")
+{
+  auto reader = create_storage_reader();
+  REQUIRE(reader != nullptr);
+  form::experimental::config::tech_setting_config const settings;
+  token const column{"file.root", "table/column", form::technology::id{}};
+
+  CHECK(reader->read_uint64_column(column, settings).empty());
+  CHECK(reader->read_string_column(column, settings).empty());
+}
+
 TEST_CASE("storage_writer basic operations", "[form]")
 {
   auto storage = create_storage_writer();
@@ -600,6 +615,222 @@ TEST_CASE("storage_file: an empty descriptor is still a descriptor", "[form]")
   CHECK(file.read_descriptor() == std::vector<std::pair<std::string, std::string>>{});
 }
 
+TEST_CASE("storage_file: a repeated descriptor key is rejected", "[form]")
+{
+  storage_file file{"generic_duplicate.dat", 'o'};
+  std::vector<std::pair<std::string, std::string>> const repeated{
+    {std::string{descriptor_technologies_key}, "generic"},
+    {std::string{descriptor_technologies_key}, "root_ttree"}};
+
+  CHECK_THROWS_WITH(file.write_descriptor(repeated),
+                    Catch::Matchers::ContainsSubstring("appears more than once"));
+  CHECK_FALSE(file.read_descriptor().has_value());
+}
+
+namespace {
+  // Appends the row the writer would record for `key` in `tech`, for cells of `hierarchy`.
+  void add_row(product_dictionary& dictionary,
+               product_identity const& key,
+               form::technology::id tech,
+               cell_hierarchy const& hierarchy)
+  {
+    dictionary.product_name.push_back(key.label);
+    dictionary.creator.push_back(key.creator);
+    dictionary.stage.push_back(key.stage);
+    dictionary.container_name.push_back(
+      build_full_label(build_row_space_name(tech, key.creator, key.stage), key.label));
+    dictionary.hierarchy_key.push_back(hierarchy_key(hierarchy));
+    dictionary.navigation_container.push_back(navigation_table_name(hierarchy, tech));
+    dictionary.navigation_column.push_back(navigation_row_column(key.creator, key.stage));
+  }
+
+  // A one-row-per-product dictionary for `tech`, all for cells of `hierarchy`.
+  product_dictionary dictionary_of(std::vector<product_identity> const& keys,
+                                   form::technology::id tech,
+                                   cell_hierarchy const& hierarchy = cell_hierarchy{{"event"}})
+  {
+    product_dictionary dictionary;
+    for (auto const& key : keys) {
+      add_row(dictionary, key, tech, hierarchy);
+    }
+    return dictionary;
+  }
+}
+
+TEST_CASE("navigation catalog: RNTuple is preferred when several technologies hold a product",
+          "[form]")
+{
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+  using holders = std::vector<form::technology::id>;
+
+  CHECK(choose_read_technology(holders{}) == std::nullopt);
+  CHECK(choose_read_technology(holders{root_ttree}) == root_ttree);
+  CHECK(choose_read_technology(holders{root_rntuple}) == root_rntuple);
+  CHECK(choose_read_technology(holders{root_ttree, root_rntuple}) == root_rntuple);
+  CHECK(choose_read_technology(holders{root_rntuple, root_ttree}) == root_rntuple);
+
+  // A single holder is used whatever it is; a preference only decides between several.
+  CHECK(choose_read_technology(holders{form::technology::id{}}) == form::technology::id{});
+  // Several holders with no preference between them are refused rather than guessed.
+  CHECK_THROWS_AS(choose_read_technology(holders{form::technology::id{}, form::technology::hdf5}),
+                  std::runtime_error);
+}
+
+TEST_CASE("navigation catalog: products are located through their dictionaries", "[form]")
+{
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  product_identity const hits{.creator = "tracker", .stage = "stage1", .label = "hits"};
+  product_identity const later_hits{.creator = "tracker", .stage = "stage2", .label = "hits"};
+  product_identity const showers{.creator = "shower", .stage = "stage1", .label = "showers"};
+
+  cell_hierarchy const events{{"event"}};
+  navigation_catalog catalog{"catalog.root"};
+  catalog.add(root_ttree, dictionary_of({hits, showers}, root_ttree));
+  catalog.add(root_rntuple, dictionary_of({hits, later_hits}, root_rntuple));
+
+  // A location is exactly what its own dictionary recorded.
+  REQUIRE(catalog.locations(showers).size() == 1);
+  auto const& shower_location = catalog.select(showers, events);
+  CHECK(shower_location.technology == root_ttree);
+  CHECK(shower_location.container_name ==
+        build_full_label(build_row_space_name(root_ttree, "shower", "stage1"), "showers"));
+  CHECK(shower_location.navigation_column == navigation_row_column("shower", "stage1"));
+
+  // The same product in both technologies: both locations are kept, and RNTuple is read.
+  CHECK(catalog.locations(hits).size() == 2);
+  CHECK(catalog.select(hits, events).technology == root_rntuple);
+
+  // Stage is part of a product's identity, so stage2's hits are a different product.
+  CHECK(catalog.locations(later_hits).size() == 1);
+  CHECK(catalog.select(later_hits, events).technology == root_rntuple);
+
+  // A product the file does not hold is reported by name.
+  product_identity const missing{.creator = "tracker", .stage = "stage1", .label = "tracks"};
+  CHECK(catalog.locations(missing).empty());
+  CHECK_THROWS_WITH(catalog.select(missing, events),
+                    Catch::Matchers::ContainsSubstring("holds no product 'tracks'"));
+}
+
+TEST_CASE("navigation catalog: a product is located per technology and hierarchy", "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  product_identity const hits{.creator = "tracker", .stage = "stage1", .label = "hits"};
+  cell_hierarchy const events{{"event"}};
+  cell_hierarchy const segments{{"event", "segment"}};
+  cell_hierarchy const runs{{"run"}};
+
+  // TTree holds hits for both hierarchies, RNTuple only for events.
+  auto ttree = dictionary_of({hits}, root_ttree, events);
+  add_row(ttree, hits, root_ttree, segments);
+
+  navigation_catalog catalog{"hierarchies.root"};
+  catalog.add(root_ttree, ttree);
+  catalog.add(root_rntuple, dictionary_of({hits}, root_rntuple, events));
+
+  CHECK(catalog.locations(hits).size() == 3);
+  // The preference applies among the technologies holding the product for that hierarchy.
+  CHECK(catalog.select(hits, events).technology == root_rntuple);
+  CHECK(catalog.select(hits, segments).technology == root_ttree);
+  CHECK(catalog.select(hits, segments).navigation_container ==
+        navigation_table_name(segments, root_ttree));
+  CHECK_THROWS_WITH(catalog.select(hits, runs), ContainsSubstring("for hierarchy 'run'"));
+}
+
+TEST_CASE("navigation catalog: the locations to read, one per hierarchy", "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  product_identity const hits{.creator = "tracker", .stage = "stage1", .label = "hits"};
+  product_identity const tracks{.creator = "tracker", .stage = "stage1", .label = "tracks"};
+  cell_hierarchy const events{{"event"}};
+  cell_hierarchy const segments{{"event", "segment"}};
+
+  auto ttree = dictionary_of({hits}, root_ttree, events);
+  add_row(ttree, hits, root_ttree, segments);
+  navigation_catalog catalog{"read_locations.root"};
+  catalog.add(root_ttree, ttree);
+  catalog.add(root_rntuple, dictionary_of({hits}, root_rntuple, events));
+
+  // The same choice select() makes for each hierarchy: RNTuple for events, TTree for segments.
+  auto const chosen = catalog.read_locations(hits);
+  REQUIRE(chosen.size() == 2);
+  for (auto const& hierarchy : {events, segments}) {
+    CAPTURE(hierarchy_key(hierarchy));
+    CHECK(std::ranges::count(chosen, catalog.select(hits, hierarchy)) == 1);
+  }
+  CHECK_THROWS_WITH(catalog.read_locations(tracks), ContainsSubstring("holds no product 'tracks'"));
+}
+
+TEST_CASE("navigation catalog: an unreadable dictionary is named when a product is not found",
+          "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  product_identity const hits{.creator = "tracker", .stage = "stage1", .label = "hits"};
+  product_identity const tracks{.creator = "tracker", .stage = "stage1", .label = "tracks"};
+  cell_hierarchy const events{{"event"}};
+
+  navigation_catalog catalog{"unreadable.root"};
+  catalog.add(root_rntuple, dictionary_of({hits}, root_rntuple, events));
+  catalog.add_unreadable(root_ttree, "no such container");
+
+  // Products in the readable dictionary are located as usual.
+  CHECK(catalog.select(hits, events).technology == root_rntuple);
+  // A product not found may have been in the unreadable one, so the message says so.
+  CHECK_THROWS_WITH(catalog.select(tracks, events),
+                    ContainsSubstring("holds no product 'tracks'") &&
+                      ContainsSubstring("'root_ttree', whose product dictionary could not be "
+                                        "read: no such container"));
+  CHECK_THROWS_WITH(catalog.read_locations(tracks), ContainsSubstring("no such container"));
+  // If the preferred technology's dictionary is unreadable, a readable one is used.
+  navigation_catalog fallback{"fallback.root"};
+  fallback.add(root_ttree, dictionary_of({hits}, root_ttree, events));
+  fallback.add_unreadable(root_rntuple, "no such container");
+  CHECK(fallback.select(hits, events).technology == root_ttree);
+  CHECK(fallback.read_locations(hits) == std::vector{fallback.select(hits, events)});
+
+  // A technology is recorded once, whether read or not.
+  CHECK_THROWS_WITH(catalog.add_unreadable(root_ttree, "again"), ContainsSubstring("added twice"));
+  CHECK_THROWS_WITH(catalog.add(root_ttree, dictionary_of({}, root_ttree)),
+                    ContainsSubstring("added twice"));
+}
+
+TEST_CASE("navigation catalog: a malformed dictionary is refused", "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+  using form::technology::root_ttree;
+  product_identity const hits{.creator = "tracker", .stage = "stage1", .label = "hits"};
+  navigation_catalog catalog{"malformed.root"};
+
+  SECTION("columns of different lengths")
+  {
+    auto dictionary = dictionary_of({hits}, root_ttree);
+    dictionary.navigation_column.clear();
+    CHECK_THROWS_WITH(catalog.add(root_ttree, dictionary), ContainsSubstring("different lengths"));
+  }
+  SECTION("a product listed twice for the same hierarchy")
+  {
+    CHECK_THROWS_WITH(catalog.add(root_ttree, dictionary_of({hits, hits}, root_ttree)),
+                      ContainsSubstring("more than once for hierarchy 'event'"));
+  }
+  SECTION("one technology's dictionary added twice")
+  {
+    catalog.add(root_ttree, dictionary_of({hits}, root_ttree));
+    CHECK_THROWS_WITH(catalog.add(root_ttree, dictionary_of({}, root_ttree)),
+                      ContainsSubstring("added twice"));
+  }
+}
+
 TEST_CASE("persistence_reader basic operations", "[form]")
 {
   auto p = create_persistence_reader();
@@ -641,6 +872,51 @@ TEST_CASE("persistence_writer: register_write rejects a non-row-addressed backen
                   std::runtime_error);
 }
 
+TEST_CASE("navigation rows: a stream's row is found by the cell's layer values", "[form]")
+{
+  // Two layers, four cells; the stream wrote nothing for cell (0, 1).
+  navigation_rows const rows{
+    "nav_test_cells_event_segment", {{0, 0, 0, 1}, {0, 1, 2, 0}}, {0, invalid_row_id, 1, 2}};
+  using values = std::vector<std::uint64_t>;
+
+  CHECK(rows.layer_count() == 2);
+  CHECK(rows.cell_count() == 4);
+
+  CHECK(rows.find(values{0, 0}) == cell_row{.presence = cell_presence::present, .row = 0});
+  CHECK(rows.find(values{0, 2}) == cell_row{.presence = cell_presence::present, .row = 1});
+  CHECK(rows.find(values{1, 0}) == cell_row{.presence = cell_presence::present, .row = 2});
+
+  // The table has the cell, but this stream wrote nothing there: absent, with no row.
+  CHECK(rows.find(values{0, 1}) == cell_row{.presence = cell_presence::absent});
+  // The file has no such cell at all, which is a different answer.
+  CHECK(rows.find(values{1, 1}) == cell_row{.presence = cell_presence::not_in_table});
+}
+
+TEST_CASE("navigation rows: the job cell has no layers", "[form]")
+{
+  navigation_rows const rows{"nav_test_cells_job", {}, {0}};
+  CHECK(rows.layer_count() == 0);
+  CHECK(rows.cell_count() == 1);
+  CHECK(rows.find(std::vector<std::uint64_t>{}) ==
+        cell_row{.presence = cell_presence::present, .row = 0});
+}
+
+TEST_CASE("navigation rows: a malformed table or lookup is refused", "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+
+  CHECK_THROWS_WITH((navigation_rows{"t", {{0, 1}, {0}}, {0, 1}}),
+                    ContainsSubstring("different lengths"));
+  CHECK_THROWS_WITH((navigation_rows{"t", {{0, 0}, {1, 1}}, {0, 1}}),
+                    ContainsSubstring("lists cell (0, 1) more than once"));
+  // The job table can hold only one cell, since every job cell has the same (empty) values.
+  CHECK_THROWS_WITH((navigation_rows{"t", {}, {0, 1}}), ContainsSubstring("more than once"));
+
+  navigation_rows const rows{"t", {{0}, {0}}, {0}};
+  CHECK_THROWS_WITH(rows.find(std::vector<std::uint64_t>{0}),
+                    ContainsSubstring("has 2 layers, but cell (0) has 1"));
+}
+
 TEST_CASE("form::experimental::config tests", "[form]")
 {
   using namespace form::experimental::config;
@@ -676,23 +952,17 @@ TEST_CASE("form::experimental::config tests", "[form]")
   }
 }
 
-TEST_CASE("FORM source registry prefers exact type matches", "[form]")
+TEST_CASE("FORM source registry resolves exact type matches", "[form]")
 {
   struct local_product {
     int value{};
   };
 
-  constexpr char const* local_name = "std::vector<local_product>";
-
-  form::experimental::register_form_vector_product_type<local_product>(local_name);
+  form::experimental::register_form_vector_product_type<local_product>();
 
   auto const local_type = phlex::experimental::make_type_id<std::vector<local_product>>();
-  auto const* resolved_name = form::experimental::find_form_product_type_name(local_type);
-
-  REQUIRE(resolved_name != nullptr);
-  CHECK(*resolved_name == local_name);
-
-  auto const* entry = form::experimental::find_form_product_type(*resolved_name);
+  CHECK(local_type.exact_type() == std::type_index{typeid(std::vector<local_product>)});
+  auto const* entry = form::experimental::find_form_product_type(local_type.exact_type());
   REQUIRE(entry != nullptr);
   REQUIRE(entry->cpp_type != nullptr);
   CHECK(*entry->cpp_type == typeid(std::vector<local_product>));
@@ -701,10 +971,11 @@ TEST_CASE("FORM source registry prefers exact type matches", "[form]")
 TEST_CASE("FORM source registry keeps builtin mappings", "[form]")
 {
   auto const bool_type = phlex::experimental::make_type_id<std::vector<bool>>();
-  auto const* resolved_name = form::experimental::find_form_product_type_name(bool_type);
+  auto const* entry = form::experimental::find_form_product_type(bool_type.exact_type());
 
-  REQUIRE(resolved_name != nullptr);
-  CHECK(*resolved_name == "std::vector<bool>");
+  REQUIRE(entry != nullptr);
+  REQUIRE(entry->cpp_type != nullptr);
+  CHECK(*entry->cpp_type == typeid(std::vector<bool>));
 }
 
 TEST_CASE("persistence_reader: throws for missing product in config", "[form]")
@@ -745,6 +1016,26 @@ TEST_CASE("form_reader_interface::read throws for missing product config", "[for
   form::experimental::product_with_name product{
     .label = "missing", .data = nullptr, .type = &typeid(int)};
   CHECK_THROWS_AS(reader.read("creator", test_stage, "segment", product), std::runtime_error);
+  CHECK_THROWS_AS(reader.read("creator", test_stage, event_cell(1), product), std::runtime_error);
+}
+
+TEST_CASE("cell conversion: a Phlex data cell becomes FORM's cell, outermost layer first", "[form]")
+{
+  using form::experimental::to_cell_index;
+
+  // The job root is not a layer.
+  auto const job = phlex::data_cell_index::job();
+  auto const job_cell = to_cell_index(*job);
+  CHECK(job_cell.is_job());
+  CHECK(job_cell.consistent());
+  CHECK(job_cell.id == job->to_string());
+
+  auto const event = job->make_child("run", 3)->make_child("event", 7);
+  auto const cell = to_cell_index(*event);
+  CHECK(cell.hierarchy.layer_names == std::vector<std::string>{"run", "event"});
+  CHECK(cell.layer_values == std::vector<std::uint64_t>{3, 7});
+  CHECK(cell.consistent());
+  CHECK(cell.id == event->to_string());
 }
 
 TEST_CASE("form_writer_interface handles missing product config without crashing", "[form]")
@@ -994,7 +1285,7 @@ TEST_CASE("form_source_type_registry product_from_data_fn throws on null data", 
   using namespace form::experimental;
 
   ensure_builtin_form_product_types_registered();
-  auto const* entry = find_form_product_type("std::vector<int>");
+  auto const* entry = find_form_product_type(typeid(std::vector<int>));
   REQUIRE(entry != nullptr);
   REQUIRE(entry->product_from_data_fn != nullptr);
 
@@ -1003,42 +1294,26 @@ TEST_CASE("form_source_type_registry product_from_data_fn throws on null data", 
 
 TEST_CASE("FORM source registry: unregistered type returns nullptr", "[form]")
 {
-  // find_form_product_type_name returns nullptr for a type never registered.
-  // Exercises the null-return path form_source::create_providers checks at L76-77.
   struct never_registered {};
   auto const unknown_type = phlex::experimental::make_type_id<never_registered>();
-  CHECK(form::experimental::find_form_product_type_name(unknown_type) == nullptr);
+  CHECK(form::experimental::find_form_product_type(unknown_type.exact_type()) == nullptr);
 }
 
-TEST_CASE("FORM source registry: unknown name returns nullptr entry", "[form]")
+TEST_CASE("FORM source registry rejects coarse-only type matches", "[form]")
 {
-  // find_form_product_type returns nullptr for an unregistered name.
-  // Exercises the null-entry path form_source::create_providers checks at L80-82.
-  CHECK(form::experimental::find_form_product_type("__nonexistent_product_type__") == nullptr);
+  std::type_index const registered_type{typeid(std::vector<int>)};
+  // NOLINTNEXTLINE(modernize-avoid-c-arrays) -- testing a type that a user might try to register
+  std::type_index const unregistered_type{typeid(int[3])};
+  CHECK(form::experimental::find_form_product_type(registered_type) != nullptr);
+  CHECK(form::experimental::find_form_product_type(unregistered_type) == nullptr);
 }
 
 TEST_CASE("FORM source registry: registration error paths", "[form]")
 {
-  using phlex::experimental::make_type_id;
-
-  SECTION("empty product type name throws")
-  {
-    CHECK_THROWS_AS(form::experimental::register_form_product_type(
-                      "",
-                      make_type_id<int>(),
-                      typeid(int),
-                      [](void const*, std::string const&, std::string const&)
-                        -> phlex::experimental::product_ptr { return nullptr; }),
-                    std::runtime_error);
-  }
-
   SECTION("null conversion function throws")
   {
     CHECK_THROWS_AS(form::experimental::register_form_product_type(
-                      "some_new_type_for_error_test",
-                      make_type_id<double>(),
-                      typeid(double),
-                      form::experimental::form_source_product_from_data_fn{}),
+                      typeid(double), form::experimental::form_source_product_from_data_fn{}),
                     std::runtime_error);
   }
 }

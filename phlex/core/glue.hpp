@@ -11,6 +11,7 @@
 #include "phlex/core/source.hpp"
 #include "phlex/core/transform_node.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
+#include "phlex/metaprogramming/make_fold_like.hpp"
 #include "phlex/phlex_core_export.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
@@ -28,9 +29,6 @@ namespace phlex {
 
 namespace phlex::detail {
   struct node_catalog;
-  namespace internal {
-    PHLEX_CORE_EXPORT void verify_name(std::string_view name, configuration const* config);
-  }
 
   // ==============================================================================
   // Registering user functions
@@ -73,11 +71,10 @@ namespace phlex::detail {
               std::string partition,
               InitArgs&&... init_args)
     {
-      internal::verify_name(name, config_);
       return fold_api{config_,
                       name,
                       stage_,
-                      algorithm_bits(bound_obj_, std::move(f)),
+                      algorithm_bits(bound_obj_, make_fold_like(f)),
                       c,
                       graph_,
                       nodes_,
@@ -94,7 +91,6 @@ namespace phlex::detail {
                  FT f, // NOLINT(performance-unnecessary-value-param)
                  concurrency c)
     {
-      internal::verify_name(name, config_);
       return make_registration<observer_node, declared_observer_ptr>(
         config_,
         name,
@@ -114,7 +110,6 @@ namespace phlex::detail {
                  FT f, // NOLINT(performance-unnecessary-value-param)
                  concurrency c)
     {
-      internal::verify_name(name, config_);
       return provider_api{config_,
                           name,
                           stage_,
@@ -133,7 +128,6 @@ namespace phlex::detail {
                    FT f, // NOLINT(performance-unnecessary-value-param)
                    concurrency c)
     {
-      internal::verify_name(name, config_);
       return make_registration<transform_node, declared_transform_ptr>(
         config_,
         name,
@@ -153,7 +147,6 @@ namespace phlex::detail {
                    FT f, // NOLINT(performance-unnecessary-value-param)
                    concurrency c)
     {
-      internal::verify_name(name, config_);
       return make_registration<predicate_node, declared_predicate_ptr>(
         config_,
         name,
@@ -173,7 +166,6 @@ namespace phlex::detail {
                 std::string destination_data_layer)
     {
       assert(!bound_obj_);
-      internal::verify_name(name, config_);
       return unfold_api<T, decltype(predicate), decltype(unfold)>{
         config_,
         name,

@@ -2,11 +2,12 @@
 
 #include "form_reader.hpp"
 
+#include "core/cell_index.hpp"
 #include "form/config.hpp"
 #include "form/product_with_name.hpp"
 #include "persistence/ipersistence_reader.hpp"
+#include "util/error.hpp"
 
-#include <stdexcept>
 #include <typeinfo>
 #include <vector>
 
@@ -35,10 +36,21 @@ namespace form::experimental {
 
     auto config_it = product_to_config_.find(product.label);
     if (config_it == product_to_config_.end()) {
-      throw std::runtime_error("No configuration found for product: " + product.label);
+      form::detail::experimental::error("No configuration found for product: " + product.label);
     }
 
     pers_reader_->read(creator, stage, product.label, segment_id, &product.data, *product.type);
+  }
+
+  void form_reader_interface::read(std::string const& creator,
+                                   std::string const& stage,
+                                   form::detail::experimental::cell_index const& cell,
+                                   product_with_name& product)
+  {
+    if (!product_to_config_.contains(product.label)) {
+      form::detail::experimental::error("No configuration found for product: " + product.label);
+    }
+    pers_reader_->read(creator, stage, product.label, cell, &product.data, *product.type);
   }
 
   void form_reader_interface::prime(std::string const& creator,

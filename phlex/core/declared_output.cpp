@@ -1,8 +1,8 @@
 #include "phlex/core/declared_output.hpp"
 
-#include "phlex/core/detail/make_algorithm_name.hpp"
+#include "phlex/core/detail/make_node_name.hpp"
 #include "phlex/core/message.hpp"
-#include "phlex/model/algorithm_name.hpp"
+#include "phlex/model/node_name.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
@@ -12,7 +12,7 @@
 #include <vector>
 
 namespace phlex::detail {
-  declared_output::declared_output(phlex::experimental::algorithm_name name,
+  declared_output::declared_output(phlex::experimental::node_name name,
                                    std::size_t concurrency,
                                    std::vector<std::string> predicates,
                                    tbb::flow::graph& g,
@@ -27,10 +27,7 @@ namespace phlex::detail {
   {
   }
 
-  phlex::experimental::algorithm_name const& declared_output::name() const noexcept
-  {
-    return name_;
-  }
+  phlex::experimental::node_name const& declared_output::name() const noexcept { return name_; }
   std::vector<std::string> const& declared_output::when() const noexcept { return predicates_; }
 
   tbb::flow::receiver<message>& declared_output::port() noexcept { return node_; }

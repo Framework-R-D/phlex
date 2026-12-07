@@ -3,7 +3,7 @@
 
 #include "phlex/concurrency.hpp"
 #include "phlex/core/concepts.hpp"
-#include "phlex/core/detail/make_algorithm_name.hpp"
+#include "phlex/core/detail/make_node_name.hpp"
 #include "phlex/core/fold_node.hpp"
 #include "phlex/core/node_catalog.hpp"
 #include "phlex/core/observer_node.hpp"
@@ -14,7 +14,7 @@
 #include "phlex/core/upstream_predicates.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
-#include "phlex/model/algorithm_name.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/phlex_core_export.hpp"
 
 #include <array>
@@ -71,7 +71,7 @@ namespace phlex::detail {
                      std::vector<std::string>& errors,
                      resource_catalog& resources) :
       config_{config},
-      name_{phlex::experimental::internal::make_algorithm_name(config, name)},
+      name_{phlex::experimental::internal::make_node_name(config, name)},
       stage_{stage},
       alg_{std::move(alg)},
       concurrency_{c},
@@ -149,7 +149,7 @@ namespace phlex::detail {
 
   private:
     configuration const* config_;
-    phlex::experimental::algorithm_name name_;
+    phlex::experimental::node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
     phlex::experimental::identifier const& stage_;
     AlgorithmBits alg_;
@@ -191,7 +191,7 @@ namespace phlex::detail {
                  std::vector<std::string>& errors,
                  resource_catalog& resources) :
       config_{config},
-      name_{phlex::experimental::internal::make_algorithm_name(config, name)},
+      name_{phlex::experimental::internal::make_node_name(config, name)},
       stage_{stage},
       alg_{std::move(alg)},
       concurrency_{c},
@@ -201,8 +201,16 @@ namespace phlex::detail {
     {
     }
 
-    auto output_product(phlex::experimental::algorithm_name creator,
-                        phlex::experimental::identifier suffix,
+    /// @brief Declares the data product created by this provider.
+    ///
+    /// @param creator       Creator name recorded for the product, as matched by
+    ///                      @c product_selector::creator.
+    /// @param suffix        Suffix recorded for the product.
+    /// @param output_layer  Data layer whose data cells this provider is called for.
+    /// @param stage         Stage recorded for the product.  The default, @c "CURRENT",
+    ///                      is replaced by the stage configured for the job.
+    auto output_product(phlex::experimental::node_name creator,
+                        phlex::experimental::suffix_t suffix,
                         phlex::experimental::identifier output_layer,
                         phlex::experimental::identifier stage = "CURRENT"_id)
     {
@@ -217,6 +225,9 @@ namespace phlex::detail {
       product_specification output_spec(
         std::move(creator), std::move(suffix), make_type_id<return_type_t>());
 
+      // Clang 22/libc++ loses track of std::function ownership through nested aggregate returns.
+      // The capture owns the callable and transfers it to the registrar below.
+      // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
       auto type_erased_alg = [alg = alg_.release_algorithm()](data_cell_index const& index) {
         return product_for(std::invoke(alg, index));
       };
@@ -239,7 +250,7 @@ namespace phlex::detail {
 
   private:
     configuration const* config_;
-    phlex::experimental::algorithm_name name_;
+    phlex::experimental::node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
     phlex::experimental::identifier const& stage_;
     AlgorithmBits alg_;
@@ -279,7 +290,7 @@ namespace phlex::detail {
              std::string partition,
              InitArgs&&... init_args) :
       config_{config},
-      name_{phlex::experimental::internal::make_algorithm_name(config, name)},
+      name_{phlex::experimental::internal::make_node_name(config, name)},
       stage_{stage},
       alg_{std::move(alg)},
       concurrency_{c},
@@ -353,7 +364,7 @@ namespace phlex::detail {
 
   private:
     configuration const* config_;
-    phlex::experimental::algorithm_name name_;
+    phlex::experimental::node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
     phlex::experimental::identifier const& stage_;
     AlgorithmBits alg_;
@@ -398,7 +409,7 @@ namespace phlex::detail {
                std::string destination_data_layer) :
       config_{config},
       registrar_{nodes.registrar_for<declared_unfold_ptr>(errors)},
-      name_{phlex::experimental::internal::make_algorithm_name(config, name)},
+      name_{phlex::experimental::internal::make_node_name(config, name)},
       stage_{stage},
       concurrency_{c.value},
       graph_{g},
@@ -471,7 +482,7 @@ namespace phlex::detail {
   private:
     configuration const* config_;
     registrar<declared_unfold_ptr> registrar_;
-    phlex::experimental::algorithm_name name_;
+    phlex::experimental::node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
     phlex::experimental::identifier const& stage_;
     std::size_t concurrency_;
@@ -503,7 +514,7 @@ namespace phlex::detail {
     }
 
   private:
-    phlex::experimental::algorithm_name name_;
+    phlex::experimental::node_name name_;
     // Non-owning reference to the TBB graph; this class is a short-lived registration builder.
     tbb::flow::graph& graph_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
     internal::output_function_t ft_;

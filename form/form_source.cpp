@@ -1,4 +1,5 @@
 #include "core/technology.hpp"
+#include "form/cell_conversion.hpp"
 #include "form/config.hpp"
 #include "form/form_reader.hpp"
 #include "form/form_source_type_registry.hpp"
@@ -7,13 +8,16 @@
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/provider_node.hpp"
 #include "phlex/core/source.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/fwd.hpp"
+#include "phlex/model/identifier.hpp"
 #include "phlex/model/index_generator.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/source.hpp"
+
+#include <boost/core/demangle.hpp>
 
 #include <cassert>
 #include <cstddef>
@@ -23,6 +27,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <typeindex>
 #include <utility>
 #include <vector>
 
@@ -74,7 +79,7 @@ namespace {
     form_input_source(form::experimental::config::item_config const& input_cfg,
                       form::experimental::config::tech_setting_config const& tech_cfg,
                       std::string actual_creator,
-                      std::string advertised_creator,
+                      phlex::experimental::node_name advertised_creator,
                       std::string stage,
                       std::vector<std::string> const& products) :
       reader_(std::make_shared<form::experimental::form_reader_interface>(input_cfg, tech_cfg)),
@@ -92,20 +97,14 @@ namespace {
       using namespace phlex::experimental;
       phlex::provider_bundles bundles;
 
-      std::string const* product_type_name =
-        form::experimental::find_form_product_type_name(selector.type);
-      if (product_type_name == nullptr) {
-        return bundles;
-      }
-
-      auto const* selected_entry = form::experimental::find_form_product_type(*product_type_name);
+      auto const product_type = selector.type.exact_type();
+      auto const* selected_entry = form::experimental::find_form_product_type(product_type);
       if (selected_entry == nullptr || selected_entry->cpp_type == nullptr) {
         return bundles;
       }
 
       for (auto const& name : products_) {
-        product_specification spec{
-          algorithm_name::create(advertised_creator_), identifier{name}, selector.type};
+        product_specification spec{advertised_creator_, suffix_t{name}, selector.type};
 
         // Read and provide products at the configured stage.
         identifier const selector_layer = selector.layer;
@@ -118,9 +117,9 @@ namespace {
         reader_->prime(actual_creator_, stage_, name, *selected_entry->cpp_type);
 
         auto provider_func =
-          [this, name, product_type = *product_type_name](
+          [this, name, product_type](
             phlex::data_cell_index const& id) -> phlex::experimental::product_ptr {
-          return this->read_product_from_form(actual_creator_, name, id.to_string(), product_type);
+          return this->read_product_from_form(actual_creator_, name, id, product_type);
         };
 
         bundles.push_back(
@@ -134,7 +133,9 @@ namespace {
       return bundles;
     }
 
-    // TODO: replace with per-container index lookup driven by metadata payload.
+    // Keep index-based cell enumeration for now. Navigation-based payload reads do not require
+    // navigation-based cell enumeration; the latter can be considered separately as the current
+    // Phlex read workflow does not use form_source::indices() yet.
     // Clang-tidy misdiagnoses the coroutine's generated promise_type access.
     // NOLINTNEXTLINE(readability-static-accessed-through-instance)
     phlex::index_generator indices() override
@@ -151,24 +152,26 @@ namespace {
 
     phlex::experimental::product_ptr read_product_from_form(std::string const& creator,
                                                             std::string const& product_name,
-                                                            std::string const& index_str,
-                                                            std::string const& product_type)
+                                                            phlex::data_cell_index const& index,
+                                                            std::type_index product_type)
     {
       form::experimental::form_source_type_entry const* entry =
         form::experimental::find_form_product_type(product_type);
       if (entry && entry->cpp_type && entry->product_from_data_fn) {
         form::experimental::product_with_name pb{
           .label = product_name, .data = nullptr, .type = entry->cpp_type};
-        reader_->read(creator, stage_, index_str, pb);
-        return entry->product_from_data_fn(pb.data, product_name, index_str);
+        auto const cell = form::experimental::to_cell_index(index);
+        reader_->read(creator, stage_, cell, pb);
+        return entry->product_from_data_fn(pb.data, product_name, cell.id);
       }
-      throw std::runtime_error("Unsupported FORM product type: " + product_type);
+      throw std::runtime_error("Unsupported FORM product type: " +
+                               boost::core::demangle(product_type.name()));
     }
 
   private:
     std::shared_ptr<form::experimental::form_reader_interface> reader_;
     std::string actual_creator_;
-    std::string advertised_creator_;
+    phlex::experimental::node_name advertised_creator_;
     std::string stage_;
     std::vector<std::string> products_;
   };
@@ -179,12 +182,20 @@ PHLEX_REGISTER_SOURCE(s, config)
   std::cout << "Registering FORM input source...\n";
 
   auto const input_file = config.get<std::string>("input_file");
-  auto const advertised_creator = config.get<std::string>("creator");
+  auto const creator_text = config.get<std::string>("creator");
+  // Parse the creator once, here, where its parameter name is known.
+  auto const advertised_creator = [&creator_text] {
+    try {
+      return phlex::experimental::node_name{creator_text};
+    } catch (std::invalid_argument const& e) {
+      throw std::invalid_argument{std::string{"Invalid parameter 'creator': "} + e.what()};
+    }
+  }();
   auto const module_label = config.get<std::string>("module_label", "form_source");
   auto const products = config.get<std::vector<std::string>>("products");
   auto const stage = config.get<std::string>("stage");
 
-  std::string actual_creator = advertised_creator;
+  std::string actual_creator = creator_text;
   auto const algorithm = config.get_if_present<std::string>("algorithm");
   auto const plugin = config.get_if_present<std::string>("plugin");
   if (algorithm && plugin && !algorithm->empty() && !plugin->empty()) {

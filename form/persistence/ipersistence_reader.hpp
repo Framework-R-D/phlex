@@ -16,6 +16,10 @@ namespace form::experimental::config {
 
 namespace form::detail::experimental {
 
+  struct cell_index;
+
+  /// Implementations must support concurrent calls because a single reader is shared by all product
+  /// providers of a form_source, which may run in parallel.
   class i_persistence_reader {
   public:
     i_persistence_reader() = default;
@@ -26,10 +30,19 @@ namespace form::detail::experimental {
 
     virtual void configure(form::experimental::config::item_config const& config_items) = 0;
 
+    /// Reads the product using the legacy index-based lookup.
     virtual void read(std::string const& creator,
                       std::string const& stage,
                       std::string const& label,
                       std::string const& id,
+                      void const** data,
+                      std::type_info const& type) = 0;
+
+    /// Reads the product using navigation-based lookup.
+    virtual void read(std::string const& creator,
+                      std::string const& stage,
+                      std::string const& label,
+                      cell_index const& cell,
                       void const** data,
                       std::type_info const& type) = 0;
 

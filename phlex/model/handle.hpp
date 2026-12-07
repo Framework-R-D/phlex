@@ -7,7 +7,7 @@
 
 #include <gsl/pointers>
 
-#include <optional>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -54,7 +54,7 @@ namespace phlex {
     using const_reference = value_type const&;
     using const_pointer = value_type const*;
 
-    struct algorithm_name_view {
+    struct node_name_view {
       std::string_view plugin;
       std::string_view algorithm;
     };
@@ -88,12 +88,18 @@ namespace phlex {
     auto const& data_cell_index() const noexcept { return *index_; }
 
     // Product specification information
-    algorithm_name_view creator() const noexcept
+    node_name_view creator() const noexcept
     {
-      return {std::string_view(spec_->plugin()), std::string_view(spec_->algorithm())};
+      auto const& creator = spec_->creator();
+      auto const& plugin = creator.plugin();
+      return {plugin ? std::string_view(*plugin) : std::string_view{},
+              std::string_view(creator.algorithm())};
     }
-    std::string_view suffix() const noexcept { return std::string_view(spec_->suffix()); }
+    std::string_view suffix() const noexcept { return spec_->suffix().text(); }
     std::string_view layer() const noexcept { return std::string_view(index_->layer_name()); }
+    /// @brief Name of the processing stage that created the product.
+    ///
+    /// This is the job's configured stage for products created by transforms, folds, and unfolds.
     std::string_view stage() const noexcept { return std::string_view(*stage_); }
     std::string layer_path() const { return index_->layer_path().to_string(); }
 

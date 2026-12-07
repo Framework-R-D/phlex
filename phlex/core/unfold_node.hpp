@@ -6,16 +6,17 @@
 #include "phlex/core/declared_unfold.hpp"
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/input_arguments.hpp"
+#include "phlex/core/join_registration.hpp"
 #include "phlex/core/message.hpp"
 #include "phlex/core/multilayer_join_node.hpp"
 #include "phlex/core/node_builder.hpp"
 #include "phlex/core/resource_api.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/flush_messages.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/phlex_core_export.hpp"
@@ -80,7 +81,7 @@ namespace phlex::detail {
     using node_t = builder::node_t;
 
   public:
-    unfold_node(phlex::experimental::algorithm_name const& algo_name,
+    unfold_node(phlex::experimental::node_name const& algo_name,
                 phlex::experimental::identifier stage,
                 std::size_t concurrency,
                 std::vector<std::string> predicates,
@@ -191,7 +192,7 @@ namespace phlex::detail {
       }
     }
 
-    named_index_ports index_ports() final { return join_.index_ports(); }
+    join_registration index_ports_for() final { return join_.index_ports(); }
     std::size_t num_calls() const final { return calls_.load(); }
 
     input_retriever_types<input_args> input_{input_arguments<input_args>()};

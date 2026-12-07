@@ -15,7 +15,7 @@
 
 namespace phlex::detail {
   provider_node::provider_node(tbb::flow::graph& g, provider_bundle bundle) :
-    provider_node{bundle.spec.creator(),
+    provider_node{bundle.spec.creator(), // copied before the spec is moved below
                   bundle.max_concurrency.value,
                   g,
                   std::move(bundle.provider_function),
@@ -25,7 +25,7 @@ namespace phlex::detail {
   {
   }
 
-  provider_node::provider_node(phlex::experimental::algorithm_name algo_name,
+  provider_node::provider_node(phlex::experimental::node_name algo_name,
                                std::size_t concurrency,
                                tbb::flow::graph& g,
                                phlex::experimental::provider_function provider_func,
@@ -61,7 +61,7 @@ namespace phlex::detail {
                   layer_);
   }
 
-  phlex::experimental::algorithm_name const& provider_node::name() const noexcept { return name_; }
+  phlex::experimental::node_name const& provider_node::name() const noexcept { return name_; }
 
   phlex::experimental::product_specification const& provider_node::output_product() const noexcept
   {
