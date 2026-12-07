@@ -2,10 +2,10 @@
 #include "phlex/configuration.hpp"
 #include "phlex/core/framework_graph.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/algorithm_name.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 
 #include <boost/json/object.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -64,7 +64,7 @@ namespace {
     return product_selector{.layer = "job", .suffix = std::move(suffix)};
   }
 
-  auto make_product_selector(experimental::algorithm_name creator, experimental::identifier suffix)
+  auto make_product_selector(experimental::node_name creator, experimental::identifier suffix)
   {
     return product_selector{
       .creator = std::move(creator), .layer = "job", .suffix = std::move(suffix)};
@@ -196,6 +196,6 @@ TEST_CASE("Module proxy qualifies algorithm names with its plugin label", "[prog
   auto const proxy = g.module_proxy(config);
   auto const bound = proxy.make<test_struct>();
 
-  CHECK(proxy.make_algorithm_name("find_hits") == experimental::algorithm_name{"reco:find_hits"});
-  CHECK(bound.make_algorithm_name("find_hits") == experimental::algorithm_name{"reco:find_hits"});
+  CHECK(proxy.make_node_name("find_hits") == experimental::node_name{"reco:find_hits"});
+  CHECK(bound.make_node_name("find_hits") == experimental::node_name{"reco:find_hits"});
 }

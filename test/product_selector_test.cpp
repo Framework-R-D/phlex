@@ -16,7 +16,7 @@ using namespace phlex;
 TEST_CASE("Empty creator name", "[data model]")
 {
   CHECK_THROWS_WITH((product_selector{.creator = "", .layer = "layer"}),
-                    Catch::Matchers::ContainsSubstring("Invalid algorithm name \"\": it is empty"));
+                    Catch::Matchers::ContainsSubstring("Invalid node name \"\": it is empty"));
 }
 
 TEST_CASE("Empty layer name", "[data model]")
@@ -37,7 +37,7 @@ TEST_CASE("Retrieving a non-existent layer name", "[data model]")
 TEST_CASE("Product name with data layer", "[data model]")
 {
   product_selector label({.creator = "creator", .layer = "event", .suffix = "product"});
-  CHECK(*label.creator == experimental::algorithm_name{"creator"});
+  CHECK(*label.creator == experimental::node_name{"creator"});
   CHECK(*label.layer == "event"_idq);
   CHECK(label.suffix == "product"_id);
   // Mismatched creator
@@ -67,9 +67,9 @@ TEST_CASE("Product name with data layer", "[data model]")
 // can't possibly nullify it" -- that is exactly the bug this guards against.
 TEST_CASE("Selectors do not move from lvalue arguments", "[data model]")
 {
-  experimental::algorithm_name const expected_creator{"creator"};
+  experimental::node_name const expected_creator{"creator"};
   experimental::identifier const expected_layer{"event"};
-  experimental::algorithm_name creator{"creator"};
+  experimental::node_name creator{"creator"};
   experimental::identifier layer{"event"};
   std::string layer_string{"event"};
 
@@ -131,9 +131,9 @@ TEST_CASE("Selectors match product specifications by creator, suffix, and type",
 TEST_CASE("Creator criteria match complete algorithm names", "[data model]")
 {
   experimental::product_specification const qualified{
-    experimental::algorithm_name{"reco:find_hits"}, "hits"_id, experimental::make_type_id<int>()};
+    experimental::node_name{"reco:find_hits"}, "hits"_id, experimental::make_type_id<int>()};
   experimental::product_specification const unqualified{
-    experimental::algorithm_name{"find_hits"}, "hits"_id, experimental::make_type_id<int>()};
+    experimental::node_name{"find_hits"}, "hits"_id, experimental::make_type_id<int>()};
 
   CHECK_FALSE(product_selector{.creator = "reco"}.match(qualified));
   CHECK_FALSE(product_selector{.creator = "find_hits"}.match(qualified));
