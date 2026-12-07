@@ -84,35 +84,32 @@ Combining layers
 
 Multi-input algorithms run in the deepest selected input layer, combining
 its products with products from the nearest matching ancestors.
-Each invocation requires a hierarchy path containing every selected input
+Each invocation requires a layer path containing every selected input
 layer. Transforms place their outputs in this invocation layer.
 
-For example, on ``job -> run -> spill``, an algorithm selecting ``run`` and
-``spill`` inputs executes once per spill, reusing its run's product.
+For example, for the layer path ``/job/run/spill``, an algorithm selecting
+``run`` and ``spill`` inputs executes once per spill, reusing its run's
+product.
 
-Products from sibling branches are not combined. A separate ``job -> spill``
+Products from sibling branches are not combined. A separate ``/job/spill``
 branch cannot supply an invocation for that algorithm because it has no run
 ancestor. Products from same-named layers outside eligible paths are not
 delivered to the join. Selector order determines argument order independently
 of the layers' depths.
 
-If the selected layers occur in opposite orders on different hierarchy paths,
-such as ``job -> run -> spill`` and ``job -> spill -> run``, graph construction
-fails with an ambiguous-configuration error. Each selected layer is then the
+If the selected layers occur in opposite orders on different layer paths,
+such as ``/job/run/spill`` and ``/job/spill/run``, graph construction fails
+with an ambiguous-configuration error. Each selected layer is then the
 invocation layer on one path and an ancestor on the other.
 
 Fold partitions
 ---------------
 
 A fold accumulates input products into one or more results (or
-_accumulators_) per data cell in its *partition* layer.
+*accumulators*) per data cell in its *partition* layer.
 For folds with one accumulator, the accumulator is the first function
-parameter; for multiple accumulators, see [#multiple-fold-accumulators]_.
+parameter [#multiple-fold-accumulators]_.
 Selectors describe the remaining product parameters in declaration order.
-
-.. [#multiple-fold-accumulators] In a fold function with multiple accumulators,
-   the accumulator parameters come first. They are the leading non-const lvalue
-   references; the remaining parameters receive input products.
 
 For example, this fold sums event-level values separately for each run:
 
@@ -124,16 +121,20 @@ For example, this fold sums event-level values separately for each run:
           "run")
      .input_family(product_selector{.creator = "values", .layer = "event"});
 
-On ``job -> run -> event``, the fold function is called once per event,
-updating that run's accumulator. When the run is complete, the fold emits
-its result in the run layer. An existing eligible run with no events emits
-the initialized accumulator.
+For a layer path ``/job/run/event``, the fold function is called once per
+event, updating that run's accumulator. When the run is complete, the fold
+emits its result in the run layer. An existing eligible run with no events
+emits the initialized accumulator.
 
 For multiple inputs, folds follow the ancestry rules above and run in the
 deepest selected input layer. The partition must be a strict ancestor of
 invocation cells; it may also supply an ancestor input to the fold.
 Input selectors follow function-parameter order regardless of layer depth.
 Same-named cells outside the partition-constrained paths are excluded.
+
+.. [#multiple-fold-accumulators] In a fold function with multiple accumulators,
+   the accumulator parameters come first. They are the leading non-const lvalue
+   references; the remaining parameters receive input products.
 
 Ambiguous selectors
 -------------------
