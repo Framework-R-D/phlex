@@ -63,9 +63,8 @@ namespace form::detail::experimental {
                                      std::string const& label,
                                      std::string const& id);
 
-    /// Returns the input file that holds the product. With a single input file, it is returned
-    /// without checking whether the product is present; the catalog reports a missing product when
-    /// it is accessed. TODO: Add supports for products found in multiple files.
+    /// Returns the input file whose catalog holds the product; throws if none or several hold it.
+    /// TODO: Add support for products found in multiple files.
     std::string file_of(product_identity const& product);
 
     /// Returns the payload token for the given product and cell.

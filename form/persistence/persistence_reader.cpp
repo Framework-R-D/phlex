@@ -150,9 +150,6 @@ std::string persistence_reader::file_of(product_identity const& product)
   if (input_files_.empty()) {
     error("no input files are configured, so FORM cannot locate " + describe());
   }
-  if (input_files_.size() == 1) {
-    return input_files_.front();
-  }
 
   std::vector<std::string> holders;
   for (auto const& file_name : input_files_) {
@@ -162,6 +159,10 @@ std::string persistence_reader::file_of(product_identity const& product)
   }
   if (holders.size() == 1) {
     return holders.front();
+  }
+  if (holders.empty() && input_files_.size() == 1) {
+    // Let the catalog report the missing product; it also names dictionaries it could not read.
+    catalog_of(input_files_.front()).read_locations(product);
   }
 
   auto const& listed = holders.empty() ? input_files_ : holders;

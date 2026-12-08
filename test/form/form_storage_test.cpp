@@ -928,10 +928,11 @@ TEST_CASE("Persistence read: a descriptor naming several technologies is valid",
   CHECK_THROWS_WITH(both->prime("any_creator", test_stage, "prod", typeid(int)),
                     ContainsSubstring("holds no product 'prod'") &&
                       ContainsSubstring(ttree_dictionary) && ContainsSubstring(rntuple_dictionary));
-  // The index-based path still reads single-technology files only.
+  // The index-based path also locates the product first, so it reports the same missing product.
+  // Its refusal of several technologies is covered where the product exists (navigation read test).
   void const* raw = nullptr;
   CHECK_THROWS_WITH(both->read("any_creator", test_stage, "prod", "[]", &raw, typeid(int)),
-                    ContainsSubstring("multiple storage technologies"));
+                    ContainsSubstring("holds no product 'prod'"));
 
   // Multiple technologies do not bypass layout version validation.
   auto const future =
@@ -966,6 +967,34 @@ TEST_CASE("Persistence round-trip: every listed cell reads back its own payload"
     REQUIRE(read_back != nullptr);
     CHECK(*read_back == payload_of(cell));
   }
+}
+
+TEST_CASE("Persistence read: a single input file refuses a product it does not hold", "[form]")
+{
+  using namespace form::experimental::config;
+  using Catch::Matchers::ContainsSubstring;
+
+  std::string const file_name =
+    "persistence_single_file_missing_" + form::technology::to_string(technology) + ".root";
+  std::string const creator = "single_file_creator";
+  std::vector<cell_index> const cells{make_cell(1, 0), make_cell(2, 0)};
+  write_cells(file_name, creator, cells);
+
+  auto reader = create_persistence_reader();
+  REQUIRE(reader != nullptr);
+  reader->configure({file_name});
+  reader->configure_tech_settings(tech_setting_config{});
+
+  // The legacy index container is shared by the stream's products, so the label must be checked.
+  CHECK_THROWS_WITH(reader->list_indices(creator, test_stage, "missing"),
+                    ContainsSubstring("holds no product 'missing'"));
+  void const* raw = nullptr;
+  CHECK_THROWS_WITH(
+    reader->read(creator, test_stage, "missing", cells.front().id, &raw, typeid(std::vector<int>)),
+    ContainsSubstring("holds no product 'missing'"));
+
+  // The product the file holds is unaffected.
+  CHECK(reader->list_indices(creator, test_stage, "prod") == ids_of(cells));
 }
 
 TEST_CASE("Persistence read: each product is located in the input file that holds it", "[form]")
