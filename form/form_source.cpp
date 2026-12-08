@@ -1,4 +1,3 @@
-#include "core/technology.hpp"
 #include "form/cell_conversion.hpp"
 #include "form/config.hpp"
 #include "form/form_reader.hpp"
@@ -76,13 +75,14 @@ namespace {
 
   class form_input_source : public phlex::source {
   public:
-    form_input_source(form::experimental::config::item_config const& input_cfg,
+    form_input_source(std::string const& input_file,
                       form::experimental::config::tech_setting_config const& tech_cfg,
                       std::string actual_creator,
                       phlex::experimental::node_name advertised_creator,
                       std::string stage,
                       std::vector<std::string> const& products) :
-      reader_(std::make_shared<form::experimental::form_reader_interface>(input_cfg, tech_cfg)),
+      reader_(std::make_shared<form::experimental::form_reader_interface>(
+        std::vector<std::string>{input_file}, tech_cfg)),
       actual_creator_(std::move(actual_creator)),
       advertised_creator_(std::move(advertised_creator)),
       stage_(std::move(stage)),
@@ -202,16 +202,11 @@ PHLEX_REGISTER_SOURCE(s, config)
     actual_creator = *plugin + ":" + *algorithm;
   }
 
-  form::experimental::config::item_config input_cfg;
   form::experimental::config::tech_setting_config const tech_cfg;
-  for (auto const& name : products) {
-    // Technology is determined from the input file's descriptor (read-path).
-    input_cfg.add_item(name, input_file, form::technology::id{});
-  }
 
   // Register the source object with Phlex
   s.add_source<form_input_source>(
-    module_label, input_cfg, tech_cfg, actual_creator, advertised_creator, stage, products);
+    module_label, input_file, tech_cfg, actual_creator, advertised_creator, stage, products);
 
   std::cout << "FORM input source registered successfully\n";
 }

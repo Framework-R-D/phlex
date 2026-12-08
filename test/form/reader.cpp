@@ -1,12 +1,10 @@
 // Copyright (C) 2025 ...
 
-#include "core/technology.hpp"
 #include "data_products/track_start.hpp"
 #include "form/config.hpp"
 #include "form/form_reader.hpp"
 #include "form/product_with_name.hpp"
 #include "test_helpers.hpp"
-#include "test_utils.hpp"
 
 #include <cmath>
 #include <format>
@@ -171,7 +169,6 @@ int main(int argc, char** argv)
 
   std::string const filename = (argc > 1) ? argv[1] : "toy.root";
   std::string const checksum_filename = (argc > 2) ? argv[2] : "toy_checksums.txt";
-  auto const technology = form::test::get_technology((argc > 3) ? argv[3] : "ROOT_TTREE");
 
   std::ifstream checksum_file(checksum_filename);
   if (!checksum_file.is_open()) {
@@ -182,16 +179,10 @@ int main(int argc, char** argv)
   auto const expected = load_expected_checksums(checksum_file);
   checksum_file.close();
 
-  // TODO: Read configuration from config file instead of hardcoding
-  form::experimental::config::item_config config_items;
-  config_items.add_item("trackStart", filename, technology);
-  config_items.add_item("trackNumberHits", filename, technology);
-  config_items.add_item("trackStartPoints", filename, technology);
-  config_items.add_item("trackStartX", filename, technology);
-
   form::experimental::config::tech_setting_config const tech_config;
 
-  form::experimental::form_reader_interface reader(config_items, tech_config);
+  // Only the file is configured; the products are located through its product dictionaries.
+  form::experimental::form_reader_interface reader({filename}, tech_config);
 
   bool all_passed = true;
 
