@@ -29,9 +29,10 @@ A plugin with a ``PHLEX_REGISTER_PROVIDERS`` entry point (from
        .output_product("input", "i", phlex::experimental::identifier{layer});
    }
 
-``output_product(creator, suffix, layer, stage)`` sets the identity of the
-product: algorithms select it with ``.creator = "input"`` and ``.suffix =
-"i"`` in that layer.
+``output_product(creator, suffix, layer, stage)`` sets the product creator and
+identity of the delivered product (independent of the provider node's own name
+``"provide_i"``): algorithms select it with ``.creator = "input"`` and
+``.suffix = "i"`` in that layer.
 ``stage`` defaults to the job's stage.
 
 Sources and implicit providers

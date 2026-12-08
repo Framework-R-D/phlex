@@ -6,7 +6,9 @@
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
+#include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/model/type_id.hpp"
 #include "plugins/layer_generator.hpp"
@@ -18,8 +20,12 @@
 #include <spdlog/spdlog.h>
 
 #include <cstddef>
+#include <ranges>
+#include <set>
 #include <string>
+#include <typeinfo>
 #include <utility>
+#include <vector>
 
 using namespace phlex;
 using Catch::Matchers::ContainsSubstring;
@@ -167,6 +173,82 @@ namespace {
   };
 
   unsigned pass_on(vertex_collection const& vertices) { return vertices.data; }
+
+  struct recorded_store {
+    experimental::node_name creator;
+    experimental::identifier stage;
+    experimental::identifier layer;
+    std::vector<experimental::product_specification> specs;
+  };
+
+  class store_recorder {
+  public:
+    explicit store_recorder(std::vector<recorded_store>& stores) : stores_{&stores} {}
+
+    void record(experimental::product_store const& store)
+    {
+      stores_->push_back({.creator = store.source(),
+                          .stage = store.stage(),
+                          .layer = store.layer_name(),
+                          .specs = store | std::views::keys | std::ranges::to<std::vector>()});
+    }
+
+  private:
+    std::vector<recorded_store>* stores_;
+  };
+
+  class same_type_vertices_source : public phlex::source {
+  public:
+    provider_bundles create_providers(product_selector const& selector) override
+    {
+      using namespace experimental;
+      provider_bundles bundles;
+      std::string const layer = "spill";
+      std::string const stage = "previous_process";
+
+      for (auto const* suffix : {"happy_vertices", "other_vertices"}) {
+        product_specification spec{"vertices_maker", suffix, make_type_id<vertex_collection>()};
+        if (selector.match(spec, identifier{layer}, identifier{stage})) {
+          bundles.push_back(provider_bundle{.provider_function = give_me_vertices_erased,
+                                            .max_concurrency = concurrency::unlimited,
+                                            .spec = std::move(spec),
+                                            .layer = layer,
+                                            .stage = stage});
+        }
+      }
+      return bundles;
+    }
+  };
+
+  class empty_suffix_vertices_source : public phlex::source {
+  public:
+    provider_bundles create_providers(product_selector const& selector) override
+    {
+      using namespace experimental;
+      provider_bundles bundles;
+      std::string const layer = "spill";
+      std::string const stage = "previous_process";
+
+      product_specification vertices_spec{"vertices_maker", "", make_type_id<vertex_collection>()};
+      if (selector.match(vertices_spec, identifier{layer}, identifier{stage})) {
+        bundles.push_back(provider_bundle{.provider_function = give_me_vertices_erased,
+                                          .max_concurrency = concurrency::unlimited,
+                                          .spec = std::move(vertices_spec),
+                                          .layer = layer,
+                                          .stage = stage});
+      }
+
+      product_specification count_spec{"vertices_maker", "", make_type_id<int>()};
+      if (selector.match(count_spec, identifier{layer}, identifier{stage})) {
+        bundles.push_back(provider_bundle{.provider_function = give_me_count_erased,
+                                          .max_concurrency = concurrency::unlimited,
+                                          .spec = std::move(count_spec),
+                                          .layer = layer,
+                                          .stage = stage});
+      }
+      return bundles;
+    }
+  };
 }
 
 TEST_CASE("Provider nodes take their name from the advertised product creator")
@@ -540,4 +622,88 @@ TEST_CASE("Implicit providers can supply multiple products from one creator")
   g.execute();
   CHECK(g.execution_count("passer") == 1);
   CHECK(g.execution_count("observer") == 1);
+}
+
+TEST_CASE("Implicit providers for same-creator products with distinct suffixes preserve the "
+          "product creator in product_store")
+{
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
+
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(std::move(gen));
+  g.add_source<same_type_vertices_source>("vertices_source");
+
+  g.observe(
+     "observe_happy", [](vertex_collection const&) {}, concurrency::unlimited)
+    .input_family(
+      product_selector{.creator = "vertices_maker", .layer = "spill", .suffix = "happy_vertices"});
+  g.observe(
+     "observe_other", [](vertex_collection const&) {}, concurrency::unlimited)
+    .input_family(
+      product_selector{.creator = "vertices_maker", .layer = "spill", .suffix = "other_vertices"});
+
+  std::vector<recorded_store> stores;
+  g.make<store_recorder>(stores).output(
+    "record_stores", &store_recorder::record, concurrency::serial);
+
+  g.execute();
+
+  REQUIRE(stores.size() == 2u);
+  std::set<std::string> seen_products;
+  for (auto const& store : stores) {
+    REQUIRE(store.specs.size() == 1u);
+    auto const& spec = store.specs.front();
+    INFO("Product specification: " << spec.to_string());
+    CHECK(store.creator.to_string() == "vertices_maker");
+    CHECK(store.creator == spec.creator());
+    CHECK(store.stage == "previous_process"_id);
+    CHECK(store.layer == "spill"_id);
+    seen_products.insert(spec.to_string());
+  }
+  CHECK(seen_products ==
+        std::set<std::string>{"vertices_maker/happy_vertices", "vertices_maker/other_vertices"});
+}
+
+TEST_CASE("Implicit providers for same-creator products with distinct types and empty suffixes "
+          "preserve the product creator in product_store")
+{
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
+
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(std::move(gen));
+  g.add_source<empty_suffix_vertices_source>("vertices_source");
+
+  g.observe(
+     "observe_vertices", [](vertex_collection const&) {}, concurrency::unlimited)
+    .input_family(product_selector{.creator = "vertices_maker", .layer = "spill", .suffix = ""});
+  g.observe(
+     "observe_count", [](int) {}, concurrency::unlimited)
+    .input_family(product_selector{.creator = "vertices_maker", .layer = "spill", .suffix = ""});
+
+  std::vector<recorded_store> stores;
+  g.make<store_recorder>(stores).output(
+    "record_stores", &store_recorder::record, concurrency::serial);
+
+  g.execute();
+
+  REQUIRE(stores.size() == 2u);
+  bool saw_vertices = false;
+  bool saw_count = false;
+  for (auto const& store : stores) {
+    REQUIRE(store.specs.size() == 1u);
+    auto const& spec = store.specs.front();
+    REQUIRE(spec.type().has_exact_type());
+    INFO("Product type: " << spec.type().exact_name());
+    saw_vertices = saw_vertices || (spec.type().exact_type() == typeid(vertex_collection));
+    saw_count = saw_count || (spec.type().exact_type() == typeid(int));
+    CHECK(spec.suffix().text().empty());
+    CHECK(store.creator.to_string() == "vertices_maker");
+    CHECK(store.creator == spec.creator());
+    CHECK(store.stage == "previous_process"_id);
+    CHECK(store.layer == "spill"_id);
+  }
+  CHECK(saw_vertices);
+  CHECK(saw_count);
 }
