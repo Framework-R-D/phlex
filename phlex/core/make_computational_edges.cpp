@@ -12,6 +12,9 @@
 #include "phlex/core/provider_node.hpp"
 #include "phlex/core/source.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
+#include "phlex/model/product_specification.hpp"
+#include "phlex/model/type_id.hpp"
 #include "phlex/utilities/bulleted_list.hpp"
 
 #include <fmt/format.h>
@@ -20,12 +23,14 @@
 
 #include <algorithm>
 #include <cassert>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <ranges>
 #include <set>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -44,7 +49,12 @@ namespace phlex::detail {
         query.stage = stage;
       }
       auto pred = [&query](auto const& p) {
-        return query.match(p->output_product(), p->layer(), p->stage());
+        if (!query.match(p->output_product(), p->layer(), p->stage())) {
+          return false;
+        }
+        auto const& provider_type = p->output_product().type();
+        return !query.type.has_exact_type() || !provider_type.has_exact_type() ||
+               query.type.exact_compare(provider_type);
       };
       auto proj = [](auto const& pair) -> provider_node* { return pair.second.get(); };
 
@@ -183,6 +193,48 @@ namespace phlex::detail {
       return {std::move(provider_input_ports), std::move(unconsumed_head_ports)};
     }
 
+    struct selected_provider {
+      std::string_view source_name;
+      provider_node* node;
+      std::size_t concurrency;
+    };
+
+    provider_node* find_shared_provider(std::span<selected_provider const> selected_providers,
+                                        std::string_view source_name,
+                                        provider_bundle const& bundle)
+    {
+      for (auto const& [selected_source, provider, concurrency] : selected_providers) {
+        if (selected_source != source_name || provider->output_product() != bundle.spec ||
+            provider->layer() != experimental::identifier{bundle.layer} ||
+            provider->stage() != experimental::identifier{bundle.stage}) {
+          continue;
+        }
+        auto const& selected_type = provider->output_product().type();
+        if (!selected_type.exact_compare(bundle.spec.type())) {
+          // Non-aggregate classes lack a structural type_id (valid() is false), so two
+          // distinct non-aggregate types compare structurally equal without conflicting.
+          if (!selected_type.valid()) {
+            continue;
+          }
+          throw std::runtime_error(
+            fmt::format("Source '{}' advertised inconsistent exact C++ types for '{}': '{}' and "
+                        "'{}'",
+                        source_name,
+                        bundle.spec.to_string(),
+                        selected_type.exact_name(),
+                        bundle.spec.type().exact_name()));
+        }
+        if (concurrency != bundle.max_concurrency.value) {
+          throw std::runtime_error(
+            fmt::format("Source '{}' advertised inconsistent concurrency for '{}' across queries",
+                        source_name,
+                        bundle.spec.to_string()));
+        }
+        return provider;
+      }
+      return nullptr;
+    }
+
     std::pair<index_router::provider_input_ports_t, index_router::head_ports_t>
     edges_from_implicit_providers(index_router::head_ports_t const& head_ports,
                                   provider_nodes& providers,
@@ -192,11 +244,6 @@ namespace phlex::detail {
     {
       index_router::provider_input_ports_t provider_input_ports;
       index_router::head_ports_t unconsumed_head_ports;
-      struct selected_provider {
-        std::string_view source_name;
-        provider_node* node;
-        std::size_t concurrency;
-      };
       std::vector<selected_provider> selected_providers;
       std::size_t next_provider_id = 0;
       for (auto const& [node_name, ports] : head_ports) {
@@ -224,31 +271,8 @@ namespace phlex::detail {
           }
 
           auto& [source_name, bundle] = bundles[0];
-          provider_node* shared_provider = nullptr;
-          for (auto const& [selected_source, provider, concurrency] : selected_providers) {
-            if (selected_source == source_name && provider->output_product() == bundle.spec &&
-                provider->layer() == experimental::identifier{bundle.layer} &&
-                provider->stage() == experimental::identifier{bundle.stage}) {
-              auto const& selected_type = provider->output_product().type();
-              if (!selected_type.exact_compare(bundle.spec.type())) {
-                throw std::runtime_error(fmt::format(
-                  "Source '{}' advertised inconsistent exact C++ types for '{}': '{}' and '{}'",
-                  source_name,
-                  bundle.spec.to_string(),
-                  selected_type.exact_name(),
-                  bundle.spec.type().exact_name()));
-              }
-              if (concurrency != bundle.max_concurrency.value) {
-                throw std::runtime_error(fmt::format(
-                  "Source '{}' advertised inconsistent concurrency for '{}' across queries",
-                  source_name,
-                  bundle.spec.to_string()));
-              }
-              shared_provider = provider;
-              break;
-            }
-          }
-          if (shared_provider) {
+          if (auto* shared_provider =
+                find_shared_provider(selected_providers, source_name, bundle)) {
             make_edge(shared_provider->output_port(), *port);
             continue;
           }
@@ -339,6 +363,42 @@ namespace phlex::detail {
         }
       }
     }
+
+    bool has_same_output_product(provider_node const& a, provider_node const& b)
+    {
+      auto const& spec_a = a.output_product();
+      auto const& spec_b = b.output_product();
+      if (spec_a.creator() != spec_b.creator() || spec_a.suffix() != spec_b.suffix() ||
+          a.layer() != b.layer() || a.stage() != b.stage()) {
+        return false;
+      }
+      if (spec_a.type().has_exact_type() && spec_b.type().has_exact_type()) {
+        return spec_a.type().exact_compare(spec_b.type());
+      }
+      return spec_a.type() == spec_b.type();
+    }
+
+    void check_distinguishable_providers(provider_nodes const& providers)
+    {
+      for (auto it = providers.begin(); it != providers.end(); ++it) {
+        for (auto other = std::next(it); other != providers.end(); ++other) {
+          if (has_same_output_product(*it->second, *other->second)) {
+            auto const& spec = it->second->output_product();
+            auto const type_name = spec.type().has_exact_type() ? spec.type().exact_name()
+                                                                : fmt::format("{}", spec.type());
+            throw std::runtime_error(
+              fmt::format("Providers '{}' and '{}' produce indistinguishable output products: "
+                          "spec: {}, type: '{}', layer: {}, stage: {}",
+                          it->first,
+                          other->first,
+                          spec.to_string(),
+                          type_name,
+                          it->second->layer(),
+                          it->second->stage()));
+          }
+        }
+      }
+    }
   }
 
   std::tuple<index_router::provider_input_ports_t, std::map<std::string, join_registration>>
@@ -352,6 +412,7 @@ namespace phlex::detail {
 
     auto head_ports = edges_within_computational_graph(producers, filters, consumers, stage);
     if (head_ports.empty()) {
+      check_distinguishable_providers(nodes.providers);
       // This can happen for jobs that only execute the driver, which is helpful for debugging
       return {};
     }
@@ -372,6 +433,8 @@ namespace phlex::detail {
       }
       throw std::runtime_error(error_msg);
     }
+
+    check_distinguishable_providers(nodes.providers);
 
     // Make edges to outputs after both implicit and explicit providers have been registered.
     edges_to_outputs(nodes.providers, producers, nodes.outputs);

@@ -140,6 +140,23 @@ namespace {
     }
   };
 
+  class omitted_creator_vertices_source : public phlex::source {
+  public:
+    provider_bundles create_providers(product_selector const& selector) override
+    {
+      experimental::product_specification spec{
+        "vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
+      if (!selector.creator && selector.match(spec, "spill"_id, "previous_process"_id)) {
+        return {{.provider_function = give_me_vertices_erased,
+                 .max_concurrency = concurrency::unlimited,
+                 .spec = std::move(spec),
+                 .layer = "spill",
+                 .stage = "previous_process"}};
+      }
+      return {};
+    }
+  };
+
   // Deliberately bypass selector matching so graph startup can validate the reply.
   class fixed_reply_source : public phlex::source {
   public:
@@ -243,6 +260,64 @@ namespace {
         bundles.push_back(provider_bundle{.provider_function = give_me_count_erased,
                                           .max_concurrency = concurrency::unlimited,
                                           .spec = std::move(count_spec),
+                                          .layer = layer,
+                                          .stage = stage});
+      }
+      return bundles;
+    }
+  };
+
+  class non_aggregate_tracks {
+  public:
+    explicit non_aggregate_tracks(std::size_t count) : count_{count} {}
+    std::size_t count() const noexcept { return count_; }
+
+  private:
+    std::size_t count_;
+  };
+
+  class non_aggregate_clusters {
+  public:
+    explicit non_aggregate_clusters(double energy) : energy_{energy} {}
+    double energy() const noexcept { return energy_; }
+
+  private:
+    double energy_;
+  };
+
+  class non_aggregate_products_source : public phlex::source {
+  public:
+    provider_bundles create_providers(product_selector const& selector) override
+    {
+      using namespace experimental;
+      provider_bundles bundles;
+      std::string const layer = "spill";
+      std::string const stage = "previous_process";
+
+      auto give_tracks = [](data_cell_index const& id) {
+        return product_for(non_aggregate_tracks{id.number() + 3u});
+      };
+      auto give_clusters = [](data_cell_index const& id) {
+        return product_for(non_aggregate_clusters{static_cast<double>(id.number()) + 1.5});
+      };
+
+      product_specification tracks_spec{"vertices_maker", "", make_type_id<non_aggregate_tracks>()};
+      if (selector.match(tracks_spec, identifier{layer}, identifier{stage}) &&
+          (!selector.type.has_exact_type() || selector.type.exact_compare(tracks_spec.type()))) {
+        bundles.push_back(provider_bundle{.provider_function = give_tracks,
+                                          .max_concurrency = concurrency::unlimited,
+                                          .spec = std::move(tracks_spec),
+                                          .layer = layer,
+                                          .stage = stage});
+      }
+
+      product_specification clusters_spec{
+        "vertices_maker", "", make_type_id<non_aggregate_clusters>()};
+      if (selector.match(clusters_spec, identifier{layer}, identifier{stage}) &&
+          (!selector.type.has_exact_type() || selector.type.exact_compare(clusters_spec.type()))) {
+        bundles.push_back(provider_bundle{.provider_function = give_clusters,
+                                          .max_concurrency = concurrency::unlimited,
+                                          .spec = std::move(clusters_spec),
                                           .layer = layer,
                                           .stage = stage});
       }
@@ -706,4 +781,128 @@ TEST_CASE("Implicit providers for same-creator products with distinct types and 
   }
   CHECK(saw_vertices);
   CHECK(saw_count);
+}
+
+TEST_CASE("Providers with indistinguishable output products are rejected")
+{
+  SECTION("Explicit providers without consumers")
+  {
+    auto g = phlex::detail::framework_graph::with_default_driver("test");
+    g.provide("first_provider", give_me_vertices, concurrency::unlimited)
+      .output_product("vertices_maker", "happy_vertices", "job");
+    g.provide("second_provider", give_me_vertices, concurrency::unlimited)
+      .output_product("vertices_maker", "happy_vertices", "job");
+
+    CHECK_THROWS_WITH(g.execute(),
+                      ContainsSubstring("indistinguishable") &&
+                        ContainsSubstring("vertices_maker/happy_vertices"));
+  }
+
+  SECTION("Unconsumed explicit providers alongside an active consumer")
+  {
+    auto g = phlex::detail::framework_graph::with_default_driver("test");
+    g.provide("first_provider", give_me_vertices, concurrency::unlimited)
+      .output_product("vertices_maker", "happy_vertices", "job");
+    g.provide("second_provider", give_me_vertices, concurrency::unlimited)
+      .output_product("vertices_maker", "happy_vertices", "job");
+    g.provide("other_provider", give_me_vertices, concurrency::unlimited)
+      .output_product("other_maker", "other_vertices", "job");
+    g.observe(
+       "observer", [](vertex_collection const&) {}, concurrency::unlimited)
+      .input_family(
+        product_selector{.creator = "other_maker", .layer = "job", .suffix = "other_vertices"});
+
+    CHECK_THROWS_WITH(g.execute(),
+                      ContainsSubstring("indistinguishable") &&
+                        ContainsSubstring("vertices_maker/happy_vertices"));
+  }
+
+  SECTION("Implicit providers from different sources")
+  {
+    auto gen = experimental::layer_generator::make();
+    gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
+
+    auto g = phlex::detail::framework_graph::without_driver("test");
+    g.add_driver(std::move(gen));
+    g.add_source<missing_product_source>("first_source");
+    g.add_source<omitted_creator_vertices_source>("second_source");
+
+    g.observe(
+       "observe_with_creator", [](vertex_collection const&) {}, concurrency::unlimited)
+      .input_family(product_selector{
+        .creator = "vertices_maker", .layer = "spill", .suffix = "happy_vertices"});
+    g.observe(
+       "observe_without_creator", [](vertex_collection const&) {}, concurrency::unlimited)
+      .input_family(product_selector{.layer = "spill", .suffix = "happy_vertices"});
+
+    CHECK_THROWS_WITH(g.execute(),
+                      ContainsSubstring("indistinguishable") &&
+                        ContainsSubstring("vertices_maker/happy_vertices"));
+  }
+}
+
+TEST_CASE("Providers for same-creator products with distinct non-aggregate C++ types and empty "
+          "suffixes resolve independently")
+{
+  REQUIRE_FALSE(experimental::make_type_id<non_aggregate_tracks>().valid());
+  REQUIRE_FALSE(experimental::make_type_id<non_aggregate_clusters>().valid());
+
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
+
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(std::move(gen));
+
+  SECTION("Explicit providers")
+  {
+    g.provide(
+       "provide_tracks",
+       [](data_cell_index const& id) { return non_aggregate_tracks{id.number() + 3u}; },
+       concurrency::unlimited)
+      .output_product("vertices_maker", "", "spill", "previous_process");
+    g.provide(
+       "provide_clusters",
+       [](data_cell_index const& id) {
+         return non_aggregate_clusters{static_cast<double>(id.number()) + 1.5};
+       },
+       concurrency::unlimited)
+      .output_product("vertices_maker", "", "spill", "previous_process");
+  }
+
+  SECTION("Implicit providers") { g.add_source<non_aggregate_products_source>("products_source"); }
+
+  g.observe(
+     "observe_tracks",
+     [](non_aggregate_tracks const& tracks) { CHECK(tracks.count() == 3u); },
+     concurrency::unlimited)
+    .input_family(product_selector{.creator = "vertices_maker", .layer = "spill", .suffix = ""});
+  g.observe(
+     "observe_clusters",
+     [](non_aggregate_clusters const& clusters) { CHECK(clusters.energy() == 1.5); },
+     concurrency::unlimited)
+    .input_family(product_selector{.creator = "vertices_maker", .layer = "spill", .suffix = ""});
+
+  std::vector<recorded_store> stores;
+  g.make<store_recorder>(stores).output(
+    "record_stores", &store_recorder::record, concurrency::serial);
+
+  g.execute();
+
+  REQUIRE(stores.size() == 2u);
+  bool saw_tracks = false;
+  bool saw_clusters = false;
+  for (auto const& store : stores) {
+    REQUIRE(store.specs.size() == 1u);
+    auto const& spec = store.specs.front();
+    REQUIRE(spec.type().has_exact_type());
+    saw_tracks = saw_tracks || (spec.type().exact_type() == typeid(non_aggregate_tracks));
+    saw_clusters = saw_clusters || (spec.type().exact_type() == typeid(non_aggregate_clusters));
+    CHECK(spec.suffix().text().empty());
+    CHECK(store.creator.to_string() == "vertices_maker");
+    CHECK(store.creator == spec.creator());
+    CHECK(store.stage == "previous_process"_id);
+    CHECK(store.layer == "spill"_id);
+  }
+  CHECK(saw_tracks);
+  CHECK(saw_clusters);
 }
