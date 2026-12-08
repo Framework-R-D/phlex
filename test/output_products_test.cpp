@@ -18,9 +18,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
+#include <cstddef>
+#include <map>
 #include <ranges>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 
 using namespace phlex;
@@ -112,4 +116,68 @@ TEST_CASE("Output data products", "[graph]")
   CHECK(products_from_nodes == std::set<std::string>{"input/number_from_provider",
                                                      "provide_name/",
                                                      "square_number/squared_number"});
+}
+
+TEST_CASE("Multiple output products deliver each store once to each output", "[graph]")
+{
+  constexpr unsigned num_cells = 3u;
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("spill", {.parent_layer = "job", .count = num_cells});
+
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(gen);
+  g.provide("provide_number", [](data_cell_index const&) -> int { return 17; })
+    .output_product("input", "number", "spill");
+  g.transform(
+     "powers",
+     [](int const number) { return std::tuple{number * number, number * number * number}; },
+     concurrency::unlimited)
+    .input_family(product_selector{.creator = "input", .layer = "spill", .suffix = "number"})
+    .output_product_suffixes("squared", "cubed");
+
+  using delivery_counts = std::map<std::pair<std::string, std::size_t>, unsigned>;
+  struct store_recorder {
+    explicit store_recorder(delivery_counts& counts) : counts{counts} {}
+
+    void record(experimental::product_store const& store)
+    {
+      auto const node_name = store.source().to_string();
+      ++counts[{node_name, store.index()->number()}];
+      if (node_name == "powers") {
+        // Two products are produced by the "powers" transform.
+        CHECK(store.size() == 2uz);
+      }
+      if (node_name == "provide_number") {
+        // One product is produced by the "provide_number" explicit provider.
+        CHECK(store.size() == 1uz);
+      }
+    }
+
+    // We use a non-const reference (instead of a pointer) for simpler syntax.
+    // Note that store_recorder does not need to be copyable and is used just for testing purposes.
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
+    delivery_counts& counts;
+  };
+
+  std::array<delivery_counts, 2> deliveries;
+  g.make<store_recorder>(deliveries[0])
+    .output("record_first", &store_recorder::record, concurrency::serial);
+  g.make<store_recorder>(deliveries[1])
+    .output("record_second", &store_recorder::record, concurrency::serial);
+
+  g.execute();
+
+  CHECK(g.execution_count("provide_number") == num_cells);
+  CHECK(g.execution_count("powers") == num_cells);
+  // Each output node should be executed twice for each data cell: once for the store from
+  // the explicit provider and once for the store from the transform.
+  CHECK(g.execution_count("record_first") == 2uz * num_cells);
+  CHECK(g.execution_count("record_second") == 2uz * num_cells);
+  for (auto const& counts : deliveries) {
+    CHECK(counts.size() == 2uz * num_cells);
+    for (std::size_t cell = 0; cell != num_cells; ++cell) {
+      CHECK(counts.at({"provide_number", cell}) == 1u);
+      CHECK(counts.at({"powers", cell}) == 1u);
+    }
+  }
 }
