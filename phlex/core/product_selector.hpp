@@ -67,7 +67,7 @@ namespace phlex {
   /// @c product_selector{.creator = "tracker", .layer = "event", .suffix = "tracks"}, or read
   /// from a configuration object with @c config.get<product_selector>(key).
   struct PHLEX_CORE_EXPORT product_selector {
-    /// Full registered algorithm name of the product's creator, if constrained.
+    /// Product creator (full node name), if constrained.
     std::optional<experimental::node_name> creator;
     /// Data layer of the product.  Required for every input of multi-input algorithms,
     /// folds and unfolds; products from other layers are not delivered.
@@ -90,7 +90,7 @@ namespace phlex {
                experimental::identifier const& layer,
                experimental::identifier const& stage) const;
 
-    // Check if an algorithm name matches this query's creator
+    // Check if a product creator (node name) matches this query's creator
     bool creator_match(experimental::node_name const& alg) const;
 
     std::string to_string() const;
