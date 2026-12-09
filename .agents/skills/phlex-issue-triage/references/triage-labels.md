@@ -1,4 +1,4 @@
-# Triage labels
+# Phlex Triage Labels
 
 | Skill role | GitHub label | Meaning |
 | --- | --- | --- |
