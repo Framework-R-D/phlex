@@ -5,6 +5,9 @@ description: Open or review Phlex pull requests, check issue references, respond
 
 # Phlex PR Workflow
 
-1. For a new PR, follow the [issue search and reference guidance](../phlex-issue-triage/references/issue-tracker.md#before-opening-a-pull-request): search related open and closed issues, and distinguish full resolution from partial progress. For an existing PR, identify its repository, number, and current head. Read [review and automation details](references/review-and-automation.md) for the operation you need.
-2. Review inline comments, general discussion, and review states separately. Verify findings at the relevant revision; leave thread resolution to the reviewer.
-3. Do not push, reply, or trigger a workflow without authorization. A `@phlexbot` post changes GitHub state, and fix workflows can also push to the PR branch.
+- **Open a PR:** use the [issue search and reference preflight](../phlex-issue-triage/references/issue-tracker.md#before-opening-a-pull-request).
+- **Check an existing PR:** identify its repository, number, and current head. For status or checks alone, use [`gh pr view` or `gh pr checks`](references/review-and-automation.md#pr-status-and-checks); do not collect comments for that lookup.
+- **Review or reply:** use [Review Threads](references/review-and-automation.md#review-threads). Verify findings at the relevant revision and leave thread resolution to the reviewer.
+- **Run workflows:** read only [Bot Commands](references/review-and-automation.md#bot-commands) or [Local Actions](references/review-and-automation.md#local-actions) as needed.
+
+Do not push, post, or dispatch without authorization; bot fix commands can push to the PR branch.
