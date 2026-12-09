@@ -26,7 +26,7 @@ If an issue cannot be filed in the relevant companion repository, use the primar
 
 ## Task Skills
 
-Use the matching project skill when your client discovers it. Otherwise, open the linked `SKILL.md` as an ordinary guide and follow only the references relevant to the task. These routes do not replace the repository rules above.
+Before acting, load each applicable project skill. If your client does not make a skill available to load, open its linked `SKILL.md` as an ordinary guide. Read only the references relevant to the task. These routes do not replace the repository rules above.
 
 | Task | Skill or fallback guide |
 | --- | --- |
@@ -34,7 +34,7 @@ Use the matching project skill when your client discovers it. Otherwise, open th
 | Python scripts, pytest, Ruff, or typing | [phlex-python](.agents/skills/phlex-python/SKILL.md) |
 | Embedded Python, typed products, NumPy, or hybrid workflows | [phlex-python-interop](.agents/skills/phlex-python-interop/SKILL.md) |
 | Build, local verification, coverage, or environment setup | [phlex-verification](.agents/skills/phlex-verification/SKILL.md) |
-| Issue/spec triage, labels, or dependencies | [phlex-issue-triage](.agents/skills/phlex-issue-triage/SKILL.md) |
-| PR review threads, `@phlexbot`, or local Actions with `act` | [phlex-pr-workflow](.agents/skills/phlex-pr-workflow/SKILL.md) |
+| Filing an issue, issue/spec triage, labels, or dependencies | [phlex-issue-triage](.agents/skills/phlex-issue-triage/SKILL.md) |
+| Opening a PR, PR review threads, `@phlexbot`, or local Actions with `act` | [phlex-pr-workflow](.agents/skills/phlex-pr-workflow/SKILL.md) |
 
 When editing build, workflow, YAML, Jsonnet, or documentation files, use the applicable checks in [.pre-commit-config.yaml](.pre-commit-config.yaml), [.gersemirc](.gersemirc), and [.markdownlint-cli2.yaml](.markdownlint-cli2.yaml). In a dedicated Jules session, start with [the Jules environment setup](dev/jules/prepare-environment.sh).
