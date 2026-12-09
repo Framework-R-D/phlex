@@ -15,11 +15,11 @@ Use `Framework-R-D/phlex` as the default tracker. Follow the companion-repositor
 
 ## Before filing an issue
 
-Search both open and closed issues in the repository that owns the affected behavior before creating a new issue. For example, use `gh issue list --repo OWNER/REPO --state all --search "distinctive error or feature terms"` and inspect plausible matches with `gh issue view`. Search companion repositories too when the report concerns their owned code or documentation. Do not create a duplicate merely because a matching issue is closed or its title uses different terminology.
+Search open and closed issues in both the owning repository and the intended filing tracker if they differ, including when falling back to Phlex. For example, use `gh issue list --repo OWNER/REPO --state all --limit 100 --search "distinctive error or feature terms"` and inspect plausible matches with `gh issue view`. Do not create a duplicate merely because an issue is closed or uses different terminology.
 
-A limited result can omit one state. Refine the terms or run separate searches with `--state open` and `--state closed` before concluding there is no match.
+A result that reaches `--limit` (30 by default) can omit matches even in a single state. Increase the limit or refine the search; if a combined search is capped or one state is underrepresented, search `--state open` and `--state closed` separately. Do not treat a failed or still-truncated search as evidence that no issue matches.
 
-For a version-specific report, identify the affected version and verify the behavior in that version's release, relevant subsequent patch and release lines, and `main`. Inspect the fix and release evidence rather than assuming a commit on `main` or a closed issue means the fix shipped in every affected line. Record the versions or commits checked and distinguish confirmed fix versions from unverified ones.
+For a behavior report, identify the affected release or commit even if the reporter did not name it. Check the affected revision, relevant subsequent patches and release lines, and the owning repository's development branch (`main` for Phlex). Inspect the fix and release evidence rather than assuming a merged commit or closed issue means the fix shipped in every affected line. Record the versions or commits checked and distinguish confirmed fixes from unverified ones.
 
 Choose a disposition based on the evidence:
 
@@ -30,7 +30,7 @@ Choose a disposition based on the evidence:
 
 ## Before opening a pull request
 
-Search open and closed issues in the affected repositories and compare each plausible issue with the actual changes. Reference every issue the PR materially addresses, using repository-qualified references for companion-repository issues.
+Search open and closed issues in the affected repositories, using the [search-limit guidance above](#before-filing-an-issue), and compare each plausible issue with the actual changes. Report failed or incomplete searches rather than claiming there are no related issues. Reference every issue the PR materially addresses, using repository-qualified references for companion-repository issues.
 
 Use a closing keyword such as `Fixes #123` only when the PR targets the repository's default branch and merging it fully resolves that issue. Use a non-closing reference such as `Refs #123` for partial progress and state what remains. GitHub [ignores closing keywords on PRs targeting other branches](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue), so use non-closing references there too. For a release-branch backport, name the original fix and target line, for example: `Refs #123. Backports #456 to the 12.2 release line.`
 
