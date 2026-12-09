@@ -4,7 +4,7 @@
 
 - **Formatting rules**: consult [../.clang-format](../.clang-format) (100-column limit, 2-space indent, `IncludeBlocks: Regroup`).
 - **Static analysis and workflows**: read [../CLANG_TIDY_CONFIGURATION.md](../CLANG_TIDY_CONFIGURATION.md) and [../.clang-tidy](../.clang-tidy) when running `run-clang-tidy`, configuring the `clang-tidy` CMake preset, or adjusting check options.
-- **Header guards**: run `python3 scripts/fix_header_guards.py` (also enforced by the `fix-header-guards` hook in [../.pre-commit-config.yaml](../.pre-commit-config.yaml)) when adding, moving, or renaming `.hpp` files.
+- **Header guards**: when adding, moving, or renaming `.hpp` files, run `python3 scripts/fix_header_guards.py --root . phlex/module.hpp` from the repository root, substituting the changed header path. Use `--check` for a read-only check. The `fix-header-guards` hook in [../.pre-commit-config.yaml](../.pre-commit-config.yaml) runs the fixer on changed headers.
 
 ## Static Analysis Posture
 
