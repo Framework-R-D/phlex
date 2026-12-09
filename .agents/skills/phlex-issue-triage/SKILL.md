@@ -6,5 +6,5 @@ description: Triage Phlex GitHub issues and specs, choose the correct tracker, l
 # Phlex Issue Triage
 
 1. Read the [issue tracker procedure](references/issue-tracker.md) and identify the actual repository before querying or proposing a change. For companion work, preserve the obligations in [AGENTS.md](../../../AGENTS.md#repository-layout-and-ecosystem).
-2. For a role-label query or change, read the [Phlex role mapping](references/triage-labels.md) and verify the actual label exists in the target repository. Report unavailable roles instead of substituting a label or returning an empty queue.
+2. For Phlex issue triage, use the labels in the [Phlex role mapping](references/triage-labels.md). For companion repositories, use their own label conventions.
 3. Obtain authorization before mutating GitHub state. Quote the repository-qualified issue references and explain the proposed disposition when escalating or closing work.
