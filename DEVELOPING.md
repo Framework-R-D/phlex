@@ -37,6 +37,11 @@ cmake --preset coverage-gcc -B build-coverage-gcc
 cmake --build build-coverage-gcc --target coverage-xml
 cmake --build build-coverage-gcc --target coverage-html
 cmake --build build-coverage-gcc --target coverage
+```
+
+Optional cleanup, after saving any reports you want to keep: `coverage-clean` removes coverage reports and data, including GCC's `.gcda` and `.gcno` files. Use a fresh coverage build before collecting again.
+
+```bash
 cmake --build build-coverage-gcc --target coverage-clean
 ```
 
