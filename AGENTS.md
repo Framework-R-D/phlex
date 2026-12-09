@@ -19,7 +19,7 @@ The framework lives in `phlex/`, plugins in `plugins/`, optional persistence in 
 | `Framework-R-D/phlex` | Default issue tracker. Include required `phlex-dev`, `phlex-ci`, or Spack environment updates in the same PR. |
 | `Framework-R-D/phlex-design` | Design, glossary, and ADRs. File required design-doc follow-up here. |
 | `Framework-R-D/phlex-examples` | User workflows. File follow-up here if a change breaks or invalidates an example. |
-| `Framework-R-D/phlex-spack-recipes` | Packaging. File follow-up here if a dependency or version constraint changes. |
+| `Framework-R-D/phlex-spack-recipes` | Packaging. File follow-up here for any change that affects the recipes, including package variants, dependencies, or version constraints. |
 | `Framework-R-D/phlex-coding-guidelines` | Canonical contributor coding guidance. |
 
 If an issue cannot be filed in the relevant companion repository, use the primary Phlex tracker instead. If no authorized filing route is available, report the obligation without making the change.
