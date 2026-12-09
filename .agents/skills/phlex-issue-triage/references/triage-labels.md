@@ -2,14 +2,12 @@
 
 | Skill role | GitHub label | Meaning |
 | --- | --- | --- |
-| `needs-triage` | Unavailable | A maintainer needs to evaluate the issue. |
+| `needs-triage` | `needs-triage` | A maintainer needs to evaluate and triage the issue. |
 | `needs-info` | `question` | More information is needed from the reporter. |
-| `ready-for-agent` | Unavailable | The issue is specified and ready for an agent. |
-| `ready-for-human` | Unavailable | The issue needs human implementation. |
+| `ready-for-agent` | `ready-for-agent` | The issue is sufficiently specified and ready for an automated agent to implement. |
+| `ready-for-human` | `ready-for-human` | The issue is ready for implementation and requires a human contributor. |
 | `wontfix` | `wontfix` | The issue will not be worked on. |
 
-Use the GitHub label column for queries and authorized label changes. The category labels `bug` and `enhancement` keep their existing names.
+Use the GitHub label column for issue queries and authorized label changes in `Framework-R-D/phlex`. The category labels `bug` and `enhancement` describe the kind of issue, independently of its triage state. Dependabot's `dependencies` and `github_actions` labels categorize pull requests and do not indicate issue readiness.
 
-Label-based queues for `needs-triage`, `ready-for-agent`, and `ready-for-human` require a maintainer to provision labels or approve mappings to existing labels with equivalent meanings. Until then, report these roles as unavailable and triage issues without relying on those labels.
-
-If a mapped label is missing, report that the role cannot be queried or applied. Do not treat it as an empty queue, invent a substitute, or create a label without approval.
+Check the target repository's labels before querying or applying a role there. Report any mismatch rather than substituting a label or presenting an invalid query as an empty queue.
