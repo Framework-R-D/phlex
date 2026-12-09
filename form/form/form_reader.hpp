@@ -7,7 +7,6 @@
 #include "form/product_with_name.hpp"
 #include "persistence/ipersistence_reader.hpp"
 
-#include <map>
 #include <memory>
 #include <string>
 #include <typeinfo>
@@ -21,7 +20,7 @@ namespace form::experimental {
 
   class form_reader_interface {
   public:
-    form_reader_interface(config::item_config const& config_item,
+    form_reader_interface(std::vector<std::string> const& input_files,
                           config::tech_setting_config const& tech_config);
     ~form_reader_interface() = default;
 
@@ -48,7 +47,6 @@ namespace form::experimental {
 
   private:
     std::unique_ptr<form::detail::experimental::i_persistence_reader> pers_reader_;
-    std::map<std::string, form::experimental::config::persistence_item> product_to_config_;
   };
 }
 

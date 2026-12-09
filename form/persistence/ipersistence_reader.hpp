@@ -10,7 +10,6 @@
 #include <vector>
 
 namespace form::experimental::config {
-  class item_config;
   struct tech_setting_config;
 }
 
@@ -28,7 +27,12 @@ namespace form::detail::experimental {
     virtual void configure_tech_settings(
       form::experimental::config::tech_setting_config const& tech_config_settings) = 0;
 
-    virtual void configure(form::experimental::config::item_config const& config_items) = 0;
+    /// Sets the input files to read. Products are located by creator, stage and label through the
+    /// files' product dictionaries. Every listed file must be a readable FORM file. Paths are
+    /// compared as plain strings; listing the same path twice is rejected.
+    /// Current limitation: each product must be held by exactly one listed file.
+    /// TODO: Extend the capability for a product held by several files, e.g. across ranges.
+    virtual void configure(std::vector<std::string> const& input_files) = 0;
 
     /// Reads the product using the legacy index-based lookup.
     virtual void read(std::string const& creator,

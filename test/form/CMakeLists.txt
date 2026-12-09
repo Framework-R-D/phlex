@@ -49,7 +49,6 @@ if(FORM_USE_ROOT_STORAGE)
         TEST_ARGS
         "${CMAKE_CURRENT_BINARY_DIR}/toy_${TECH}.root"
         "${CMAKE_CURRENT_BINARY_DIR}/toy_checksums_${TECH}.txt"
-        ${TECH}
         TEST_PROPERTIES
         DEPENDS
         "WriteVector_${TECH}"

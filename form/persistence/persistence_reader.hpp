@@ -19,12 +19,6 @@
 #include <string>
 #include <vector>
 
-// forward declaration for form config
-namespace form::experimental::config {
-  class item_config;
-  struct tech_setting_config;
-}
-
 namespace form::detail::experimental {
 
   /// Supports concurrent reads after configuration. mutex_ guards the configuration and lookup
@@ -38,7 +32,7 @@ namespace form::detail::experimental {
     void configure_tech_settings(
       form::experimental::config::tech_setting_config const& tech_config_settings) override;
 
-    void configure(form::experimental::config::item_config const& config_items) override;
+    void configure(std::vector<std::string> const& input_files) override;
 
     void read(std::string const& creator,
               std::string const& stage,
@@ -69,8 +63,9 @@ namespace form::detail::experimental {
                                      std::string const& label,
                                      std::string const& id);
 
-    /// Returns the configured file for the product.
-    std::string file_of(product_identity const& product) const;
+    /// Returns the input file whose catalog holds the product; throws if none or several hold it.
+    /// TODO: Add support for products found in multiple files.
+    std::string file_of(product_identity const& product);
 
     /// Returns the payload token for the given product and cell.
     token navigate(product_identity const& product, cell_index const& cell);
@@ -91,7 +86,7 @@ namespace form::detail::experimental {
                                                 std::string const& label);
 
     std::unique_ptr<i_storage_reader> store_reader_;
-    form::experimental::config::item_config config_items_;
+    std::vector<std::string> input_files_;
     form::experimental::config::tech_setting_config tech_settings_{};
     std::map<std::string, std::vector<form::technology::id>> file_technologies_;
 
