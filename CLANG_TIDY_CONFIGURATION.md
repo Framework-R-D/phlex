@@ -157,8 +157,8 @@ be granted write access, so `clang-tidy-report.yaml` handles all PR comment post
 
 **Features:**
 
-- Triggered by `@phlexbot tidy-fix [<check>...]` comment on PRs
-- Optionally specify specific checks to fix
+- Triggered by a `@phlexbot tidy-fix` comment on a PR
+- Optionally append comma-separated checks without brackets, as in `@phlexbot tidy-fix modernize-use-nullptr,readability-identifier-naming`
 - Attempts to reuse existing fixes from check workflow artifacts
 - Falls back to running `run-clang-tidy` if no prior fixes artifact is available
 - Applies fixes using `clang-apply-replacements`

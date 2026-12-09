@@ -7,9 +7,9 @@ path rather than its resolved target.
 
 From the MPD workspace root, use these paths:
 
-- `phlex-design/AGENTS.md` for design guidance and ADR storage rules.
-- `phlex-design/GLOSSARY.md` for shared domain vocabulary.
-- `phlex-design/adr/` for decisions relevant to the work.
+- Design guidance and ADR storage rules: `phlex-design/AGENTS.md`.
+- Shared domain vocabulary: `phlex-design/GLOSSARY.md`.
+- Decisions relevant to the work: `phlex-design/adr/`.
 
 For side-by-side checkouts, the same design files are under
 `../phlex-design/` relative to the framework repository root.
