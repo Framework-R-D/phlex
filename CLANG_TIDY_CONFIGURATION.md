@@ -159,16 +159,16 @@ be granted write access, so `clang-tidy-report.yaml` handles all PR comment post
 
 - Triggered by a `@phlexbot tidy-fix` comment on a PR
 - Optionally append comma-separated checks without brackets, as in `@phlexbot tidy-fix modernize-use-nullptr,readability-identifier-naming`
-- Attempts to reuse existing fixes from check workflow artifacts
-- Falls back to running `run-clang-tidy` if no prior fixes artifact is available
+- Attempts to reuse existing fixes from check workflow artifacts only when no checks are specified
+- Runs `run-clang-tidy` for a scoped request or if no prior fixes artifact is available
 - Applies fixes using `clang-apply-replacements`
 - Commits and pushes changes automatically
 - Posts inline PR comments with remaining issues
 
 **How it works:**
 
-1. Try to download existing `clang-tidy-fixes.yaml` from prior check/fix workflow runs
-2. If not available, configure with the `clang-tidy` CMake preset
+1. For an unscoped request, try to download existing `clang-tidy-fixes.yaml` from prior check/fix workflow runs
+2. For a scoped request or when no artifact is available, configure with the `clang-tidy` CMake preset
 3. Run `run-clang-tidy` (optionally with `-checks=-*,<requested-checks>`) to generate fixes
 4. Apply fixes using `clang-apply-replacements`, then commit and push any changes
 
