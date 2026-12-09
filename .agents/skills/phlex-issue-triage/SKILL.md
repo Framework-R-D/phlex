@@ -1,6 +1,6 @@
 ---
 name: phlex-issue-triage
-description: Triage Phlex GitHub issues and specs, choose the correct tracker, look up role labels, or manage issue dependencies. Use for companion-repository follow-up; use phlex-pr-workflow for review threads and PR bot commands.
+description: File Phlex GitHub issues, triage issues and specs, choose the correct tracker, look up role labels, or manage issue dependencies. Use for companion-repository follow-up; use phlex-pr-workflow for opening PRs, review threads, and PR bot commands.
 ---
 
 # Phlex Issue Triage
