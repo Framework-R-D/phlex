@@ -1,21 +1,10 @@
 # Domain docs
 
-Phlex has one shared domain context in the `phlex-design` repository.
-In an MPD workspace, `srcs/phlex` is the framework checkout and
-`phlex-design/` is at the workspace root. Use the `srcs/phlex` symlink
-path rather than its resolved target.
+Phlex shares its domain context with [phlex-design](https://github.com/Framework-R-D/phlex-design). In MPD, work through the `srcs/phlex` symlink. Locate the design checkout separately: check `/workspaces/phlex-design` in `phlex-dev`, the MPD root if the companion was placed there, or alongside the framework checkout for a side-by-side layout.
 
-From the MPD workspace root, use these paths:
+Read the sections relevant to the change from the design checkout or the corresponding upstream files:
 
-- Design guidance and ADR storage rules: `phlex-design/AGENTS.md`.
-- Shared domain vocabulary: `phlex-design/GLOSSARY.md`.
-- Decisions relevant to the work: `phlex-design/adr/`.
+- Shared vocabulary: [`doc/appendices/glossary.rst`](https://github.com/Framework-R-D/phlex-design/blob/main/doc/appendices/glossary.rst) and the [core data model in `AGENTS.md`](https://github.com/Framework-R-D/phlex-design/blob/main/AGENTS.md#core-data-model-vocabulary--used-everywhere).
+- Design decisions: start with [`design_agreements.md`](https://github.com/Framework-R-D/phlex-design/blob/main/design_agreements.md) and follow relevant topic documents it identifies. Do not assume a separate ADR directory exists.
 
-For side-by-side checkouts, the same design files are under
-`../phlex-design/` relative to the framework repository root.
-
-Use glossary terms in issues, designs, and tests. Read relevant ADRs
-before changing behavior, preserve their status, and flag conflicts
-explicitly. Keep the glossary and ADRs in `phlex-design`; do not create
-local copies. If the companion checkout is unavailable, note that the
-design sources could not be checked.
+Use glossary terms in issues, designs, and tests. Before changing domain behavior, architecture, or shared terminology, check the relevant design decisions. Preserve their status and flag conflicts explicitly. If the sources cannot be accessed, report that limitation; if they are accessible but contain no relevant decision, report that separately. Do not create local copies.
