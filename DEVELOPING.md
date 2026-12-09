@@ -27,21 +27,17 @@ establish build freshness; use them only when the build is already current.
 Phlex supports comprehensive code coverage measurement using CMake's built-in coverage support:
 
 ```bash
-# Configure with coverage enabled
-cmake -DCMAKE_BUILD_TYPE=Coverage -DENABLE_COVERAGE=ON /path/to/phlex/source
+# From the Phlex source root, configure with GCC coverage flags
+cmake --preset coverage-gcc -B build-coverage-gcc
 
 # Build and run tests
-# either:
-/path/to/phlex/scripts/verify.sh --build-dir .
-# or:
-cmake --build . -j $(nproc)
-ctest -j $(nproc)
+./scripts/verify.sh --build-dir build-coverage-gcc
 
 # Generate coverage reports
-ninja coverage-xml    # XML report for CI/Codecov
-ninja coverage-html   # HTML report for local viewing
-ninja coverage        # Basic coverage info via ctest
-ninja coverage-clean  # Clean coverage data files
+cmake --build build-coverage-gcc --target coverage-xml
+cmake --build build-coverage-gcc --target coverage-html
+cmake --build build-coverage-gcc --target coverage
+cmake --build build-coverage-gcc --target coverage-clean
 ```
 
 The coverage system:
