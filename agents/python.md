@@ -8,13 +8,13 @@
 ## Style, Typing, and Docstrings
 
 - **Target version and annotations**: target Python 3.12+, begin modules with `from __future__ import annotations` for deferred annotation evaluation, and annotate signatures for `mypy`.
-- **Formatting and linting**: `ruff` ([../pyproject.toml](../pyproject.toml)) enforces a 99-character line limit, double-quoted strings, Google-style docstrings, and import sorting (modules in `scripts/` are listed under `known-first-party` so `scripts/test/` imports sort cleanly).
+- **Formatting and linting**: use the Ruff settings in [../pyproject.toml](../pyproject.toml). `known-first-party` explicitly lists module names; add a new script module there if it needs first-party import sorting.
 
 ## Naming and Test Discovery
 
 - **Identifiers**: follow PEP 8 (`CapWords` for classes, `snake_case` for functions, methods, variables, and module names).
 - **Test module filenames**: name pytest files `test_*.py` and avoid names that shadow Python standard-library modules (such as `types.py`, `code.py`, or `test.py`), which break imports inside NumPy and embedded interpreters.
-- **CTest registration**: each `scripts/test/test_<module>.py` file is registered as an individual CTest named `scripts:<module>` (for example, `scripts:devcontainer_host`).
+- **CTest registration**: add each new `scripts/test/test_<module>.py` module to `scripts_test_modules` in [../scripts/test/CMakeLists.txt](../scripts/test/CMakeLists.txt). Only listed modules are registered as individual CTests named `scripts:<module>` (for example, `scripts:devcontainer_host`).
 
 ## Pyright and Runtime Paths
 

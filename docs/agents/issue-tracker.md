@@ -1,22 +1,14 @@
 # Issue tracker: GitHub
 
-Issues and specs live in `Framework-R-D/phlex`. Pass
-`--repo Framework-R-D/phlex` to `gh issue` commands and use explicit
-`repos/Framework-R-D/phlex/...` endpoints with `gh api`. Do not infer the
-tracker from `origin`.
+Use `Framework-R-D/phlex` as the default tracker. Follow the companion-repository obligations in [AGENTS.md](../../AGENTS.md#repository-layout-and-ecosystem) for design, examples, and packaging work. Always pass the actual `--repo OWNER/REPO` to `gh issue` and use explicit `repos/OWNER/REPO/...` endpoints with `gh api`; do not infer the tracker from `origin`. Get authorization before creating, commenting on, labeling, or closing an issue.
 
 ## Operations
 
 - Read a ticket and its discussion: `gh issue view <number> --repo Framework-R-D/phlex --json number,title,body,state,labels,comments`.
 - Find tickets: `gh issue list --repo Framework-R-D/phlex` with the relevant
   state and label filters.
-- Publish a spec or ticket: `gh issue create --repo Framework-R-D/phlex`
-  with its title and body. Use the [triage label mapping](triage-labels.md)
-  when a skill calls for a workflow label.
-- Link child tickets and blockers using GitHub sub-issues and native issue
-  dependencies. If those features are unavailable, use `Part of #<parent>`
-  and `Blocked by: #<number>` in the child body. A ticket is unblocked
-  when all blockers are closed.
+- Publish an authorized spec or ticket: `gh issue create --repo OWNER/REPO` with its title and body. Use the [triage label mapping](triage-labels.md) for Phlex workflow labels; check the companion repository's own labels for work filed there.
+- Link child tickets and blockers using GitHub sub-issues and native issue dependencies. If unavailable, write `Part of` and `Blocked by` with issue references in the child body. Use `OWNER/REPO#NUMBER` or a full issue URL for cross-repository links. Check the disposition of each blocker before declaring the issue unblocked.
 - Comment, label, or close tickets using `gh issue comment`,
   `gh issue edit`, or `gh issue close` with the explicit repo flag.
   Explain the disposition when closing a ticket.

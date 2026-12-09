@@ -23,7 +23,7 @@ Source code is licensed under Apache 2.0 at [Framework-R-D/phlex](https://github
 
 ### Issue tracker
 
-For issue and spec operations, use GitHub Issues in `Framework-R-D/phlex`.
+Use GitHub Issues in `Framework-R-D/phlex` by default; honor the companion-repository obligations below.
 See [issue tracker guidance](docs/agents/issue-tracker.md).
 
 ### Triage labels
@@ -105,7 +105,7 @@ Runtime environment variables:
 - `PYTHONPATH`: set only to user Python module directories (such as test sources or generated build outputs); `pymodule.cpp` configures prefix and virtual-environment `site-packages`.
 - `SPDLOG_LEVEL`: runtime logging verbosity.
 
-When running GitHub Actions locally with `act`, keep [.actrc](.actrc) intact and remove or ignore `act` checkout artifacts (such as `phlex-src/`) before running repo linters.
+When running GitHub Actions locally with `act`, keep [.actrc](.actrc) intact and exclude generated checkouts (such as `phlex-src/`) from lint inputs. Remove only artifacts you have verified were created by the current run; leave pre-existing paths untouched.
 
 ## Cross-Cutting File and Comment Rules
 
@@ -120,13 +120,13 @@ When running GitHub Actions locally with `act`, keep [.actrc](.actrc) intact and
   1. Fetch inline review threads (`gh api repos/Framework-R-D/phlex/pulls/<N>/comments`), general issue comments (`gh api repos/Framework-R-D/phlex/issues/<N>/comments`), and review states (`gh api repos/Framework-R-D/phlex/pulls/<N>/reviews`), then group findings by file/topic before editing.
   2. After pushing fixes, reply in each comment thread explaining what changed and why (`gh api repos/Framework-R-D/phlex/pulls/<N>/comments --method POST --field body="..." --field in_reply_to=<comment_id>`); leave thread resolution to the reviewer.
   3. When you disagree with a requested change, reply with your reasoning before pushing an alternative implementation.
-  4. Prefer triggering `@phlexbot` auto-fix comments over manual reformatting commits so formatting stays attributable to the bot and separate from logic changes.
+  4. Prefer `@phlexbot` auto-fixes when authorized to post the command and allow the workflow to update the PR branch. Keep formatting separate from logic changes.
 
-`@phlexbot` PR comment commands (require `OWNER`, `COLLABORATOR`, or `MEMBER` association; fix workflows push commits to the PR branch and require `WORKFLOW_PAT` on forks, while check workflows are read-only):
+`@phlexbot` PR comment commands require `OWNER`, `COLLABORATOR`, or `MEMBER` association. Fix workflows can push commits to the PR branch and require `WORKFLOW_PAT` on forks. Check workflows do not push commits but can post results to GitHub.
 
 | Comment | Effect |
 | :--- | :--- |
-| `@phlexbot format` | Run all format fixers (`clang-format`, `gersemi`, `ruff`, `markdownlint`, `jsonnetfmt`, `prettier`, header guards) and push one commit |
+| `@phlexbot format` | Run the format fixers in parallel. Each can push its own commit; the workflow combines the results in a PR comment, not the commits. |
 | `@phlexbot clang-fix` / `cmake-fix` / `python-fix` / `markdown-fix` / `jsonnet-fix` / `yaml-fix` / `header-guards-fix` | Run the named single-domain formatter and push fixes |
 | `@phlexbot tidy-fix [check1,check2,...]` | Apply `clang-tidy` fixes (optionally scoped to specific checks) and push |
 | `@phlexbot tidy-check` | Run read-only `clang-tidy` check and post results |
