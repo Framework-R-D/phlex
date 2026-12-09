@@ -4,7 +4,7 @@
 
 - **Formatting rules**: use the checked-in [.clang-format](../../../../.clang-format) as the source of truth.
 - **Static analysis and workflows**: read [the clang-tidy guide](../../../../CLANG_TIDY_CONFIGURATION.md) and [.clang-tidy](../../../../.clang-tidy) when running `run-clang-tidy`, configuring the preset, or adjusting check options.
-- **Header guards**: when adding, moving, or renaming `.hpp` files, run `python3 scripts/fix_header_guards.py --root . phlex/module.hpp` from the repository root, substituting the changed header path. Use `--check` for a read-only check. The `fix-header-guards` hook in [the pre-commit config](../../../../.pre-commit-config.yaml) runs the fixer on changed headers.
+- **Header guards**: when adding, moving, or renaming headers, run `python3 scripts/fix_header_guards.py --root . phlex/module.hpp` from the repository root, substituting the existing `.h` or `.hpp` path. A nonexistent path can produce a successful no-op. Use `--check` for read-only inspection. The `fix-header-guards` hook in [the pre-commit config](../../../../.pre-commit-config.yaml) runs the fixer on changed headers.
 
 ## Static Analysis Posture
 

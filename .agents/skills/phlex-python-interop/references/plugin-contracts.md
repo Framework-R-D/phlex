@@ -2,10 +2,10 @@
 
 ## Read By Subtask
 
-- **Plugin architecture and hybrid workflow overview**: read [the plugin README](../../../../plugins/python/README.md).
+- **Plugin architecture and hybrid workflow overview**: use the architecture and configuration sections of [the plugin README](../../../../plugins/python/README.md). For converter lookup, use the rules below.
 - **Registration wrappers, GIL guard, and owned handles**: read [wrap.hpp](../../../../plugins/python/src/wrap.hpp).
 - **Callback dispatch and type converters**: read [modulewrap.cpp](../../../../plugins/python/src/modulewrap.cpp) and [the annotation normalizer](../../../../plugins/python/python/phlex/_typing.py).
-- **Runtime imports**: set `PYTHONPATH` only to user module directories such as test sources and generated build outputs. [pymodule.cpp](../../../../plugins/python/src/pymodule.cpp) configures prefix and virtual-environment `site-packages`.
+- **Runtime imports**: for manual runs, put only user module directories (such as test sources and generated outputs) on `PYTHONPATH`. When Phlex initializes Python, [pymodule.cpp](../../../../plugins/python/src/pymodule.cpp) adds `CMAKE_PREFIX_PATH`-derived `site-packages`; it does not explicitly activate a virtual environment or perform this setup for an already-initialized interpreter. The [CTest environment](../../../../test/python/CMakeLists.txt) separately adds the selected interpreter's `Python_SITELIB` and `Python_SITEARCH`.
 
 ## Hybrid Workflow Test Structure
 
@@ -28,7 +28,7 @@ The Python plugin uses the **Python C API** directly (rather than `pybind11`) fo
 
 - **Converter registration**: `scalar_converters` and `vector_converters` in [modulewrap.cpp](../../../../plugins/python/src/modulewrap.cpp) dispatch via `converter_lookup::dispatch` on normalized annotation keys (such as `"bool"`, `"int32_t"`, `"float"`, `"double"`, and `"[float]"`).
   When adding support for a C++ type, register both scalar and collection converters as needed and add a round-trip test in `test/python/`.
-- **Exact dtype matching**: converter lookup requires exact type correspondence. Built-in Python `float` and `numpy.float32` select C++ `float`; annotate C++ `double` products with `numpy.float64` or `"double"`.
+- **Exact dtype matching**: converter lookup requires exact type correspondence. Built-in Python `float` selects C++ `float`; actual `numpy.float32` and `numpy.float64` type objects select C++ `float` and `double`, respectively. With `from __future__ import annotations`, write `value: double` without quotes for a C++ `double` scalar: Python stores the key `"double"` directly. Do not use `value: np.float64` or `value: numpy.float64` with deferred annotations; the normalizer does not receive the module globals. Without deferred annotations, `value: "double"` supplies the same key.
 - **Error handling**:
   - From C++ callbacks and converters invoked by the framework graph, extract active Python errors with `msg_from_py_error(...)` and throw `std::runtime_error`.
   - From C API functions returning `PyObject*`, set exceptions via `PyErr_SetString` or `PyErr_Format` and return `nullptr`.
