@@ -2,14 +2,13 @@
 
 ## Read By Subtask
 
-- **Formatting rules**: consult [../.clang-format](../.clang-format) (100-column limit, 2-space indent, `IncludeBlocks: Regroup`).
-- **Static analysis and workflows**: read [../CLANG_TIDY_CONFIGURATION.md](../CLANG_TIDY_CONFIGURATION.md) and [../.clang-tidy](../.clang-tidy) when running `run-clang-tidy`, configuring the `clang-tidy` CMake preset, or adjusting check options.
-- **Header guards**: when adding, moving, or renaming `.hpp` files, run `python3 scripts/fix_header_guards.py --root . phlex/module.hpp` from the repository root, substituting the changed header path. Use `--check` for a read-only check. The `fix-header-guards` hook in [../.pre-commit-config.yaml](../.pre-commit-config.yaml) runs the fixer on changed headers.
+- **Formatting rules**: use the checked-in [.clang-format](../../../../.clang-format) as the source of truth.
+- **Static analysis and workflows**: read [the clang-tidy guide](../../../../CLANG_TIDY_CONFIGURATION.md) and [.clang-tidy](../../../../.clang-tidy) when running `run-clang-tidy`, configuring the preset, or adjusting check options.
+- **Header guards**: when adding, moving, or renaming `.hpp` files, run `python3 scripts/fix_header_guards.py --root . phlex/module.hpp` from the repository root, substituting the changed header path. Use `--check` for a read-only check. The `fix-header-guards` hook in [the pre-commit config](../../../../.pre-commit-config.yaml) runs the fixer on changed headers.
 
 ## Static Analysis Posture
 
-`WarningsAsErrors` in [../.clang-tidy](../.clang-tidy) is currently empty while legacy findings are remediated.
-Write all new and modified C++23 code to pass `.clang-tidy` cleanly without introducing new diagnostics.
+Consult [.clang-tidy](../../../../.clang-tidy) for current check and enforcement settings; do not introduce new diagnostics.
 
 ## Files and Namespaces
 
@@ -18,7 +17,7 @@ Write all new and modified C++23 code to pass `.clang-tidy` cleanly without intr
 
 ## Identifier Naming
 
-Enforced by `readability-identifier-naming` in [../.clang-tidy](../.clang-tidy):
+Follow `readability-identifier-naming` in [.clang-tidy](../../../../.clang-tidy) when adding or renaming declarations:
 
 - **Default case**: use `lower_case` for namespaces, classes, structs, enums, enum enumerators, type aliases, functions, variables, parameters, and constants (follow `lower_case` on all new types even where older code still uses `PascalCase`).
 - **Member suffixes**: append a trailing `_` to private, protected, and constant data members; omit trailing underscores on public non-const members, locals, parameters, and functions.

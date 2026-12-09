@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Use `Framework-R-D/phlex` as the default tracker. Follow the companion-repository obligations in [AGENTS.md](../../AGENTS.md#repository-layout-and-ecosystem) for design, examples, and packaging work. Always pass the actual `--repo OWNER/REPO` to `gh issue` and use explicit `repos/OWNER/REPO/...` endpoints with `gh api`; do not infer the tracker from `origin`. Get authorization before creating, commenting on, labeling, or closing an issue.
+Use `Framework-R-D/phlex` as the default tracker. Follow the companion-repository obligations in [AGENTS.md](../../../../AGENTS.md#repository-layout-and-ecosystem) for design, examples, and packaging work. Always pass the actual `--repo OWNER/REPO` to `gh issue` and use explicit `repos/OWNER/REPO/...` endpoints with `gh api`; do not infer the tracker from `origin`. Get authorization before creating, commenting on, labeling, or closing an issue.
 
 ## Operations
 
