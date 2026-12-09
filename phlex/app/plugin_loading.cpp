@@ -1,5 +1,6 @@
 #include "phlex/app/plugin_loading.hpp"
 
+#include "phlex/app/plugin_resource.hpp"
 #include "phlex/configuration.hpp"
 #include "phlex/core/framework_graph.hpp"
 #include "phlex/core/graph_proxy.hpp"
@@ -165,6 +166,14 @@ namespace phlex::detail {
     auto& creator = create_module.emplace_back(module_plugin{.lib = std::move(lib), .fn = fn});
 
     configuration const config{adjusted_config};
+    if (adjusted_config.if_contains("py")) {
+      // Automatically add the gil_resource to be available for transform registration
+      [[maybe_unused]] static bool const gil_resource_created = [&] {
+        auto const r = resources_graph_proxy{g.registration_bundle(config)};
+        r.add_serialized_resource<phlex::detail::gil_resource>();
+        return true;
+      }();
+    }
     creator(g.module_proxy(config), config);
   }
 
