@@ -4,6 +4,7 @@
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/layer_path.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
@@ -74,7 +75,8 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
   auto join = multilayer_join_node<2>{
     graph,
     "multilayer_join_test",
-    std::vector<identifier>{identifier{"left_layer"}, identifier{"right_layer"}}};
+    std::vector<experimental::layer_path>{experimental::layer_path{"left_layer"},
+                                          experimental::layer_path{"right_layer"}}};
 
   oneapi::tbb::flow::queue_node<message_tuple<2>> sink{graph};
   make_edge(output_port<0>(join), sink);
@@ -95,11 +97,13 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
   CHECK_FALSE(sink.try_get(output));
 
   auto registration = join.index_ports();
-  CHECK(registration.input_layers == std::vector<identifier>{"left_layer", "right_layer"});
+  CHECK(registration.input_layers ==
+        std::vector<experimental::layer_path>{experimental::layer_path{"left_layer"},
+                                              experimental::layer_path{"right_layer"}});
   auto const& index_ports = registration.participants;
   REQUIRE(index_ports.size() == 2u);
-  CHECK(index_ports[0].layer == "left_layer"_id);
-  CHECK(index_ports[1].layer == "right_layer"_id);
+  CHECK(index_ports[0].layer == experimental::layer_path{"left_layer"});
+  CHECK(index_ports[1].layer == experimental::layer_path{"right_layer"});
   CHECK(index_ports[0].input_ordinal == 0u);
   CHECK(index_ports[1].input_ordinal == 1u);
   CHECK_FALSE(index_ports[0].accept_cells);
@@ -249,16 +253,18 @@ TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
   SECTION("registration identifies input layers and accumulator and product participants")
   {
     auto const registration = join.index_ports();
-    CHECK(registration.input_layers == std::vector<identifier>{"event"_id, "run"_id});
+    CHECK(registration.input_layers ==
+          std::vector<experimental::layer_path>{experimental::layer_path{"event"},
+                                                experimental::layer_path{"run"}});
     auto const& ports = registration.participants;
     REQUIRE(ports.size() == 3);
-    CHECK(ports[0].layer == "job"_id);
+    CHECK(ports[0].layer == experimental::layer_path{"job"});
     CHECK_FALSE(ports[0].input_ordinal.has_value());
     CHECK(ports[0].partition_port != nullptr);
-    CHECK(ports[1].layer == "event"_id);
+    CHECK(ports[1].layer == experimental::layer_path{"event"});
     CHECK(ports[1].input_ordinal == 0u);
     CHECK(ports[1].partition_port == nullptr);
-    CHECK(ports[2].layer == "run"_id);
+    CHECK(ports[2].layer == experimental::layer_path{"run"});
     CHECK(ports[2].input_ordinal == 1u);
     CHECK(ports[2].partition_port == nullptr);
   }

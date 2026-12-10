@@ -4,6 +4,7 @@
 #include "phlex/core/message.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/layer_path.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/utilities/bulleted_list.hpp"
 
@@ -19,13 +20,13 @@
 #include <vector>
 
 namespace {
-  std::vector<phlex::experimental::identifier> layers_from(phlex::product_selectors const& queries)
+  std::vector<phlex::experimental::layer_path> layers_from(phlex::product_selectors const& queries)
   {
-    std::vector<phlex::experimental::identifier> result;
+    std::vector<phlex::experimental::layer_path> result;
     result.reserve(queries.size());
     for (auto const& query : queries) {
       if (query.layer) {
-        result.push_back(query.layer->leaf());
+        result.push_back(*query.layer);
       }
     }
     return result;
@@ -86,14 +87,9 @@ namespace phlex::detail {
     if (input_product.layer) {
       auto const input_ordinal = port_index_for(input_products_, input_product);
       auto& layer_check = layer_checkers_.emplace_back(std::make_unique<layer_check_node_t>(
-        graph_,
-        tbb::flow::unlimited,
-        [this,
-         input_ordinal,
-         layer = static_cast<experimental::layer_path const&>(input_product.layer)](
-          message const& msg, auto& output) {
+        graph_, tbb::flow::unlimited, [this, input_ordinal](message const& msg, auto& output) {
           auto const& accepted = accepted_cells_[input_ordinal];
-          if (msg.store->layer_path_ends_with(layer) and
+          if (msg.store->layer_path_ends_with(layers_[input_ordinal]) and
               (not accepted or accepted->contains(msg.store->index()->layer_hash()))) {
             std::get<0>(output).try_put(msg);
           }
@@ -120,7 +116,7 @@ namespace phlex::detail {
   }
 
   product_selectors const& consumer::input() const noexcept { return input_products_; }
-  std::vector<phlex::experimental::identifier> const& consumer::layers() const noexcept
+  std::vector<phlex::experimental::layer_path> const& consumer::layers() const noexcept
   {
     return layers_;
   }

@@ -8,6 +8,7 @@
 #include "phlex/model/flush_gate.hpp"
 #include "phlex/model/flush_messages.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/layer_path.hpp"
 #include "phlex/phlex_core_export.hpp"
 
 #include <oneapi/tbb/concurrent_hash_map.h>
@@ -73,7 +74,7 @@ namespace phlex::detail {
     // This metadata lets the router discover generated paths before any runtime indices arrive.
     struct unfold_layer_spec {
       std::string name;
-      std::vector<phlex::experimental::identifier> input_layers;
+      std::vector<phlex::experimental::layer_path> input_layers;
       phlex::experimental::identifier output_layer;
     };
 
