@@ -25,7 +25,7 @@ namespace {
     result.reserve(queries.size());
     for (auto const& query : queries) {
       if (query.layer) {
-        result.push_back(query.layer);
+        result.push_back(query.layer->leaf());
       }
     }
     return result;
@@ -86,9 +86,14 @@ namespace phlex::detail {
     if (input_product.layer) {
       auto const input_ordinal = port_index_for(input_products_, input_product);
       auto& layer_check = layer_checkers_.emplace_back(std::make_unique<layer_check_node_t>(
-        graph_, tbb::flow::unlimited, [this, input_ordinal](message const& msg, auto& output) {
+        graph_,
+        tbb::flow::unlimited,
+        [this,
+         input_ordinal,
+         layer = static_cast<experimental::layer_path const&>(input_product.layer)](
+          message const& msg, auto& output) {
           auto const& accepted = accepted_cells_[input_ordinal];
-          if (msg.store->layer_name() == layers_[input_ordinal] and
+          if (msg.store->layer_path_ends_with(layer) and
               (not accepted or accepted->contains(msg.store->index()->layer_hash()))) {
             std::get<0>(output).try_put(msg);
           }
