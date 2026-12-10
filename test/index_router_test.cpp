@@ -34,9 +34,16 @@ namespace {
     }
 
     std::string name{"placeholder_fold_join"};
+    // Single-component input layers, and input layers that span several components.
     std::vector<experimental::identifier> input_layers;
+    std::vector<experimental::layer_path> input_paths;
 
     detail::join_participant& add_participant(experimental::identifier layer)
+    {
+      return add_participant(std::move(layer), placeholder_indices_, placeholder_tokens_);
+    }
+
+    detail::join_participant& add_participant(experimental::layer_path layer)
     {
       return add_participant(std::move(layer), placeholder_indices_, placeholder_tokens_);
     }
@@ -46,9 +53,17 @@ namespace {
       tbb::flow::receiver<detail::index_message>& indices,
       tbb::flow::receiver<detail::indexed_end_token>& completions)
     {
-      participants_.push_back({.layer = experimental::layer_path{std::vector{std::move(layer)}},
-                               .index_port = &indices,
-                               .completion_port = &completions});
+      return add_participant(
+        experimental::layer_path{std::vector{std::move(layer)}}, indices, completions);
+    }
+
+    detail::join_participant& add_participant(
+      experimental::layer_path layer,
+      tbb::flow::receiver<detail::index_message>& indices,
+      tbb::flow::receiver<detail::indexed_end_token>& completions)
+    {
+      participants_.push_back(
+        {.layer = std::move(layer), .index_port = &indices, .completion_port = &completions});
       return participants_.back();
     }
 
@@ -56,7 +71,7 @@ namespace {
 
     detail::join_registration registration() const
     {
-      std::vector<experimental::layer_path> layers;
+      auto layers = input_paths;
       for (auto const& layer : input_layers) {
         layers.emplace_back(std::vector{layer});
       }
@@ -741,4 +756,40 @@ TEST_CASE("Counting layers outside the join's input chain are not counted", "[gr
   REQUIRE(job_tokens.try_get(token));
   CHECK(token.index == job);
   CHECK(token.count == 2);
+}
+
+TEST_CASE("Join domains match input layers by path, not by leaf name", "[graph]")
+{
+  using namespace phlex::experimental::literals;
+  // /job/run/subrun/calib is deeper than /job/calib/step, but only the latter ends with the input
+  // "calib/step". The "calib" slot must therefore count "calib/step" cells.
+  tbb::flow::graph graph;
+  tbb::flow::queue_node<detail::index_message> indices{graph};
+  tbb::flow::queue_node<detail::indexed_end_token> calib_tokens{graph};
+  tbb::flow::queue_node<detail::indexed_end_token> step_tokens{graph};
+
+  router_fixture router{graph};
+  router.driver_paths = {experimental::layer_path{"/job/calib/step"},
+                         experimental::layer_path{"/job/run/subrun/calib"}};
+  router.join.input_paths = {experimental::layer_path{"calib/step"}};
+  router.join.add_participant("calib"_id, indices, calib_tokens);
+  router.join.add_participant(experimental::layer_path{"calib/step"}, indices, step_tokens);
+  router.finalize();
+
+  auto const job = data_cell_index::job();
+  auto const calib = job->make_child("calib", 0);
+  router.route(job, {});
+  router.route(calib, {});
+
+  auto calib_counts = std::make_shared<detail::data_cell_counts>();
+  calib_counts->emplace(calib->make_child("step", 0)->layer_hash(), 2);
+  auto job_counts = std::make_shared<detail::data_cell_counts>();
+  job_counts->emplace(calib->layer_hash(), 1);
+  router.drain({{.index = calib, .counts = calib_counts}, {.index = job, .counts = job_counts}});
+  graph.wait_for_all();
+
+  detail::indexed_end_token token;
+  REQUIRE(calib_tokens.try_get(token));
+  CHECK(token.index == calib);
+  CHECK(std::cmp_equal(token.count, 2));
 }
