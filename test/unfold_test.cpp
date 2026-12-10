@@ -476,11 +476,13 @@ TEST_CASE("Unfold flush expectations distinguish repeated layer names", "[graph]
     gen->add_layer("spill", {.parent_layer = "job", .count = 3});
     auto g = phlex::detail::framework_graph::without_driver("test");
     g.add_driver(gen);
-    g.provide(
-       "provide_n",
-       [](data_cell_index const& index) { return index.depth() == 1 ? 2u : 3u; },
-       concurrency::unlimited)
-      .output_product("src", "n", "spill");
+    auto const provide_n = [](data_cell_index const& index) {
+      return index.depth() == 1 ? 2u : 3u;
+    };
+    g.provide("provide_top_level_n", provide_n, concurrency::unlimited)
+      .output_product("src", "n", "/job/spill");
+    g.provide("provide_run_n", provide_n, concurrency::unlimited)
+      .output_product("src", "n", "/job/run/spill");
     g.provide(
        "provide_run", [](data_cell_index const&) { return 7u; }, concurrency::unlimited)
       .output_product("src", "n", "run");

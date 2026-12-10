@@ -149,11 +149,16 @@ TEST_CASE("Multi-layer fold with parent and child inputs", "[graph][fold]")
     std::string partition;
     unsigned int provided_events{};
     std::vector<unsigned int> expected_sums;
+    // Each provider names one complete path, so a layer name on several branches needs several.
+    std::vector<std::string> event_paths;
+    std::vector<std::string> subevent_paths;
     SECTION("Partition shares the parent input layer")
     {
       gen->add_layer("event", {.parent_layer = "job", .count = number_events});
       gen->add_layer("subevent", {.parent_layer = "event", .count = number_subevents});
       partition = "event";
+      event_paths = {"/job/event"};
+      subevent_paths = {"/job/event/subevent"};
       provided_events = number_events;
       expected_sums = {145u, 245u};
     }
@@ -165,19 +170,38 @@ TEST_CASE("Multi-layer fold with parent and child inputs", "[graph][fold]")
       gen->add_layer("subevent", {.parent_layer = "/job/run/event", .count = number_subevents});
       gen->add_layer("subevent", {.parent_layer = "/job/event", .count = number_subevents});
       partition = "run";
+      event_paths = {"/job/run/event", "/job/event"};
+      subevent_paths = {"/job/run/event/subevent", "/job/event/subevent"};
       provided_events = number_events + 1;
       expected_sums = {390u};
     }
 
     auto g = phlex::detail::framework_graph::without_driver("test");
     g.add_driver(gen);
-    g.provide(
-       "provide_parent_number",
-       [](data_cell_index const& id) -> unsigned int { return 10u * (id.number() + 1); },
-       concurrency::unlimited)
-      .output_product("input", "number", "event");
-    g.provide("provide_child_number", provide_number, concurrency::unlimited)
-      .output_product("input", "number", "subevent");
+    auto const provide_parent_number = [](data_cell_index const& id) -> unsigned int {
+      return 10u * (id.number() + 1);
+    };
+    std::vector<std::string> parent_providers;
+    std::vector<std::string> child_providers;
+    for (auto const& path : event_paths) {
+      auto const& name = parent_providers.emplace_back("provide_parent_number_" +
+                                                       std::to_string(parent_providers.size()));
+      g.provide(name, provide_parent_number, concurrency::unlimited)
+        .output_product("input", "number", path);
+    }
+    for (auto const& path : subevent_paths) {
+      auto const& name = child_providers.emplace_back("provide_child_number_" +
+                                                      std::to_string(child_providers.size()));
+      g.provide(name, provide_number, concurrency::unlimited)
+        .output_product("input", "number", path);
+    }
+    auto const executions = [&g](std::vector<std::string> const& names) {
+      std::size_t total = 0;
+      for (auto const& name : names) {
+        total += g.execution_count(name);
+      }
+      return total;
+    };
 
     // The accumulator is first. Bookkeeping must count subevents in either input order.
     g.fold(
@@ -195,9 +219,8 @@ TEST_CASE("Multi-layer fold with parent and child inputs", "[graph][fold]")
 
     g.execute();
 
-    CHECK(g.execution_count("provide_parent_number") == provided_events);
-    CHECK(g.execution_count("provide_child_number") ==
-          std::size_t{provided_events} * number_subevents);
+    CHECK(executions(parent_providers) == provided_events);
+    CHECK(executions(child_providers) == std::size_t{provided_events} * number_subevents);
     CHECK(g.execution_count("add_parent_and_child") ==
           std::size_t{number_events} * number_subevents);
     std::ranges::sort(sums);
