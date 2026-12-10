@@ -98,6 +98,7 @@ install(
     detail/make_node_name.hpp
     detail/maybe_predicates.hpp
     detail/repeater_node.hpp
+    detail/unfold_adapters.hpp
   DESTINATION include/phlex/core/detail
 )
 target_include_directories(phlex_core PRIVATE ${PROJECT_SOURCE_DIR})
