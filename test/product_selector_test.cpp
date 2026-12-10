@@ -97,15 +97,19 @@ TEST_CASE("Selectors match product specifications by creator, suffix, and type",
     experimental::node_name{"plugin:algo"}, "prod"_id, make_type_id<int>()};
   product_specification const unqualified{
     experimental::node_name{"algo"}, "prod"_id, make_type_id<int>()};
+  product_specification const overlapped{
+    experimental::node_name{"other:plugin"}, "prod"_id, make_type_id<int>()};
   product_specification const empty_suffix{experimental::node_name{"algo"}, suffix_t{}, type_id{}};
 
-  SECTION("A creator selects only the full algorithm name")
+  SECTION("A creator selects only the full node name")
   {
     CHECK_FALSE(product_selector{.creator = "plugin"}.match(qualified));
     CHECK_FALSE(product_selector{.creator = "algo"}.match(qualified));
     CHECK(product_selector{.creator = "plugin:algo"}.match(qualified));
+    CHECK_FALSE(product_selector{.creator = "plugin:algo"}.match(unqualified));
     CHECK(product_selector{.creator = "algo"}.match(unqualified));
     CHECK_FALSE(product_selector{.creator = "plugin"}.match(unqualified));
+    CHECK_FALSE(product_selector{.creator = "plugin"}.match(overlapped));
     CHECK_FALSE(product_selector{.creator = "other"}.match(qualified));
   }
   SECTION("An omitted creator or suffix is a wildcard")
@@ -127,17 +131,41 @@ TEST_CASE("Selectors match product specifications by creator, suffix, and type",
   }
 }
 
-TEST_CASE("Creator criteria match complete algorithm names", "[data model]")
+TEST_CASE("Selectors match other selectors by creator", "[data model]")
 {
-  experimental::product_specification const qualified{
-    experimental::node_name{"reco:find_hits"}, "hits"_id, experimental::make_type_id<int>()};
-  experimental::product_specification const unqualified{
-    experimental::node_name{"find_hits"}, "hits"_id, experimental::make_type_id<int>()};
+  product_selector const omitted{.layer = "event", .suffix = "hits"};
+  product_selector const reco{.creator = "reco", .layer = "event", .suffix = "hits"};
+  product_selector const find_hits{.creator = "find_hits", .layer = "event", .suffix = "hits"};
+  product_selector const reco_hits{.creator = "reco:find_hits", .layer = "event", .suffix = "hits"};
+  product_selector const other_hits{
+    .creator = "other:find_hits", .layer = "event", .suffix = "hits"};
+  product_selector const other_reco{.creator = "other:reco", .layer = "event", .suffix = "hits"};
+  product_selector const reco_other{.creator = "reco:other", .layer = "event", .suffix = "hits"};
 
-  CHECK_FALSE(product_selector{.creator = "reco"}.match(qualified));
-  CHECK_FALSE(product_selector{.creator = "find_hits"}.match(qualified));
-  CHECK(product_selector{.creator = "reco:find_hits"}.match(qualified));
-  CHECK_FALSE(product_selector{.creator = "reco:find_hits"}.match(unqualified));
-  CHECK(product_selector{.creator = "find_hits"}.match(unqualified));
-  CHECK(product_selector{}.match(qualified));
+  SECTION("An omitted creator matches any supplied creator, but not the reverse")
+  {
+    CHECK(omitted.match(omitted));
+    CHECK(omitted.match(reco));
+    CHECK(omitted.match(reco_hits));
+    CHECK_FALSE(reco.match(omitted));
+    CHECK_FALSE(reco_hits.match(omitted));
+  }
+  SECTION("Supplied creators match if and only if their full node names are equal")
+  {
+    CHECK(reco.match(reco));
+    CHECK(reco_hits.match(reco_hits));
+    CHECK_FALSE(reco.match(reco_hits));
+    CHECK_FALSE(reco_hits.match(reco));
+    CHECK_FALSE(find_hits.match(reco_hits));
+    CHECK_FALSE(reco_hits.match(find_hits));
+    CHECK_FALSE(reco_hits.match(other_hits));
+    CHECK_FALSE(other_hits.match(reco_hits));
+  }
+  SECTION("Overlapping plugin labels and algorithm names do not match across forms")
+  {
+    CHECK_FALSE(reco.match(other_reco));
+    CHECK_FALSE(other_reco.match(reco));
+    CHECK_FALSE(reco_other.match(other_reco));
+    CHECK_FALSE(other_reco.match(reco_other));
+  }
 }
