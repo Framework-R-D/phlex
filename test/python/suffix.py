@@ -116,13 +116,14 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
     )
 
     # observers without suffix
+    label = config["module_label"]
 
     # test for failing suffix (incorrect type: not a string)
     try:
         m.observe(
             observe_one,
             input_family=[
-                {"creator": "pysuffix:constant_one", "layer": "event", "suffix": 42},
+                {"creator": f"{label}:constant_one", "layer": "event", "suffix": 42},
             ],
         )
         assert not "supposed to be here"
@@ -131,7 +132,7 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
         m.observe(
             observe_one,
             input_family=[
-                {"creator": "pysuffix:constant_one", "layer": "event"},
+                {"creator": f"{label}:constant_one", "layer": "event"},
             ],
         )
 
@@ -139,16 +140,16 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
     m.observe(
         observe_two,
         input_family=[
-            {"creator": "pysuffix:constant_one", "layer": "event"},
-            {"creator": "pysuffix:constant_two", "layer": "event"},
+            {"creator": f"{label}:constant_one", "layer": "event"},
+            {"creator": f"{label}:constant_two", "layer": "event"},
         ],
     )
     m.observe(
         observe_three,
         input_family=[
-            {"creator": "pysuffix:constant_one", "layer": "event"},
-            {"creator": "pysuffix:constant_two", "layer": "event"},
-            {"creator": "pysuffix:constant_three", "layer": "event"},
+            {"creator": f"{label}:constant_one", "layer": "event"},
+            {"creator": f"{label}:constant_two", "layer": "event"},
+            {"creator": f"{label}:constant_three", "layer": "event"},
         ],
     )
 
@@ -158,10 +159,10 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
         m.observe(
             observe_three,
             input_family=[
-                {"creator": "pysuffix:constant_one", "layer": "event"},
-                {"creator": "pysuffix:constant_two", "layer": "event"},
-                {"creator": "pysuffix:constant_three", "layer": "event"},
-                {"creator": "pysuffix:constant_four", "layer": "event"},
+                {"creator": f"{label}:constant_one", "layer": "event"},
+                {"creator": f"{label}:constant_two", "layer": "event"},
+                {"creator": f"{label}:constant_three", "layer": "event"},
+                {"creator": f"{label}:constant_four", "layer": "event"},
             ],
         )
         assert not "supposed to be here"
@@ -173,23 +174,23 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
         observe_one,
         name="observe_one_ws",
         input_family=[
-            {"creator": "pysuffix:constant_one", "layer": "event", "suffix": "output_one"},
+            {"creator": f"{label}:constant_one", "layer": "event", "suffix": "output_one"},
         ],
     )
     m.observe(
         observe_two,
         name="observe_two_ws",
         input_family=[
-            {"creator": "pysuffix:constant_one", "layer": "event", "suffix": "output_one"},
-            {"creator": "pysuffix:constant_two", "layer": "event", "suffix": "output_two"},
+            {"creator": f"{label}:constant_one", "layer": "event", "suffix": "output_one"},
+            {"creator": f"{label}:constant_two", "layer": "event", "suffix": "output_two"},
         ],
     )
     m.observe(
         observe_three,
         name="observe_three_ws",
         input_family=[
-            {"creator": "pysuffix:constant_one", "layer": "event", "suffix": "output_one"},
-            {"creator": "pysuffix:constant_two", "layer": "event", "suffix": "output_two"},
-            {"creator": "pysuffix:constant_three", "layer": "event", "suffix": "output_three"},
+            {"creator": f"{label}:constant_one", "layer": "event", "suffix": "output_one"},
+            {"creator": f"{label}:constant_two", "layer": "event", "suffix": "output_two"},
+            {"creator": f"{label}:constant_three", "layer": "event", "suffix": "output_three"},
         ],
     )
