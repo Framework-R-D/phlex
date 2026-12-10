@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -296,7 +297,9 @@ namespace phlex::detail {
             it->second.input_product.layer = node->layer();
           }
           make_edge(node->output_port(), *port);
-          selected_providers.push_back({source_name, node.get(), bundle.max_concurrency.value});
+          selected_providers.push_back({.source_name = source_name,
+                                        .node = node.get(),
+                                        .concurrency = bundle.max_concurrency.value});
           providers.try_emplace(provider_name, std::move(node));
         }
       }
