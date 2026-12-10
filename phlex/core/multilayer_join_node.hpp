@@ -110,6 +110,19 @@ namespace phlex::detail {
     join_registration index_ports()
     {
       join_registration result{.input_layers = layers_, .participants = {}};
+      auto register_inputs = [this, &result]<std::size_t... Is>(std::index_sequence<Is...>) {
+        if (repeaters_.empty()) {
+          (result.inputs.push_back(
+             {.data_port = &input_port<Is>(join_), .invocation_port = &input_port<Is>(join_)}),
+           ...);
+        } else {
+          (result.inputs.push_back({.data_port = &repeaters_[Is]->data_port(),
+                                    .invocation_port = &input_port<Is>(join_),
+                                    .repeater = &tbb::flow::output_port<0>(*repeaters_[Is])}),
+           ...);
+        }
+      };
+      register_inputs(std::make_index_sequence<NInputs>{});
       result.participants.reserve(repeaters_.size());
       for (std::size_t i = 0; i != repeaters_.size(); ++i) {
         result.participants.push_back({.layer = layers_[i],

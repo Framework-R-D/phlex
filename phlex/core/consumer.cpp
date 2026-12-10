@@ -80,11 +80,16 @@ namespace phlex::detail {
 
   tbb::flow::receiver<message>& consumer::port(product_selector const& input_product)
   {
-    auto& next = port_for(input_product);
+    return port(port_index_for(input_products_, input_product), port_for(input_product));
+  }
+
+  tbb::flow::receiver<message>& consumer::port(std::size_t const input_ordinal,
+                                               tbb::flow::receiver<message>& next)
+  {
+    auto const& input_product = input_products_.at(input_ordinal);
 
     // If input_product doesn't have a layer, it must be for a node that allows layer omission
     if (input_product.layer) {
-      auto const input_ordinal = port_index_for(input_products_, input_product);
       auto& layer_check = layer_checkers_.emplace_back(std::make_unique<layer_check_node_t>(
         graph_, tbb::flow::unlimited, [this, input_ordinal](message const& msg, auto& output) {
           auto const& accepted = accepted_cells_[input_ordinal];

@@ -23,6 +23,7 @@
 #include <format>
 #include <map>
 #include <ranges>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -220,6 +221,32 @@ namespace phlex::detail {
 
   void framework_graph::make_filter_edges()
   {
+    // Filter and routing catalogs identify consumers by name, not by their node kind.
+    std::map<std::string, std::size_t> name_counts;
+    std::set<std::string> filtered_names;
+    auto collect_names = [&]<typename Nodes>(Nodes const& nodes) {
+      for (auto const& [name, node] : nodes) {
+        ++name_counts[name];
+        if (not node->when().empty()) {
+          filtered_names.insert(name);
+        }
+      }
+    };
+    collect_names(nodes_.predicates);
+    collect_names(nodes_.observers);
+    collect_names(nodes_.outputs);
+    collect_names(nodes_.folds);
+    collect_names(nodes_.unfolds);
+    collect_names(nodes_.transforms);
+    for (auto const& name : filtered_names) {
+      if (name_counts.at(name) > 1u) {
+        throw std::runtime_error(std::format(
+          "Filtered node '{}' shares its name with another node. Names must be unique across "
+          "consumer kinds when filtering is configured.",
+          name));
+      }
+    }
+
     // Create filters for predicates and connect them to their consumers
     filters_.merge(internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.predicates));
     filters_.merge(internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.observers));

@@ -42,6 +42,7 @@ namespace phlex::detail {
     unsigned int value(std::size_t msg_id) const;
     void erase(accessor& a);
     bool claim(accessor& a, std::size_t msg_id);
+    void claim_for_data(accessor& a, std::size_t msg_id);
 
   private:
     // Fixed at construction; decision_map is already non-copyable via concurrent_hash_map.
@@ -64,6 +65,9 @@ namespace phlex::detail {
     bool is_complete(std::size_t msg_id) const;
 
     void update(std::size_t msg_id, phlex::experimental::product_store_const_ptr const& store);
+    void update(std::size_t msg_id,
+                std::size_t input_ordinal,
+                phlex::experimental::product_store_const_ptr const& store);
     std::vector<phlex::experimental::product_store_const_ptr> release_data(std::size_t msg_id);
 
   private:

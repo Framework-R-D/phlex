@@ -29,11 +29,20 @@ namespace phlex::detail {
     std::optional<std::size_t> input_ordinal;
   };
 
+  // A filter intercepts the aligned stream without changing its original input assignment.
+  struct invocation_input {
+    gsl::not_null<tbb::flow::receiver<message>*> data_port;
+    gsl::not_null<tbb::flow::receiver<message>*> invocation_port;
+    tbb::flow::sender<message>* repeater{nullptr};
+  };
+
   // Product inputs drive invocations; all participants constrain their ancestry.
   // Empty participants mean that no router registration is needed.
   struct join_registration {
     std::vector<phlex::experimental::identifier> input_layers;
     std::vector<join_participant> participants;
+    // Product ports in argument order, before and after invocation-ID alignment.
+    std::vector<invocation_input> inputs{};
   };
 }
 
