@@ -34,14 +34,31 @@ namespace phlex {
 namespace phlex::detail {
 
   template <typename T>
-  concept selector_or_resource = is_product_selector<T> || is_resource<T>;
+  concept selector_or_resource = is_input_spec<T> || is_resource<T>;
+
+  template <typename Param, typename Spec>
+  constexpr bool input_spec_matches = [] {
+    if constexpr (internal::is_resolved_association_param<Param>::value) {
+      if constexpr (is_resolve_selector<Spec>) {
+        return std::same_as<typename std::remove_cvref_t<Param>::association_type,
+                            typename std::remove_cvref_t<Spec>::association_type>;
+      }
+      return false;
+    } else {
+      return is_product_selector<Spec>;
+    }
+  }();
 
   template <typename Split, typename... Args>
   auto partition_selectors_and_resources(Args&&... args)
   {
     auto all = std::forward_as_tuple(std::forward<Args>(args)...);
     auto selectors = [&all]<std::size_t... Is>(std::index_sequence<Is...>) {
-      return std::array<product_selector, Split::number_selectors>{std::move(std::get<Is>(all))...};
+      if constexpr ((is_product_selector<decltype(std::get<Is>(all))> and ...)) {
+        return std::array<product_selector, sizeof...(Is)>{std::move(std::get<Is>(all))...};
+      } else {
+        return std::make_tuple(std::move(std::get<Is>(all))...);
+      }
     }(std::make_index_sequence<Split::number_selectors>{});
     auto resources = [&all]<std::size_t... Is>(std::index_sequence<Is...>) {
       return
@@ -81,46 +98,75 @@ namespace phlex::detail {
     {
     }
 
-    template <std::size_t NProducts, typename... Resources>
-    auto input_family(std::array<product_selector, NProducts> input_args, std::tuple<Resources...>)
+    template <typename... Specs, typename... Resources>
+    auto input_family(std::tuple<Specs...> input_args, std::tuple<Resources...>)
     {
+      constexpr auto NProducts = sizeof...(Specs);
+      static_assert(
+        (is_input_spec<Specs> && ...),
+        "Product inputs must be product selectors or resolved-association declarations.");
       static_assert((is_resource<Resources> && ...),
                     "The second argument to input_family(...) must be a tuple of resources.");
       static_assert(num_inputs == NProducts + sizeof...(Resources),
                     "The number of function parameters is not the same as the number of specified "
                     "input arguments.");
 
-      populate_types<boost::mp11::mp_take_c<input_parameter_types, NProducts>>(input_args);
+      using product_parameters = boost::mp11::mp_take_c<input_parameter_types, NProducts>;
+      []<std::size_t... Is>(std::index_sequence<Is...>) {
+        static_assert(
+          (input_spec_matches<std::tuple_element_t<Is, product_parameters>, Specs> && ...),
+          "Each input specification must match its product parameter type.");
+      }(std::make_index_sequence<NProducts>{});
+      product_selectors input_ports;
+      input_ports.reserve(number_ports_for<product_parameters>);
+      std::apply(
+        [&input_ports](auto&&... specs) {
+          (append_ports(input_ports, std::forward<decltype(specs)>(specs)), ...);
+        },
+        std::move(input_args));
+      populate_port_types<product_parameters>(input_ports);
 
       using node_type = HOF<AlgorithmBits, internal::resource_type_t<Resources>...>;
       static constexpr auto num_outputs = node_type::number_output_products;
 
       if constexpr (num_outputs == 0ull) {
-        registrar_.set_creator([this, inputs = std::move(input_args)](
+        registrar_.set_creator([this, inputs = std::move(input_ports)](
                                  auto predicates, auto const& /* output_product_suffixes */) {
           return std::make_unique<node_type>(std::move(name_),
                                              concurrency_.value,
                                              std::move(predicates),
                                              graph_,
                                              std::move(alg_),
-                                             std::vector(std::from_range, std::move(inputs)),
+                                             std::move(inputs),
                                              resources_);
         });
       } else {
         registrar_.set_creator(
-          [this, inputs = std::move(input_args)](auto predicates, auto output_product_suffixes) {
+          [this, inputs = std::move(input_ports)](auto predicates, auto output_product_suffixes) {
             return std::make_unique<node_type>(std::move(name_),
                                                stage_,
                                                concurrency_.value,
                                                std::move(predicates),
                                                graph_,
                                                std::move(alg_),
-                                               std::vector(std::from_range, std::move(inputs)),
+                                               std::move(inputs),
                                                std::move(output_product_suffixes),
                                                resources_);
           });
       }
       return upstream_predicates<NodePtr, num_outputs>{std::move(registrar_), config_};
+    }
+
+    template <std::size_t NProducts, typename... Resources>
+    auto input_family(std::array<product_selector, NProducts> input_args,
+                      std::tuple<Resources...> resources)
+    {
+      auto specs = std::apply(
+        [](auto&&... selectors) {
+          return std::make_tuple(std::forward<decltype(selectors)>(selectors)...);
+        },
+        std::move(input_args));
+      return input_family(std::move(specs), std::move(resources));
     }
 
     auto input_family(std::array<product_selector, num_inputs> input_args)
@@ -134,7 +180,20 @@ namespace phlex::detail {
       product_selector first_selector,              // NOLINT(performance-unnecessary-value-param)
       selector_or_resource auto... additional_args) // NOLINT(performance-unnecessary-value-param)
     {
-      using split = resource_split<decltype(first_selector), decltype(additional_args)...>;
+      return input_family_arguments(std::move(first_selector), std::move(additional_args)...);
+    }
+
+    auto input_family(is_resolve_selector auto first_spec,
+                      selector_or_resource auto... additional_args)
+    {
+      return input_family_arguments(std::move(first_spec), std::move(additional_args)...);
+    }
+
+  private:
+    auto input_family_arguments(is_input_spec auto first_spec,
+                                selector_or_resource auto... additional_args)
+    {
+      using split = resource_split<decltype(first_spec), decltype(additional_args)...>;
       static_assert(split::resources_are_last,
                     "All resource<T> arguments to input_family(...) must follow the "
                     "product_selector arguments.");
@@ -143,11 +202,10 @@ namespace phlex::detail {
                     "input arguments.");
 
       auto [selectors, resources] = partition_selectors_and_resources<split>(
-        std::move(first_selector), std::move(additional_args)...);
+        std::move(first_spec), std::move(additional_args)...);
       return input_family(std::move(selectors), std::move(resources));
     }
 
-  private:
     configuration const* config_;
     phlex::experimental::node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)

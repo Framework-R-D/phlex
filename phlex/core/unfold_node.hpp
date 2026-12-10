@@ -32,9 +32,11 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -74,6 +76,13 @@ namespace phlex::detail {
     static constexpr std::size_t num_inputs = std::tuple_size_v<all_input_args>;
     using input_args = all_input_args;
     static constexpr std::size_t num_outputs = number_output_objects<Unfold>;
+
+    static_assert(
+      []<std::size_t... Is>(std::index_sequence<Is...>) {
+        return ((ports_for<std::tuple_element_t<Is, input_args>> == 1) and ...);
+      }(std::make_index_sequence<num_inputs>{}),
+      "Resolved association inputs are not supported by unfold algorithms.");
+
     using function_t = std::decay_t<Unfold>;
     using builder = node_builder<messages_t<num_inputs>,
                                  multifunction_outputs<message, index_message, unfold_flush>,
@@ -138,6 +147,11 @@ namespace phlex::detail {
       return receiver_for<num_inputs>(join_, input(), input_product, unfold_);
     }
 
+    tbb::flow::receiver<message>& port_for_ordinal(std::size_t input_ordinal) override
+    {
+      return receiver_for<num_inputs>(join_, input_ordinal, unfold_);
+    }
+
     tbb::flow::sender<message>& output_port() override
     {
       return tbb::flow::output_port<0>(unfold_);
@@ -151,6 +165,14 @@ namespace phlex::detail {
       return tbb::flow::output_port<2>(unfold_);
     }
     phlex::experimental::product_specifications const& output() const override { return output_; }
+
+    std::optional<phlex::experimental::identifier> output_layer() const override
+    {
+      if (not valid_identifier(child_layer())) {
+        return std::nullopt;
+      }
+      return phlex::experimental::identifier{std::string_view{child_layer()}};
+    }
 
     template <std::size_t... Is>
     void call(Predicate const& predicate,

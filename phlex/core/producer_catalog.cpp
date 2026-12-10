@@ -57,6 +57,14 @@ namespace {
       return false;
     }
 
+    if (query.layer && producer.output_layer && *query.layer != *producer.output_layer) {
+      spdlog::debug("Output layer mismatch between ({}) and {} (layer {}). Excluding candidate.",
+                    query.to_string(),
+                    producer.node.to_string(),
+                    *producer.output_layer);
+      return false;
+    }
+
     if (query.type.valid() && query.type != producer.type) {
       spdlog::debug("Matched ({}) from {} but types don't match (`{}` vs `{}`). Excluding "
                     "from candidate list.",
@@ -147,6 +155,7 @@ namespace phlex::detail {
                              .node = node->name(),
                              .output_port = &node->output_port(),
                              .type = product_spec.type(),
+                             .output_layer = node->output_layer(),
                            });
       }
     }

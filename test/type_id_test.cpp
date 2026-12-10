@@ -1,3 +1,4 @@
+#include "phlex/model/association.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/type_id.hpp"
 
@@ -13,6 +14,7 @@
 #include <typeindex>
 #include <vector>
 
+using phlex::experimental::association;
 using phlex::experimental::make_type_id;
 using phlex::experimental::type_id;
 
@@ -157,6 +159,69 @@ TEST_CASE("Type ID output type deduction", "[type_id]")
   std::function const test_fn = [](int a, float b) -> std::tuple<int, float> { return {a, b}; };
   phlex::detail::type_ids test_fn_out{make_type_id<int>(), make_type_id<float>()};
   CHECK(phlex::detail::make_output_type_ids<decltype(test_fn)>() == test_fn_out);
+}
+
+TEST_CASE("Type ID handle parameter qualifiers preserve product identity", "[type_id]")
+{
+  using product = std::vector<int>;
+  using handle = phlex::handle<product>;
+  auto const expected = make_type_id<product>();
+  for (auto const& actual : {make_type_id<handle>(),
+                             make_type_id<handle const>(),
+                             make_type_id<handle&>(),
+                             make_type_id<handle const&>(),
+                             make_type_id<handle&&>(),
+                             make_type_id<handle const&&>()}) {
+    CHECK(actual.valid());
+    CHECK(actual.is_list());
+    CHECK(actual == expected);
+    CHECK(actual.exact_compare(expected));
+  }
+  static_assert(make_type_id<phlex::handle<int> const&>().fundamental() == type_id::builtin::int_v);
+}
+
+TEST_CASE("Type ID association identity", "[type_id][references]")
+{
+  auto const plain = make_type_id<association<int, double>>();
+  auto const swapped = make_type_id<association<double, int>>();
+  auto const payload = make_type_id<association<int, double, float>>();
+  auto const other_payload = make_type_id<association<int, double, double>>();
+  auto const duplicate = make_type_id<association<int, double, void>>();
+
+  CHECK(plain.valid());
+  CHECK(plain.is_association());
+  CHECK(plain.has_children());
+  CHECK_FALSE(plain.is_list());
+  CHECK_FALSE(make_type_id<int>().is_association());
+  CHECK_FALSE(make_type_id<test_struct>().is_association());
+  CHECK_FALSE(type_id{}.is_association());
+  CHECK(plain == duplicate);
+  CHECK(plain.exact_compare(duplicate));
+  CHECK(plain != swapped);
+  CHECK(plain != payload);
+  CHECK(payload != other_payload);
+  CHECK((plain <=> duplicate) == std::strong_ordering::equal);
+  CHECK((plain <=> swapped) == std::strong_ordering::less);
+  CHECK((swapped <=> plain) == std::strong_ordering::greater);
+  CHECK(hash_value(plain) == hash_value(duplicate));
+  CHECK(fmt::format("{}", plain) == "STRUCT {int, double, void}");
+  CHECK(fmt::format("{}", swapped) == "STRUCT {double, int, void}");
+  CHECK(fmt::format("{}", payload) == "STRUCT {int, double, float}");
+  CHECK(make_type_id<association<int, double> const&>() == plain);
+
+  auto const list = make_type_id<std::vector<association<int, double>>>();
+  CHECK(list.valid());
+  CHECK(list.is_association());
+  CHECK(list.has_children());
+  CHECK(list.is_list());
+  CHECK(list != plain);
+  CHECK(fmt::format("{}", list) == "LIST STRUCT {int, double, void}");
+
+  auto const enumeration = make_type_id<association<int, test_enum>>();
+  auto const underlying = make_type_id<association<int, unsigned char>>();
+  CHECK(enumeration == underlying);
+  CHECK(hash_value(enumeration) == hash_value(underlying));
+  CHECK_FALSE(enumeration.exact_compare(underlying));
 }
 
 TEST_CASE("Type ID string formatting", "[type_id]")

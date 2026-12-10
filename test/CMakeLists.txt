@@ -130,6 +130,27 @@ cet_test(
   Boost::json
 )
 cet_test(
+  repeated_input_ports
+  USE_CATCH2_MAIN
+  SOURCE
+  repeated_input_ports_test.cpp
+  LIBRARIES
+  phlex::core_internal
+  Boost::json
+  layer_generator_internal
+)
+cet_test(reference_token USE_CATCH2_MAIN SOURCE reference_token_test.cpp LIBRARIES phlex::core_internal)
+cet_test(reference_resolution USE_CATCH2_MAIN SOURCE reference_resolution_test.cpp LIBRARIES phlex::core_internal)
+cet_test(
+  resolved_association
+  USE_CATCH2_MAIN
+  SOURCE
+  resolved_association_test.cpp
+  LIBRARIES
+  phlex::core_internal
+  layer_generator_internal
+)
+cet_test(
   hierarchical_nodes
   USE_CATCH2_MAIN
   SOURCE

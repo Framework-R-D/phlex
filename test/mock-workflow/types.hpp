@@ -1,10 +1,7 @@
 #ifndef TEST_MOCK_WORKFLOW_TYPES_HPP
 #define TEST_MOCK_WORKFLOW_TYPES_HPP
 
-namespace phlex::experimental {
-  template <typename A, typename B, typename D = void>
-  struct association {};
-}
+#include "phlex/model/association.hpp"
 
 #define DATA_PRODUCT(name)                                                                         \
   struct name {}

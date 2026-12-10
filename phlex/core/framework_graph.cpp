@@ -34,7 +34,8 @@ namespace phlex::detail {
     template <typename T>
     auto internal_edges_for_predicates(oneapi::tbb::flow::graph& g,
                                        declared_predicates& all_predicates,
-                                       T const& consumers)
+                                       T const& consumers,
+                                       phlex::experimental::identifier const& stage)
     {
       std::map<std::string, filter> result;
       for (auto const& [name, consumer] : consumers) {
@@ -43,7 +44,7 @@ namespace phlex::detail {
           continue;
         }
 
-        auto [it, success] = result.try_emplace(name, g, *consumer);
+        auto [it, success] = result.try_emplace(name, g, *consumer, stage);
         for (auto const& predicate_name : predicates) {
           if (auto predicate = all_predicates.get(predicate_name)) {
             make_edge(predicate->sender(), it->second.predicate_port());
@@ -248,12 +249,17 @@ namespace phlex::detail {
     }
 
     // Create filters for predicates and connect them to their consumers
-    filters_.merge(internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.predicates));
-    filters_.merge(internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.observers));
-    filters_.merge(internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.outputs));
-    filters_.merge(internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.folds));
-    filters_.merge(internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.unfolds));
-    filters_.merge(internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.transforms));
+    filters_.merge(
+      internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.predicates, stage_));
+    filters_.merge(
+      internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.observers, stage_));
+    filters_.merge(
+      internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.outputs, stage_));
+    filters_.merge(internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.folds, stage_));
+    filters_.merge(
+      internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.unfolds, stage_));
+    filters_.merge(
+      internal_edges_for_predicates(graph_, nodes_.predicates, nodes_.transforms, stage_));
   }
 
   void framework_graph::make_bookkeeping_edges()

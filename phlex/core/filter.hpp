@@ -26,14 +26,19 @@ namespace phlex::detail {
     using filter_base::input_ports_type;
     using filter_base::output_ports_type;
 
-    explicit filter(oneapi::tbb::flow::graph& g, consumer& consumer);
-    explicit filter(oneapi::tbb::flow::graph& g, declared_output& output);
+    explicit filter(oneapi::tbb::flow::graph& g,
+                    consumer& consumer,
+                    phlex::experimental::identifier const& stage = "CURRENT"_id);
+    explicit filter(oneapi::tbb::flow::graph& g,
+                    declared_output& output,
+                    phlex::experimental::identifier const& stage = "CURRENT"_id);
 
     auto& data_port() { return input_port<0>(*this); }
     oneapi::tbb::flow::receiver<message>& data_port(std::size_t input_ordinal);
     auto& predicate_port() { return input_port<1>(*this); }
 
   private:
+    void initialize_data_ports(oneapi::tbb::flow::graph& g);
     oneapi::tbb::flow::continue_msg execute(tag_t const& tag);
     oneapi::tbb::flow::continue_msg receive(message const& msg,
                                             std::optional<std::size_t> input_ordinal = {});

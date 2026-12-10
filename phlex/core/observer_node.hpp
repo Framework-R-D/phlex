@@ -43,7 +43,9 @@ namespace phlex::detail {
     static constexpr auto num_resources = sizeof...(Resources);
     static constexpr auto num_products = AlgorithmBits::number_inputs - num_resources;
     using input_product_types = AlgorithmBits::template input_parameters<num_products>;
-    using builder = node_builder<messages_t<num_products>, no_outputs_t, std::tuple<Resources...>>;
+    static constexpr auto num_expanded_ports = number_ports_for<input_product_types>;
+    using builder =
+      node_builder<messages_t<num_expanded_ports>, no_outputs_t, std::tuple<Resources...>>;
     using node_t = builder::node_t;
 
   public:
@@ -57,20 +59,20 @@ namespace phlex::detail {
                   product_selectors input_products,
                   resource_catalog& resources) :
       declared_observer{std::move(algo_name), std::move(predicates), std::move(input_products), g},
-      join_{make_join_or_none<num_products>(g, name().to_string(), layers())},
+      join_{make_join_or_none<num_expanded_ports>(g, name().to_string(), layers())},
       observer_{builder::make(
         g,
         concurrency,
         resources,
         alg.release_algorithm(),
         [this](function_t const& ft,
-               messages_t<num_products> const& messages,
+               messages_t<num_expanded_ports> const& messages,
                auto&&... resource_tokens) {
           call(ft, messages, std::make_index_sequence<num_products>{}, resource_tokens...);
           ++calls_;
         })}
     {
-      if constexpr (num_products > 1ull) {
+      if constexpr (num_expanded_ports > 1ull) {
         make_edge(join_, observer_);
       }
     }
@@ -78,28 +80,28 @@ namespace phlex::detail {
   private:
     tbb::flow::receiver<message>& port_for(product_selector const& input_product) override
     {
-      return receiver_for<num_products>(join_, input(), input_product, observer_);
+      return receiver_for<num_expanded_ports>(join_, input(), input_product, observer_);
+    }
+
+    tbb::flow::receiver<message>& port_for_ordinal(std::size_t input_ordinal) override
+    {
+      return receiver_for<num_expanded_ports>(join_, input_ordinal, observer_);
     }
 
     template <std::size_t... Is>
     void call(function_t const& ft,
-              messages_t<num_products> const& messages,
+              messages_t<num_expanded_ports> const& messages,
               std::index_sequence<Is...>,
               auto&&... resource_tokens)
     {
-      if constexpr (num_products == 1ull) {
-        std::invoke(ft, std::get<Is>(input_).retrieve(messages)..., resource_tokens...);
-      } else {
-        std::invoke(
-          ft, std::get<Is>(input_).retrieve(std::get<Is>(messages))..., resource_tokens...);
-      }
+      std::invoke(ft, std::get<Is>(input_).retrieve(messages)..., resource_tokens...);
     }
 
     join_registration index_ports_for() final { return join_.index_ports(); }
     std::size_t num_calls() const final { return calls_.load(); }
 
     input_retriever_types<input_product_types> input_{input_arguments<input_product_types>()};
-    join_or_none_t<num_products> join_;
+    join_or_none_t<num_expanded_ports> join_;
     node_t observer_;
     std::atomic<std::size_t> calls_;
   };

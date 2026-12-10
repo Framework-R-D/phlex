@@ -41,6 +41,7 @@ namespace phlex::detail {
     tbb::flow::receiver<message>& port(product_selector const& input_product);
     tbb::flow::receiver<message>& port(std::size_t input_ordinal,
                                        tbb::flow::receiver<message>& next);
+    tbb::flow::receiver<message>& port_at(std::size_t input_ordinal);
 
     join_registration index_ports();
     virtual std::size_t num_calls() const = 0;
@@ -54,6 +55,9 @@ namespace phlex::detail {
 
   private:
     virtual tbb::flow::receiver<message>& port_for(product_selector const& input_product) = 0;
+    virtual tbb::flow::receiver<message>& port_for_ordinal(std::size_t input_ordinal);
+    tbb::flow::receiver<message>& checked_port(std::size_t input_ordinal,
+                                               tbb::flow::receiver<message>& next);
     virtual join_registration index_ports_for() = 0;
     phlex::experimental::node_name name_;
     std::vector<std::string> predicates_;

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -71,31 +72,46 @@ namespace phlex::detail {
 
   void decision_map::erase(accessor& a) { results_.erase(a); }
 
-  data_map::data_map(product_selectors const& input_products) :
-    input_products_{&input_products}, nargs_{input_products.size()}
+  data_map::data_map(product_selectors const& input_products,
+                     phlex::experimental::identifier const& stage) :
+    input_products_{input_products}, nargs_{input_products.size()}
   {
     assert(nargs_ > 0);
+    for (auto& query : input_products_) {
+      if (query.stage == "CURRENT"_idq) {
+        query.stage = stage;
+      }
+    }
   }
 
   data_map::data_map(for_output_t) : data_map{for_output_only()} {}
 
   void data_map::update(std::size_t const msg_id,
-                        phlex::experimental::product_store_const_ptr const& store)
+                        phlex::experimental::product_store_const_ptr const& store,
+                        std::optional<std::size_t> const input_ordinal)
   {
+    if (input_ordinal and *input_ordinal >= nargs_) {
+      throw std::out_of_range{"Filter input ordinal is out of range."};
+    }
     decltype(stores_)::accessor a;
     if (stores_.insert(a, msg_id)) {
       a->second.resize(nargs_);
     }
     auto& elem = a->second;
-    if (is_output_only(*input_products_)) {
+    if (is_output_only(input_products_)) {
       // Forward arguments for output stores
       elem[0] = store;
       return;
     }
 
-    // Fill slots in the order of the input arguments to the downstream node.
-    for (std::size_t i = 0; i != nargs_; ++i) {
-      if (elem[i] or not resolve_in_store((*input_products_)[i], *store)) {
+    // Tagged data belongs only to the slot selected by the actual incoming edge.
+    auto const first = input_ordinal.value_or(0);
+    auto const last = input_ordinal ? first + 1 : nargs_;
+    for (std::size_t i = first; i != last; ++i) {
+      auto const& query = input_products_[i];
+      if (elem[i] or not std::ranges::any_of(*store, [&query, &store](auto const& entry) {
+            return query.match(entry.first, store->layer_name(), store->stage());
+          })) {
         continue;
       }
       elem[i] = store;

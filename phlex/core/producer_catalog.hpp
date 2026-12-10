@@ -11,6 +11,7 @@
 #include <oneapi/tbb/flow_graph.h>
 
 #include <map>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <vector>
@@ -27,6 +28,7 @@ namespace phlex::detail {
       phlex::experimental::node_name node;
       tbb::flow::sender<message>* output_port;
       phlex::experimental::type_id type;
+      std::optional<phlex::experimental::identifier> output_layer = std::nullopt;
     };
 
     std::vector<named_output_port const*> find_producers(
@@ -34,6 +36,7 @@ namespace phlex::detail {
       phlex::experimental::node_name const& consumer_name,
       phlex::experimental::identifier const& stage) const;
     auto values() const { return producers_ | std::views::values; }
+    auto const& entries() const { return producers_; }
 
   private:
     std::multimap<product_suffix_t, named_output_port> producers_;

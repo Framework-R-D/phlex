@@ -209,6 +209,21 @@ namespace phlex::detail {
     }
   }
 
+  template <std::size_t N, typename Node>
+  tbb::flow::receiver<message>& receiver_for(join_or_none_t<N>& join,
+                                             std::size_t const input_ordinal,
+                                             Node& node)
+  {
+    if constexpr (N == 1ull) {
+      if (input_ordinal != 0u) {
+        throw std::out_of_range("Input port index out of range");
+      }
+      return node;
+    } else {
+      return receiver_for<0ull, N>(join, input_ordinal);
+    }
+  }
+
   // Returns the receiver for the input port that corresponds to the given input product query.
   // For N == 1 there is only one port so the node itself is returned; for N > 1 the port is
   // looked up by query within the join.
