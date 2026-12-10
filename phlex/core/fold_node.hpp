@@ -17,6 +17,7 @@
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
+#include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
@@ -32,6 +33,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -68,6 +70,12 @@ namespace phlex::detail {
       std::tuple_size_v<non_result_parameter_types> - num_resources;
     using input_product_types =
       boost::mp11::mp_take_c<non_result_parameter_types, num_input_products>;
+
+    static_assert(
+      []<std::size_t... Is>(std::index_sequence<Is...>) {
+        return ((ports_for<std::tuple_element_t<Is, input_product_types>> == 1) and ...);
+      }(std::make_index_sequence<num_input_products>{}),
+      "Resolved association inputs are not supported by fold algorithms.");
 
     static constexpr std::size_t num_outputs = number_types<result_type>;
     using function_t = AlgorithmBits::algorithm_type;
@@ -126,8 +134,18 @@ namespace phlex::detail {
       return receiver_for(join_, input(), input_product);
     }
 
+    tbb::flow::receiver<message>& port_for_ordinal(std::size_t input_ordinal) override
+    {
+      return receiver_for<1ull>(join_, input_ordinal);
+    }
+
     tbb::flow::sender<message>& output_port() override { return join_.output_port(); }
     phlex::experimental::product_specifications const& output() const override { return output_; }
+
+    std::optional<phlex::experimental::identifier> output_layer() const override
+    {
+      return partition_layer();
+    }
 
     join_registration index_ports_for() final { return join_.index_ports(); }
     std::size_t num_calls() const final { return calls_.load(); }

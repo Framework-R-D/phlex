@@ -66,6 +66,8 @@ namespace phlex::experimental {
 
     constexpr bool has_children() const { return valid() && (id_ & 0x40); }
 
+    constexpr bool is_association() const { return valid() && (id_ & 0x80); }
+
     constexpr builtin fundamental() const { return static_cast<builtin>(id_ & 0x0F); }
 
     template <class Provider, class Hash, class Flavor>
@@ -210,6 +212,14 @@ namespace phlex::detail::internal {
 
   template <typename T>
   struct is_handle<phlex::handle<T>> : std::true_type {};
+
+  template <typename T>
+  struct association_children;
+
+  template <typename L, typename R, typename D>
+  struct association_children<phlex::experimental::association<L, R, D>> {
+    using type = std::tuple<L, R, D>;
+  };
 }
 
 namespace phlex::experimental {
@@ -243,7 +253,11 @@ namespace phlex::experimental {
 
     // classes (both containers and "simple" aggregates)
     else if constexpr (std::is_class_v<basic>) {
-      if constexpr (phlex::detail::contiguous_container<basic>) {
+      if constexpr (requires { typename association_children<basic>::type; }) {
+        result.id_ = 0xC0;
+        result.children_ =
+          phlex::detail::make_type_ids<typename association_children<basic>::type>();
+      } else if constexpr (phlex::detail::contiguous_container<basic>) {
         result = make_type_id<typename basic::value_type>();
         result.id_ |= 0x20;
       } else if constexpr (std::is_aggregate_v<basic>) {

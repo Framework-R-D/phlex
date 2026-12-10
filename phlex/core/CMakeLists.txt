@@ -3,6 +3,7 @@ cet_make_library(
   phlex_core
   SHARED
   SOURCE
+  bind_local_references.cpp
   concurrency.cpp
   consumer.cpp
   declared_fold.cpp
@@ -44,6 +45,7 @@ cet_make_library(
 
 install(
   FILES
+    bind_local_references.hpp
     concepts.hpp
     consumer.hpp
     declared_fold.hpp
@@ -75,6 +77,8 @@ install(
     provider_node.hpp
     registrar.hpp
     registration_api.hpp
+    reference_resolution.hpp
+    resolved_association.hpp
     resource_api.hpp
     source.hpp
     transform_node.hpp

@@ -53,6 +53,11 @@ namespace {
       return products_[input_ordinal]->try_get(msg);
     }
 
+    oneapi::tbb::flow::receiver<phlex::detail::message>& receiver_at(std::size_t input_ordinal)
+    {
+      return *products_.at(input_ordinal);
+    }
+
   private:
     oneapi::tbb::flow::receiver<phlex::detail::message>& port_for(
       phlex::product_selector const& input_product) override
@@ -77,6 +82,18 @@ namespace {
     std::vector<std::unique_ptr<oneapi::tbb::flow::queue_node<phlex::detail::message>>> products_;
     oneapi::tbb::flow::queue_node<phlex::detail::index_message> indices_;
     oneapi::tbb::flow::queue_node<phlex::detail::indexed_end_token> completions_;
+  };
+
+  class ordinal_test_consumer : public test_consumer {
+  public:
+    using test_consumer::test_consumer;
+
+  private:
+    oneapi::tbb::flow::receiver<phlex::detail::message>& port_for_ordinal(
+      std::size_t input_ordinal) override
+    {
+      return receiver_at(input_ordinal);
+    }
   };
 }
 
@@ -310,6 +327,53 @@ TEST_CASE("consumer shares acceptance across registrations and ports per input",
     ++count;
   }
   CHECK(count == 2);
+  CHECK_FALSE(consumer.try_get(1, output));
+}
+
+TEST_CASE("Ordinal ports preserve the legacy subclass hook and reject ambiguous fallback",
+          "[core][consumer]")
+{
+  using namespace phlex;
+  using namespace phlex::detail;
+  using namespace phlex::experimental;
+
+  oneapi::tbb::flow::graph graph;
+  test_consumer unique{graph, {{.layer = "run"}}};
+  REQUIRE_NOTHROW(unique.port_at(0));
+  REQUIRE_NOTHROW(unique.port(unique.input()[0]));
+  CHECK_THROWS_AS(unique.port_at(1), std::out_of_range);
+
+  test_consumer repeated{graph, {{.layer = "run"}, {.layer = "run"}}};
+  CHECK_THROWS_WITH(repeated.port_at(0), Catch::Matchers::ContainsSubstring("ordinal routing"));
+  CHECK_THROWS_WITH(repeated.port_at(1), Catch::Matchers::ContainsSubstring("ordinal routing"));
+}
+
+TEST_CASE("Repeated ordinal ports retain independent cell acceptance", "[core][consumer]")
+{
+  using namespace phlex;
+  using namespace phlex::detail;
+  using namespace phlex::experimental;
+
+  oneapi::tbb::flow::graph graph;
+  auto const creator = node_name{"input"};
+  identifier const stage{"test_stage"};
+  auto const run = data_cell_index::job()->make_child("run", 1);
+  auto const store =
+    std::make_shared<product_store>(run, gsl::not_null{&creator}, gsl::not_null{&stage});
+  ordinal_test_consumer consumer{graph, {{.layer = "run"}, {.layer = "run"}}};
+  auto& first = consumer.port_at(0);
+  auto& second = consumer.port_at(1);
+  auto registration = consumer.index_ports();
+  registration.participants[0].accept_cells({});
+  registration.participants[1].accept_cells({run->layer_hash()});
+
+  REQUIRE(first.try_put({.store = store, .id = 1}));
+  REQUIRE(second.try_put({.store = store, .id = 2}));
+  graph.wait_for_all();
+  message output;
+  CHECK_FALSE(consumer.try_get(0, output));
+  REQUIRE(consumer.try_get(1, output));
+  CHECK(output.id == 2);
   CHECK_FALSE(consumer.try_get(1, output));
 }
 

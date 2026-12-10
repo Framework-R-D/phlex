@@ -9,6 +9,7 @@
 #include <oneapi/tbb/flow_graph.h>
 
 #include <cassert>
+#include <cstddef>
 #include <iterator>
 #include <ranges>
 
@@ -16,21 +17,22 @@ using namespace phlex::detail;
 using namespace oneapi::tbb;
 
 namespace phlex::detail {
-  filter::filter(flow::graph& g, consumer& consumer) :
+  filter::filter(flow::graph& g, consumer& consumer, phlex::experimental::identifier const& stage) :
     filter_base{g},
     decisions_{static_cast<unsigned int>(consumer.when().size())},
-    data_{consumer.input()},
+    data_{consumer.input(), stage},
     indexer_{g},
     filter_{g, flow::unlimited, [this](tag_t const& t) { return execute(t); }},
     nargs_{consumer.input().size()}
   {
     auto const registration = consumer.index_ports();
     if (registration.inputs.empty()) {
-      downstream_ports_ = consumer.input() |
-                          std::views::transform([&consumer](product_selector const& selector) {
-                            return &consumer.port(selector);
+      downstream_ports_ = std::views::iota(std::size_t{0}, nargs_) |
+                          std::views::transform([&consumer](std::size_t const input_ordinal) {
+                            return &consumer.port_at(input_ordinal);
                           }) |
                           std::ranges::to<decltype(downstream_ports_)>();
+      initialize_data_ports(g);
     } else {
       assert(registration.inputs.size() == nargs_);
       for (std::size_t i = 0; i != nargs_; ++i) {
@@ -53,7 +55,7 @@ namespace phlex::detail {
                        output_ports_type{filter_});
   }
 
-  filter::filter(flow::graph& g, declared_output& output) :
+  filter::filter(flow::graph& g, declared_output& output, phlex::experimental::identifier const&) :
     filter_base{g},
     decisions_{static_cast<unsigned int>(output.when().size())},
     data_{data_map::for_output},
@@ -62,20 +64,34 @@ namespace phlex::detail {
     downstream_ports_{&output.port()},
     nargs_{size(downstream_ports_)}
   {
+    initialize_data_ports(g);
     make_edge(indexer_, filter_);
     set_external_ports(input_ports_type{input_port<0>(indexer_), input_port<1>(indexer_)},
                        output_ports_type{filter_});
   }
 
+  void filter::initialize_data_ports(flow::graph& g)
+  {
+    data_ports_.reserve(nargs_);
+    for (std::size_t input_ordinal = 0; input_ordinal != nargs_; ++input_ordinal) {
+      auto& collector = collectors_.emplace_back(std::make_unique<flow::function_node<message>>(
+        g, flow::unlimited, [this, input_ordinal](message const& msg) {
+          return receive(msg, input_ordinal);
+        }));
+      data_ports_.push_back(collector.get());
+    }
+  }
+
   flow::receiver<message>& filter::data_port(std::size_t const input_ordinal)
   {
-    return data_ports_.empty() ? data_port() : *data_ports_.at(input_ordinal);
+    return *data_ports_.at(input_ordinal);
   }
 
   flow::continue_msg filter::execute(tag_t const& t)
   {
     if (t.is_a<message>()) {
-      return receive(t.cast_to<message>());
+      auto const& msg = t.cast_to<message>();
+      return receive(msg, msg.input_ordinal);
     }
     assert(t.is_a<predicate_result>()); // Hint to static analyzers
     auto const& result = t.cast_to<predicate_result>();
@@ -93,11 +109,7 @@ namespace phlex::detail {
     // Serialize data insertion with terminal rejection so late arrivals cannot recreate stores.
     decisions_.claim_for_data(a, msg.id);
     if (a->second != false_value) {
-      if (input_ordinal) {
-        data_.update(msg.id, *input_ordinal, msg.store);
-      } else {
-        data_.update(msg.id, msg.store);
-      }
+      data_.update(msg.id, msg.store, input_ordinal);
     }
     return forward(msg.id, a);
   }

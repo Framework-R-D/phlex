@@ -14,12 +14,14 @@
 #include "phlex/model/identifier.hpp"
 #include "phlex/utilities/bulleted_list.hpp"
 
+#include <boost/container_hash/hash.hpp>
 #include <fmt/format.h>
 #include <oneapi/tbb/flow_graph.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <ranges>
@@ -27,6 +29,7 @@
 #include <span>
 #include <stdexcept>
 #include <tuple>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -34,6 +37,18 @@ using namespace std::string_literals;
 
 namespace phlex::detail {
   namespace {
+    using message_edge = std::pair<tbb::flow::sender<message>*, tbb::flow::receiver<message>*>;
+    using message_edges = std::unordered_set<message_edge, boost::hash<message_edge>>;
+
+    void connect_once(message_edges& edges,
+                      tbb::flow::sender<message>& sender,
+                      tbb::flow::receiver<message>& receiver)
+    {
+      if (edges.emplace(&sender, &receiver).second) {
+        make_edge(sender, receiver);
+      }
+    }
+
     provider_node* find_matching_provider(provider_nodes& providers,
                                           product_selector const& input_product,
                                           phlex::experimental::identifier const& stage)
@@ -97,6 +112,7 @@ namespace phlex::detail {
 
       index_router::provider_input_ports_t provider_input_ports;
       index_router::head_ports_t unconsumed_head_ports;
+      message_edges edges;
       for (auto const& [node_name, ports] : head_ports) {
         for (auto const& [input_product, port] : ports) {
           // Find the provider that has the right product name (hidden in the
@@ -114,7 +130,7 @@ namespace phlex::detail {
                           provider_name,
                           node_name,
                           input_product.to_string());
-            make_edge(matched_provider->output_port(), *port);
+            connect_once(edges, matched_provider->output_port(), *port);
           } else {
             unconsumed_head_ports[node_name].push_back(
               {.input_product = input_product, .port = port});
@@ -132,6 +148,7 @@ namespace phlex::detail {
     {
       index_router::provider_input_ports_t provider_input_ports;
       index_router::head_ports_t unconsumed_head_ports;
+      message_edges edges;
       for (auto const& [node_name, ports] : head_ports) {
         for (auto const& [input_product, port] : ports) {
           auto existing_provider_it = std::ranges::find_if(
@@ -142,7 +159,7 @@ namespace phlex::detail {
           if (existing_provider_it != provider_input_ports.end()) {
             auto* provider = providers.get(existing_provider_it->first);
             assert(provider != nullptr);
-            make_edge(provider->output_port(), *port);
+            connect_once(edges, provider->output_port(), *port);
             continue;
           }
 
@@ -189,11 +206,77 @@ namespace phlex::detail {
           if (!input_product.layer) {
             it->second.input_product.layer = node->layer();
           }
-          make_edge(node->output_port(), *port);
+          connect_once(edges, node->output_port(), *port);
           providers.try_emplace(provider_name, std::move(node));
         }
       }
       return {std::move(provider_input_ports), std::move(unconsumed_head_ports)};
+    }
+
+    void validate_reference_locators(producer_catalog const& producers,
+                                     provider_nodes const& providers,
+                                     std::span<consumer* const> consumers,
+                                     phlex::experimental::identifier const& stage)
+    {
+      using namespace phlex::experimental;
+      for (auto const* node : consumers) {
+        for (auto query : node->input()) {
+          if (not query.reference_input) {
+            continue;
+          }
+          query.type = {};
+          if (query.stage == "CURRENT"_idq) {
+            query.stage = stage;
+          }
+          std::set<std::tuple<node_name, suffix_t, identifier, identifier>> locators;
+          std::vector<std::pair<product_specification, identifier>> known;
+          std::vector<product_specification> unknown;
+          auto add = [&](product_specification const& spec,
+                         identifier const& layer,
+                         identifier const& product_stage) {
+            if (not query.match(spec, layer, product_stage)) {
+              return;
+            }
+            if (not locators.emplace(spec.creator(), spec.suffix(), layer, product_stage).second) {
+              throw std::runtime_error(fmt::format("Ambiguous persistent reference locator for {} "
+                                                   "required by {}: {} (layer {}, stage {}).",
+                                                   query,
+                                                   node->name().to_string(),
+                                                   spec.to_string(),
+                                                   layer,
+                                                   product_stage));
+            }
+            known.emplace_back(spec, product_stage);
+          };
+          for (auto const& provider : providers | std::views::values) {
+            add(provider->output_product(), provider->layer(), provider->stage());
+          }
+          for (auto const& [suffix, output] : producers.entries()) {
+            product_specification spec{output.node, suffix, output.type};
+            if (output.output_layer) {
+              add(spec, *output.output_layer, stage);
+            } else if (query.match(spec) and (not query.stage or *query.stage == stage)) {
+              unknown.push_back(std::move(spec));
+            }
+          }
+          std::set<std::pair<node_name, suffix_t>> unknown_locators;
+          for (auto const& spec : unknown) {
+            if (not unknown_locators.emplace(spec.creator(), spec.suffix()).second) {
+              throw std::runtime_error(
+                "Ambiguous persistent reference locator in computational outputs.");
+            }
+            for (auto const& [other, product_stage] : known) {
+              if (product_stage == stage and other.creator() == spec.creator() and
+                  other.suffix() == spec.suffix()) {
+                throw std::runtime_error(fmt::format(
+                  "Cannot validate reference locator {}: computational output layer is unknown "
+                  "and another publisher uses the same creator, suffix and stage.",
+                  spec.to_string()));
+              }
+            }
+          }
+        }
+      }
     }
 
     index_router::head_ports_t edges_within_computational_graph(
@@ -203,14 +286,29 @@ namespace phlex::detail {
       phlex::experimental::identifier const& stage)
     {
       index_router::head_ports_t result;
+      message_edges edges;
       for (auto* node : consumers) {
         auto const node_name = node->name().to_string();
-        auto const coll_it = filters.find(node_name);
-        std::size_t input_ordinal{};
-        for (auto const& query : node->input()) {
-          auto* receiver_port = coll_it != cend(filters) ? &coll_it->second.data_port(input_ordinal)
-                                                         : &node->port(query);
-          ++input_ordinal;
+        filter* collector = nullptr;
+        if (auto coll_it = filters.find(node_name); coll_it != cend(filters)) {
+          collector = &coll_it->second;
+        }
+
+        auto const& queries = node->input();
+        if (collector and std::ranges::any_of(queries, &product_selector::reference_input)) {
+          auto const& layers = node->layers();
+          if (not std::ranges::all_of(layers,
+                                      [&](auto const& layer) { return layer == layers.front(); })) {
+            throw std::runtime_error(
+              fmt::format("Filtered resolved inputs across data layers are not supported for {}; "
+                          "resolve ancestor inputs in a predicate or unfiltered transform first.",
+                          node_name));
+          }
+        }
+        for (std::size_t input_ordinal = 0; input_ordinal != queries.size(); ++input_ordinal) {
+          auto const& query = queries[input_ordinal];
+          auto* receiver_port =
+            collector ? &collector->data_port(input_ordinal) : &node->port_at(input_ordinal);
           auto producer_ports = producers.find_producers(query, node->name(), stage);
           if (producer_ports.empty()) {
             // Is there a way to detect mis-specified product dependencies?
@@ -219,7 +317,7 @@ namespace phlex::detail {
           }
 
           for (auto const* producer : producer_ports) {
-            make_edge(*producer->output_port, *receiver_port);
+            connect_once(edges, *producer->output_port, *receiver_port);
           }
         }
       }
@@ -266,6 +364,8 @@ namespace phlex::detail {
     auto const producers = nodes.producers();
     auto const consumers = nodes.consumers();
 
+    validate_reference_locators(producers, nodes.providers, consumers, stage);
+
     auto head_ports = edges_within_computational_graph(producers, filters, consumers, stage);
     if (head_ports.empty()) {
       // This can happen for jobs that only execute the driver, which is helpful for debugging
@@ -277,6 +377,8 @@ namespace phlex::detail {
 
     auto [implicit_provider_input_ports, unmatched_head_ports] =
       edges_from_implicit_providers(unconsumed_head_ports, nodes.providers, nodes.sources, g);
+
+    validate_reference_locators(producers, nodes.providers, consumers, stage);
 
     if (not unmatched_head_ports.empty()) {
       std::string error_msg{"No provider found for the following required products:\n"};

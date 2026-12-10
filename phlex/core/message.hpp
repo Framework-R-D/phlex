@@ -12,6 +12,7 @@
 #include "phlex/utilities/sized_tuple.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -40,6 +41,8 @@ namespace phlex::detail {
     // TODO: Maybe consider adding an 'index' data member?
     phlex::experimental::product_store_const_ptr store;
     std::size_t id{};
+    // Set only by a filter's input adapter; downstream messages start untagged.
+    std::optional<std::size_t> input_ordinal{};
   };
 
   struct PHLEX_CORE_EXPORT message_matcher {

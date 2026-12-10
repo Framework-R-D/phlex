@@ -103,6 +103,8 @@ namespace phlex {
     std::optional<experimental::identifier> stage;
     /// Product type; set by the framework from the algorithm's parameter type.
     experimental::type_id type;
+    /// Internal dependency role: persistent-reference inputs require unique logical locators.
+    bool reference_input = false;
 
     // Check that all products selected by /other/ would satisfy this query
     bool match(product_selector const& other) const;

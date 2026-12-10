@@ -10,6 +10,7 @@
 #include <fmt/format.h>
 #include <oneapi/tbb/flow_graph.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
@@ -80,16 +81,42 @@ namespace phlex::detail {
 
   tbb::flow::receiver<message>& consumer::port(product_selector const& input_product)
   {
-    return port(port_index_for(input_products_, input_product), port_for(input_product));
+    auto& next = port_for(input_product);
+    if (not input_product.layer) {
+      return next;
+    }
+    return checked_port(port_index_for(input_products_, input_product), next);
+  }
+
+  tbb::flow::receiver<message>& consumer::port_at(std::size_t const input_ordinal)
+  {
+    (void)input_products_.at(input_ordinal);
+    return checked_port(input_ordinal, port_for_ordinal(input_ordinal));
   }
 
   tbb::flow::receiver<message>& consumer::port(std::size_t const input_ordinal,
                                                tbb::flow::receiver<message>& next)
   {
-    auto const& input_product = input_products_.at(input_ordinal);
+    (void)input_products_.at(input_ordinal);
+    return checked_port(input_ordinal, next);
+  }
 
-    // If input_product doesn't have a layer, it must be for a node that allows layer omission
-    if (input_product.layer) {
+  tbb::flow::receiver<message>& consumer::port_for_ordinal(std::size_t const input_ordinal)
+  {
+    auto const& query = input_products_.at(input_ordinal);
+    if (std::ranges::count(input_products_, query) != 1) {
+      throw std::runtime_error(fmt::format(
+        "Consumer '{}' must implement ordinal routing for repeated input selector '{}'.",
+        name_.to_string(),
+        query.to_string()));
+    }
+    return port_for(query);
+  }
+
+  tbb::flow::receiver<message>& consumer::checked_port(std::size_t const input_ordinal,
+                                                       tbb::flow::receiver<message>& next)
+  {
+    if (input_products_[input_ordinal].layer) {
       auto& layer_check = layer_checkers_.emplace_back(std::make_unique<layer_check_node_t>(
         graph_, tbb::flow::unlimited, [this, input_ordinal](message const& msg, auto& output) {
           auto const& accepted = accepted_cells_[input_ordinal];

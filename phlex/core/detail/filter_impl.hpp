@@ -9,6 +9,7 @@
 #include <oneapi/tbb/concurrent_hash_map.h>
 
 #include <cassert>
+#include <optional>
 
 namespace phlex::detail {
   struct predicate_result {
@@ -60,19 +61,22 @@ namespace phlex::detail {
     struct for_output_t {};
     static constexpr for_output_t for_output{};
     explicit data_map(for_output_t);
-    explicit data_map(product_selectors const& input_products);
+    explicit data_map(product_selectors const& input_products,
+                      phlex::experimental::identifier const& stage = "CURRENT"_id);
 
     bool is_complete(std::size_t msg_id) const;
 
-    void update(std::size_t msg_id, phlex::experimental::product_store_const_ptr const& store);
     void update(std::size_t msg_id,
                 std::size_t input_ordinal,
                 phlex::experimental::product_store_const_ptr const& store);
+    void update(std::size_t msg_id,
+                phlex::experimental::product_store_const_ptr const& store,
+                std::optional<std::size_t> input_ordinal = std::nullopt);
     std::vector<phlex::experimental::product_store_const_ptr> release_data(std::size_t msg_id);
 
   private:
     stores_t stores_;
-    product_selectors const* input_products_;
+    product_selectors input_products_;
     std::size_t nargs_;
   };
 }

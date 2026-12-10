@@ -18,6 +18,7 @@ cet_make_library(
   data_product_concept.cpp
   data_product_concept_registry.cpp
   product_specification.cpp
+  reference_token.cpp
   LIBRARIES
   PUBLIC
   Boost::boost
@@ -32,6 +33,7 @@ cet_make_library(
 install(
   FILES
     node_name.hpp
+    association.hpp
     index_generator.hpp
     fixed_hierarchy.hpp
     flush_messages.hpp
@@ -47,6 +49,7 @@ install(
     product_specification.hpp
     product_store.hpp
     products.hpp
+    reference_token.hpp
     type_id.hpp
     data_product_concept.hpp
     data_product_concept_registry.hpp
