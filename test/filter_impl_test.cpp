@@ -6,6 +6,7 @@
 #include "phlex/model/product_store.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <gsl/pointers>
 
 #include <cstddef>
@@ -81,6 +82,48 @@ TEST_CASE("Filter data map", "[filtering]")
 
   data.update(msg_id, store_with_b);
   CHECK(data.is_complete(msg_id));
+}
+
+TEST_CASE("Filter data map retains graph-resolved input ordinals", "[filtering][issue1157]")
+{
+  using namespace phlex::experimental;
+  bool const reversed = GENERATE(false, true);
+  phlex::product_selectors const inputs{
+    {.creator = "input", .layer = "event", .suffix = "number", .stage = "first"_id},
+    {.creator = "input", .layer = "event", .suffix = "number", .stage = "second"_id},
+    {.creator = "input", .layer = "event", .suffix = "number", .stage = "second"_id}};
+  data_map data{inputs};
+  auto const creator = node_name{"input"};
+  auto const first_stage = "first"_id;
+  auto const second_stage = "second"_id;
+  auto const event = phlex::data_cell_index::job()->make_child("event", 0);
+  auto first = std::make_shared<product_store>(event, &creator, &first_stage);
+  first->add_product("input/number", 1u);
+  auto second = std::make_shared<product_store>(event, &creator, &second_stage);
+  second->add_product("input/number", 2u);
+
+  std::size_t const msg_id = 42;
+  if (reversed) {
+    data.update(msg_id, 1, second);
+  } else {
+    data.update(msg_id, 0, first);
+  }
+  CHECK_FALSE(data.is_complete(msg_id));
+  data.update(msg_id, 2, second);
+  CHECK_FALSE(data.is_complete(msg_id));
+  if (reversed) {
+    data.update(msg_id, 0, first);
+  } else {
+    data.update(msg_id, 1, second);
+  }
+  CHECK(data.is_complete(msg_id));
+  auto const stores = data.release_data(msg_id);
+  REQUIRE(stores.size() == 3);
+  CHECK(stores[0] == first);
+  CHECK(stores[1] == second);
+  CHECK(stores[2] == second);
+  CHECK_FALSE(data.is_complete(msg_id));
+  CHECK(data.release_data(msg_id).empty());
 }
 
 TEST_CASE("Data map for output only", "[filtering]")
