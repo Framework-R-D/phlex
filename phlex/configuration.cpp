@@ -2,6 +2,7 @@
 
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 
 #include <boost/json/conversion.hpp>
 #include <boost/json/object.hpp>

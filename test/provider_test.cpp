@@ -13,6 +13,7 @@
 #include "phlex/model/type_id.hpp"
 #include "plugins/layer_generator.hpp"
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -23,7 +24,6 @@
 #include <ranges>
 #include <set>
 #include <string>
-#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -182,10 +182,16 @@ namespace {
                  .layer = "job",
                  .stage = "previous_process"}};
       };
-      if (selector.type.exact_type() == typeid(small_count)) {
+      if (!selector.type.has_exact_type()) {
+        return {};
+      }
+      if (selector.type.exact_compare(experimental::make_type_id<small_count>())) {
         return count(small_count::one);
       }
-      return count(static_cast<unsigned char>(1));
+      if (selector.type.exact_compare(experimental::make_type_id<unsigned char>())) {
+        return count(static_cast<unsigned char>(1));
+      }
+      return {};
     }
   };
 

@@ -2,6 +2,7 @@
 #define PHLEX_CORE_PRODUCT_SELECTOR_HPP
 
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/type_id.hpp"

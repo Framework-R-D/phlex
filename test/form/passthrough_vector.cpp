@@ -1,4 +1,5 @@
 #include "phlex/core/product_selector.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/module.hpp"
 
 #include <string>
