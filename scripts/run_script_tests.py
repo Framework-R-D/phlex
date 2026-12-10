@@ -116,7 +116,7 @@ def select_tests(changed_paths: Iterable[str]) -> list[str]:
         if (
             path.startswith("scripts/")
             and not path.startswith(f"{TEST_DIR.as_posix()}/")
-            and path.endswith((".py", ".sh"))
+            and Path(path).suffix in ("", ".py", ".sh")
             and not mapped
         ):
             unmapped.add(path)

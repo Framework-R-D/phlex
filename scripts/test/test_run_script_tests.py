@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import runpy
+import sys
+from pathlib import Path
+
 import pytest
-from run_script_tests import _all_tests, main, select_tests
+from run_script_tests import ROOT, _all_tests, main, select_tests
 
 
 def test_no_changed_paths_selects_all_tests() -> None:
@@ -92,3 +96,68 @@ def test_known_or_unrelated_paths_do_not_warn(
 def test_unrelated_file_selects_no_tests() -> None:
     """Skip this suite for paths outside its declared dependencies."""
     assert select_tests(["docs/design.md"]) == []
+
+
+def test_absolute_repo_path_selects_its_test() -> None:
+    """Normalize an absolute repository path before dependency selection."""
+    assert select_tests([str(ROOT / "scripts/clang_tidy_check_summary.py")]) == [
+        "scripts/test/test_clang_tidy_check_summary.py"
+    ]
+
+
+def test_external_absolute_path_is_ignored(tmp_path: Path) -> None:
+    """Keep external files from affecting selection for repository changes."""
+    assert select_tests(
+        [str(tmp_path / "new_helper.py"), "scripts/clang_tidy_check_summary.py"]
+    ) == ["scripts/test/test_clang_tidy_check_summary.py"]
+
+
+def test_changed_test_helper_selects_all_tests() -> None:
+    """Treat non-test helpers in the test directory as potentially shared."""
+    assert select_tests(["scripts/test/shared_helper.py"]) == _all_tests()
+
+
+def test_unmapped_extensionless_script_warns_and_selects_all_tests(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Keep unknown extensionless commands from silently skipping the suite."""
+    assert select_tests(["scripts/new-helper"]) == _all_tests()
+    assert "unmapped dependencies encountered: scripts/new-helper;" in capsys.readouterr().err
+
+
+def test_mapped_extensionless_script_selects_only_its_test(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Preserve targeted selection for known extensionless commands."""
+    assert select_tests(["scripts/generate-image"]) == ["scripts/test/test_devcontainer_host.py"]
+    assert capsys.readouterr().err == ""
+
+
+def test_main_with_unrelated_path_skips_pytest(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Return success without invoking pytest when no tests are affected."""
+    monkeypatch.setattr(pytest, "main", lambda _: pytest.fail("pytest should not run"))
+    assert main(["docs/design.md"]) == 0
+    assert capsys.readouterr().out == "No script unit tests are affected by the changed files.\n"
+
+
+@pytest.mark.parametrize("exit_code", [0, 1])
+def test_cli_runs_selected_tests_and_propagates_exit_code(
+    exit_code: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise the entry point with CLI arguments and pytest success/failure."""
+    calls: list[list[str]] = []
+
+    def record_pytest(args: list[str]) -> int:
+        calls.append(args)
+        return exit_code
+
+    monkeypatch.setattr(pytest, "main", record_pytest)
+    monkeypatch.setattr(
+        sys, "argv", ["run_script_tests.py", "scripts/clang_tidy_check_summary.py"]
+    )
+    with pytest.raises(SystemExit) as result:
+        runpy.run_path(str(ROOT / "scripts/run_script_tests.py"), run_name="__main__")
+    assert result.value.code == exit_code
+    assert calls == [["-v", "scripts/test/test_clang_tidy_check_summary.py"]]
