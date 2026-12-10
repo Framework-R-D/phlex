@@ -1564,7 +1564,7 @@ namespace {
                          PyObject* callable,
                          node_name const& creator,
                          suffix_t const& suffix,
-                         identifier const& layer,
+                         layer_path const& layer,
                          std::string const& output_type)
   {
     auto provide = [&]<typename C>() {
@@ -1595,7 +1595,7 @@ namespace {
     if (PyErr_Occurred()) {
       return nullptr;
     }
-    auto layer = try_item<identifier>(registration->output, "layer", false);
+    auto layer = try_item<layer_path>(registration->output, "layer", false);
     if (PyErr_Occurred()) {
       return nullptr;
     }
