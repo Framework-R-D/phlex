@@ -1,6 +1,13 @@
 Concurrency and scheduling
 ==========================
 
+.. note::
+
+   This page describes Phlex ``main``, which will be released as v0.5.
+   Other versions may behave differently; see
+   `the tags <https://github.com/Framework-R-D/phlex/tags>`_ for the
+   corresponding code.
+
 Phlex runs each registered algorithm as a node of a oneTBB flow graph.
 Nodes run as soon as their inputs are available, on the threads of a single
 oneTBB thread pool.
@@ -23,7 +30,8 @@ limits how many calls of that algorithm may run at the same time:
    leaves it out is unlimited, not serial.
 
 ``concurrency::unlimited``
-   No limit other than the number of threads available to the job.
+   No per-node concurrency limit. Available threads and declared limited
+   resources still constrain execution.
 
 ``concurrency{n}``
    At most ``n`` calls at a time.
@@ -37,6 +45,15 @@ limits how many calls of that algorithm may run at the same time:
 The default may change in a later version
 (`issue #949 <https://github.com/Framework-R-D/phlex/issues/949>`_), so give
 the concurrency explicitly where it matters.
+
+Resource limits
+---------------
+
+Serialized and pooled :doc:`resources` impose limits shared across all nodes
+that declare them. A serialized resource permits one call at a time; a pooled
+resource permits as many calls as it has tokens. These limits apply in
+addition to each node's concurrency limit, including for unlimited nodes.
+They do not bound the number of data cells in flight.
 
 What a concurrency limit does not guarantee
 -------------------------------------------
