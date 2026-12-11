@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <ranges>
@@ -205,13 +206,12 @@ namespace phlex::detail {
       index_router::head_ports_t result;
       for (auto* node : consumers) {
         auto const node_name = node->name().to_string();
-        tbb::flow::receiver<message>* collector = nullptr;
-        if (auto coll_it = filters.find(node_name); coll_it != cend(filters)) {
-          collector = &coll_it->second.data_port();
-        }
-
+        auto const coll_it = filters.find(node_name);
+        std::size_t input_ordinal{};
         for (auto const& query : node->input()) {
-          auto* receiver_port = collector ? collector : &node->port(query);
+          auto* receiver_port = coll_it != cend(filters) ? &coll_it->second.data_port(input_ordinal)
+                                                         : &node->port(query);
+          ++input_ordinal;
           auto producer_ports = producers.find_producers(query, node->name(), stage);
           if (producer_ports.empty()) {
             // Is there a way to detect mis-specified product dependencies?

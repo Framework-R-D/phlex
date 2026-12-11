@@ -9,7 +9,10 @@
 #include <oneapi/tbb/flow_graph.h>
 
 #include <cassert>
+#include <cstddef>
 #include <iterator>
+#include <memory>
+#include <optional>
 #include <ranges>
 
 using namespace phlex::detail;
@@ -22,13 +25,32 @@ namespace phlex::detail {
     data_{consumer.input()},
     indexer_{g},
     filter_{g, flow::unlimited, [this](tag_t const& t) { return execute(t); }},
-    downstream_ports_{consumer.input() |
-                      std::views::transform([&consumer](product_selector const& selector) {
-                        return &consumer.port(selector);
-                      }) |
-                      std::ranges::to<decltype(downstream_ports_)>()},
-    nargs_{size(downstream_ports_)}
+    nargs_{consumer.input().size()}
   {
+    auto const registration = consumer.index_ports();
+    if (registration.inputs.empty()) {
+      downstream_ports_ = consumer.input() |
+                          std::views::transform([&consumer](product_selector const& selector) {
+                            return &consumer.port(selector);
+                          }) |
+                          std::ranges::to<decltype(downstream_ports_)>();
+    } else {
+      assert(registration.inputs.size() == nargs_);
+      for (std::size_t i = 0; i != nargs_; ++i) {
+        auto const& input = registration.inputs[i];
+        downstream_ports_.push_back(input.invocation_port);
+        auto& collector = collectors_.emplace_back(std::make_unique<flow::function_node<message>>(
+          g, flow::unlimited, [this, i](message const& msg) { return receive(msg, i); }));
+        if (input.repeater) {
+          // Align each original input to the invocation before gating, without repeating twice.
+          remove_edge(*input.repeater, *input.invocation_port);
+          make_edge(*input.repeater, *collector);
+          data_ports_.push_back(&consumer.port(i, *input.data_port));
+        } else {
+          data_ports_.push_back(&consumer.port(i, *collector));
+        }
+      }
+    }
     make_edge(indexer_, filter_);
     set_external_ports(input_ports_type{input_port<0>(indexer_), input_port<1>(indexer_)},
                        output_ports_type{filter_});
@@ -48,42 +70,57 @@ namespace phlex::detail {
                        output_ports_type{filter_});
   }
 
+  flow::receiver<message>& filter::data_port(std::size_t const input_ordinal)
+  {
+    return data_ports_.empty() ? data_port() : *data_ports_.at(input_ordinal);
+  }
+
   flow::continue_msg filter::execute(tag_t const& t)
   {
-    // TODO: This implementation is horrible!  Because there are two data structures that
-    //        have to work together.
-    unsigned int msg_id{};
     if (t.is_a<message>()) {
-      auto const& msg = t.cast_to<message>();
-      msg_id = msg.id;
-      data_.update(msg.id, msg.store);
-    } else {
-      assert(t.is_a<predicate_result>()); // Hint to static analyzers
-      auto const& result = t.cast_to<predicate_result>();
-      decisions_.update(result);
-      msg_id = result.msg_id;
+      return receive(t.cast_to<message>());
     }
+    assert(t.is_a<predicate_result>()); // Hint to static analyzers
+    auto const& result = t.cast_to<predicate_result>();
+    decisions_.update(result);
+    if (decision_map::accessor a; decisions_.claim(a, result.msg_id)) {
+      return forward(result.msg_id, a);
+    }
+    return {};
+  }
 
-    auto const filter_decision = decisions_.value(msg_id);
-    if (not is_complete(filter_decision)) {
+  flow::continue_msg filter::receive(message const& msg,
+                                     std::optional<std::size_t> const input_ordinal)
+  {
+    decision_map::accessor a;
+    // Serialize data insertion with terminal rejection so late arrivals cannot recreate stores.
+    decisions_.claim_for_data(a, msg.id);
+    if (a->second != false_value) {
+      if (input_ordinal) {
+        data_.update(msg.id, *input_ordinal, msg.store);
+      } else {
+        data_.update(msg.id, msg.store);
+      }
+    }
+    return forward(msg.id, a);
+  }
+
+  flow::continue_msg filter::forward(std::size_t const msg_id, decision_map::accessor& decision)
+  {
+    if (decision->second == false_value) {
+      // A rejected family entry may never receive all its products.
+      data_.release_data(msg_id);
       return {};
     }
-
-    if (not data_.is_complete(msg_id)) {
+    if (decision->second != true_value or not data_.is_complete(msg_id)) {
       return {};
     }
-
-    if (decision_map::accessor a; to_boolean(filter_decision) && decisions_.claim(a, msg_id)) {
-      auto const stores = data_.release_data(msg_id);
-      if (empty(stores)) {
-        return {};
-      }
-      for (auto const& [port, store] : std::views::zip(downstream_ports_, stores)) {
-        port->try_put({.store = store, .id = msg_id});
-      }
-      // Decision must be erased while access is claimed
-      decisions_.erase(a);
+    auto const stores = data_.release_data(msg_id);
+    for (auto const& [port, store] : std::views::zip(downstream_ports_, stores)) {
+      port->try_put({.store = store, .id = msg_id});
     }
+    // Keep rejections terminal; only accepted decisions can be erased while access is claimed.
+    decisions_.erase(decision);
     return {};
   }
 }

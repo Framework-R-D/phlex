@@ -64,6 +64,11 @@ namespace phlex::detail {
     return results_.find(a, msg_id);
   }
 
+  void decision_map::claim_for_data(accessor& a, std::size_t const msg_id)
+  {
+    results_.insert(a, msg_id);
+  }
+
   void decision_map::erase(accessor& a) { results_.erase(a); }
 
   data_map::data_map(product_selectors const& input_products) :
@@ -95,6 +100,17 @@ namespace phlex::detail {
       }
       elem[i] = store;
     }
+  }
+
+  void data_map::update(std::size_t const msg_id,
+                        std::size_t const input_ordinal,
+                        phlex::experimental::product_store_const_ptr const& store)
+  {
+    decltype(stores_)::accessor a;
+    if (stores_.insert(a, msg_id)) {
+      a->second.resize(nargs_);
+    }
+    a->second.at(input_ordinal) = store;
   }
 
   bool data_map::is_complete(std::size_t const msg_id) const
