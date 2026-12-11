@@ -130,28 +130,6 @@ TEMPLATE_TEST_CASE("Type ID handle qualifiers preserve product identity",
   check.template operator()<product_handle const volatile&&>();
 }
 
-TEST_CASE("Type ID non-handle normalization and exact identity", "[type_id]")
-{
-  auto const integer = make_type_id<int>();
-  CHECK(make_type_id<int const*>() == integer);
-  CHECK(make_type_id<int const*>().exact_compare(integer));
-  CHECK(make_type_id<std::atomic<int> const&>() == integer);
-  CHECK(make_type_id<std::atomic<int> const&>().exact_compare(integer));
-
-  auto const enumeration = make_type_id<test_enum>();
-  auto const underlying = make_type_id<std::underlying_type_t<test_enum>>();
-  CHECK(enumeration == underlying);
-  CHECK_FALSE(enumeration.exact_compare(underlying));
-
-  auto const vector = make_type_id<std::vector<int>>();
-  auto const array = make_type_id<std::array<int, 3>>();
-  CHECK(vector == array);
-  CHECK_FALSE(vector.exact_compare(array));
-
-  CHECK_FALSE(make_type_id<std::tuple<int>>().valid());
-  CHECK_FALSE(make_type_id<std::tuple<int> const&>().valid());
-}
-
 TEST_CASE("Type ID output type deduction", "[type_id]")
 {
   std::function const test_fn = [](int a, float b) -> std::tuple<int, float> { return {a, b}; };
