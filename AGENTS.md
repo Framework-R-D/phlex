@@ -26,15 +26,17 @@ If an issue cannot be filed in the relevant companion repository, use the primar
 
 ## Task Skills
 
-Before starting each subtask, load each applicable project skill unless its guidance is already in context. If the client cannot load it, open its linked `SKILL.md`. Read only the reference sections needed for that subtask and reread them if you resume without the guidance. The repository rules above still apply.
+For each subtask, use the applicable Phlex skill as the default procedure unless the developer selects another procedure in the request or their active instructions. If using the Phlex procedure and the client cannot discover the skill, read its linked `SKILL.md` where permitted. Read only the guidance needed for the subtask and reread it on resume if it is no longer in context.
 
-| Task | Skill or fallback guide |
-| --- | --- |
-| C++ sources, headers, Catch2, or clang-tidy | [phlex-cpp](.agents/skills/phlex-cpp/SKILL.md) |
-| Python scripts, pytest, Ruff, or typing | [phlex-python](.agents/skills/phlex-python/SKILL.md) |
-| Embedded Python, typed products, NumPy, or hybrid workflows | [phlex-python-interop](.agents/skills/phlex-python-interop/SKILL.md) |
-| Build, local verification, coverage, or environment setup | [phlex-verification](.agents/skills/phlex-verification/SKILL.md) |
-| Filing an issue, issue/spec triage, labels, or GitHub issue dependencies | [phlex-issue-triage](.agents/skills/phlex-issue-triage/SKILL.md) |
-| Opening a PR, PR checks/status, PR review threads, `@phlexbot`, or local Actions with `act` | [phlex-pr-workflow](.agents/skills/phlex-pr-workflow/SKILL.md) |
+An alternative procedure does not waive repository requirements, project conventions, or authorization boundaries. Use the relevant Phlex references below for local rules and facts even when you do not load the Phlex skill. The checked-in code and configuration define current behavior.
 
-When editing build, workflow, YAML, Jsonnet, or documentation files, use the applicable checks in [.pre-commit-config.yaml](.pre-commit-config.yaml), [.gersemirc](.gersemirc), and [.markdownlint-cli2.yaml](.markdownlint-cli2.yaml). In a dedicated Jules session, start with [the Jules environment setup](dev/jules/prepare-environment.sh).
+| Task | Default skill or Markdown fallback | Phlex reference |
+| --- | --- | --- |
+| C++ sources, headers, Catch2, or clang-tidy | [phlex-cpp](.agents/skills/phlex-cpp/SKILL.md) | [C++ conventions and configuration](.agents/skills/phlex-cpp/references/conventions.md) |
+| Python scripts, pytest, Ruff, or typing | [phlex-python](.agents/skills/phlex-python/SKILL.md) | [Python tooling and test registration](.agents/skills/phlex-python/references/tooling.md) |
+| Embedded Python, typed products, NumPy, or hybrid workflows | [phlex-python-interop](.agents/skills/phlex-python-interop/SKILL.md) | [Plugin contracts](.agents/skills/phlex-python-interop/references/plugin-contracts.md) |
+| Build, local verification, coverage, or environment setup | [phlex-verification](.agents/skills/phlex-verification/SKILL.md) | [Local verification requirements](.agents/skills/phlex-verification/references/local-checks.md) |
+| Filing an issue, issue/spec triage, labels, or GitHub issue dependencies | [phlex-issue-triage](.agents/skills/phlex-issue-triage/SKILL.md) | [Tracker](.agents/skills/phlex-issue-triage/references/issue-tracker.md) and [labels](.agents/skills/phlex-issue-triage/references/triage-labels.md) |
+| Opening a PR, PR checks/status, PR review threads, `@phlexbot`, or local Actions with `act` | [phlex-pr-workflow](.agents/skills/phlex-pr-workflow/SKILL.md) | [Bot commands and local Actions](.agents/skills/phlex-pr-workflow/references/review-and-automation.md#phlex-automation) |
+
+When editing build, workflow, YAML, Jsonnet, or documentation files, use the applicable checks in [.pre-commit-config.yaml](.pre-commit-config.yaml), [.gersemirc](.gersemirc), and [.markdownlint-cli2.yaml](.markdownlint-cli2.yaml). Do not assume the [Jules bootstrap](dev/jules/README.md#standard-procedure-for-jules) provides a working build environment.

@@ -7,7 +7,7 @@
 
 ## Style, Typing, and Docstrings
 
-- **Target version and annotations**: target Python 3.12+, begin modules with `from __future__ import annotations` for deferred annotation evaluation, and annotate signatures for `mypy`. For annotations consumed by the embedded plugin, follow the [converter rules](../../phlex-python-interop/references/plugin-contracts.md#type-converters-and-error-translation), which distinguish deferred names from actual type objects.
+- **Target version and annotations**: target Python 3.12+ and annotate signatures for `mypy`. Prefer `from __future__ import annotations` unless the module defines embedded callbacks that need actual type objects, for example `npt.NDArray[np.float64]`. For callbacks, follow the [converter rules](../../phlex-python-interop/references/plugin-contracts.md#type-converters-and-error-translation).
 - **Formatting and linting**: use the Ruff settings in [pyproject.toml](../../../../pyproject.toml). `known-first-party` explicitly lists module names; add a new script module there if it needs first-party import sorting.
 
 ## Naming and Test Discovery

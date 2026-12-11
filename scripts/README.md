@@ -190,7 +190,7 @@ then execute the same selection with `--no-tests=error`:
 ```bash
 # Standalone: test only, using a current build.
 ctest --test-dir build -R '^identifier$' -N && \
-  ctest --test-dir build -R '^identifier$' --output-on-failure --no-tests=error
+  ctest --test-dir build -R '^identifier$' --timeout 90 --output-on-failure --no-tests=error
 
 # MPD: select the project and run both commands in the same shell invocation.
 spack mpd select --project phlex-work-dir && \
@@ -215,8 +215,8 @@ Provides convenient commands for managing code coverage analysis.
 # From repository root
 ./scripts/coverage.sh [--preset <coverage-clang|coverage-gcc>] [COMMAND] [COMMAND...]
 
-# Multiple commands in sequence
-./scripts/coverage.sh setup test xml html
+# Multiple commands in sequence, including GCC-only XML output
+./scripts/coverage.sh --preset coverage-gcc setup test xml html
 ```
 
 #### Presets
@@ -241,14 +241,14 @@ The `--preset` flag controls the toolchain and instrumentation method:
 | `setup` | Configure and build with coverage instrumentation |
 | `clean` | Remove coverage data files (C++ and Python) |
 | `test` | Run tests with coverage collection (C++ and Python) |
-| `report` | Generate both XML and HTML coverage reports |
-| `xml` | Generate XML coverage report only |
+| `report` | Generate LLVM coverage output with Clang, or XML and HTML with GCC |
+| `xml` | Generate an XML coverage report (GCC only) |
 | `html` | Generate HTML coverage report only |
 | `python` | Generate Python coverage report using pytest-cov |
 | `view` | Open HTML coverage report in browser |
 | `summary` | Show coverage summary in terminal |
 | `upload` | Upload coverage to Codecov |
-| `all` | Complete workflow: setup, test, generate all reports |
+| `all` | Complete workflow: setup, test, generate reports for the selected preset |
 | `help` | Show help message |
 
 #### Environment Setup (coverage.sh)
@@ -277,14 +277,14 @@ When `ENABLE_COVERAGE=ON` and pytest-cov is available, Python tests will automat
 ./scripts/coverage.sh all
 ```
 
-**Step-by-step workflow**:
+**Step-by-step workflow with GCC XML and HTML**:
 
 ```bash
-./scripts/coverage.sh setup    # Configure with coverage
-./scripts/coverage.sh test     # Run tests
-./scripts/coverage.sh xml      # Generate XML report
-./scripts/coverage.sh html     # Generate HTML report
-./scripts/coverage.sh view     # View in browser
+./scripts/coverage.sh --preset coverage-gcc setup
+./scripts/coverage.sh --preset coverage-gcc test
+./scripts/coverage.sh --preset coverage-gcc xml
+./scripts/coverage.sh --preset coverage-gcc html
+./scripts/coverage.sh --preset coverage-gcc view
 ```
 
 **Python coverage only**:
@@ -297,13 +297,13 @@ When `ENABLE_COVERAGE=ON` and pytest-cov is available, Python tests will automat
 
 ```bash
 export CODECOV_TOKEN='your-token-here'
-./scripts/coverage.sh setup test xml upload
+./scripts/coverage.sh --preset coverage-gcc setup test xml upload
 ```
 
 **Clean and regenerate**:
 
 ```bash
-./scripts/coverage.sh clean test xml html
+./scripts/coverage.sh --preset coverage-gcc clean setup test xml html
 ```
 
 #### Codecov Token Setup
@@ -543,4 +543,4 @@ gh api /rate_limit
 - All scripts should be run from the repository root or scripts directory
 - Scripts provide colored output when running in an interactive terminal
 - Environment setup is idempotent - safe to source multiple times
-- Scripts follow the project's shell scripting standards (see copilot-instructions.md)
+- Follow the [repository rules](../AGENTS.md#repository-rules) when changing scripts.
