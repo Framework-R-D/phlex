@@ -48,12 +48,6 @@ cet_make_library(
   phlex::configuration
 )
 
-install(
-  FILES concurrency.hpp driver.hpp module.hpp resource.hpp source.hpp
-  DESTINATION include/phlex
-)
-install(FILES detail/plugin_macros.hpp DESTINATION include/phlex/detail)
-
 cet_make_library(
   LIBRARY_NAME
   phlex_configuration_internal
@@ -80,6 +74,23 @@ cet_make_library(
   phlex::core
   phlex_configuration_internal
 )
-install(FILES configuration.hpp DESTINATION include/phlex)
 
 add_subdirectory(app)
+
+install(
+  FILES
+    concurrency.hpp
+    configuration.hpp
+    data_cell_index.hpp
+    driver.hpp
+    fixed_hierarchy.hpp
+    handle.hpp
+    index_generator.hpp
+    module.hpp
+    product_selector.hpp
+    provider_bundle.hpp
+    resource.hpp
+    source.hpp
+  DESTINATION include/phlex
+)
+install(FILES detail/plugin_macros.hpp DESTINATION include/phlex/detail)
