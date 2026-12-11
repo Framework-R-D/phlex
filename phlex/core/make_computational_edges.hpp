@@ -29,11 +29,11 @@
 namespace phlex::detail {
 
   PHLEX_CORE_EXPORT
-  std::tuple<index_router::provider_input_ports_t, std::map<std::string, join_registration>>
-  make_computational_edges(node_catalog& nodes,
-                           std::map<std::string, filter>& filters,
-                           tbb::flow::graph& g,
-                           phlex::experimental::identifier const& stage);
+  std::tuple<index_router::provider_input_ports_t, join_registrations> make_computational_edges(
+    node_catalog& nodes,
+    std::map<std::string, filter>& filters,
+    tbb::flow::graph& g,
+    phlex::experimental::identifier const& stage);
 
 }
 

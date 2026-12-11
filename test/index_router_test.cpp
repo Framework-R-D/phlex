@@ -7,6 +7,7 @@
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/layer_path.hpp"
+#include "phlex/model/node_name.hpp"
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -33,7 +34,7 @@ namespace {
     {
     }
 
-    std::string name{"placeholder_fold_join"};
+    experimental::node_name name{"placeholder_fold_join"};
     std::vector<experimental::identifier> input_layers;
 
     detail::join_participant& add_participant(experimental::identifier layer)
@@ -55,7 +56,7 @@ namespace {
 
     detail::join_registration registration() const
     {
-      return {.input_layers = input_layers, .participants = participants_};
+      return {.name = name, .input_layers = input_layers, .participants = participants_};
     }
 
   private:
@@ -79,9 +80,9 @@ namespace {
       if (provider.port != nullptr) {
         provider_ports.emplace("placeholder_provider", provider);
       }
-      std::map<std::string, detail::join_registration> joins;
+      detail::join_registrations joins;
       if (!join.empty()) {
-        joins.emplace(join.name, join.registration());
+        joins.push_back(join.registration());
       }
       router_.finalize(graph_, driver_paths, unfolds, std::move(provider_ports), joins);
     }

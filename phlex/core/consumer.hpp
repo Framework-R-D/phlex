@@ -40,7 +40,7 @@ namespace phlex::detail {
     std::vector<phlex::experimental::identifier> const& layers() const noexcept;
     tbb::flow::receiver<message>& port(product_selector const& input_product);
 
-    join_registration index_ports();
+    phlex::detail::join_registration join_registration();
     virtual std::size_t num_calls() const = 0;
 
   protected:
@@ -52,7 +52,7 @@ namespace phlex::detail {
 
   private:
     virtual tbb::flow::receiver<message>& port_for(product_selector const& input_product) = 0;
-    virtual join_registration index_ports_for() = 0;
+    virtual phlex::detail::join_registration make_join_registration() = 0;
     phlex::experimental::node_name name_;
     std::vector<std::string> predicates_;
     std::reference_wrapper<tbb::flow::graph> graph_;

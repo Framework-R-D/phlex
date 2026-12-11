@@ -129,7 +129,10 @@ namespace phlex::detail {
     tbb::flow::sender<message>& output_port() override { return join_.output_port(); }
     phlex::experimental::product_specifications const& output() const override { return output_; }
 
-    join_registration index_ports_for() final { return join_.index_ports(); }
+    phlex::detail::join_registration make_join_registration() final
+    {
+      return join_.make_join_registration(name());
+    }
     std::size_t num_calls() const final { return calls_.load(); }
 
     std::size_t apply_fold(
