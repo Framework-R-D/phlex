@@ -234,6 +234,8 @@ The `--preset` flag controls the toolchain and instrumentation method:
   - Best for CI pipelines requiring XML output (e.g., Codecov).
   - Key commands: `setup`, `test`, `xml`, `upload`.
 
+Use a separate `BUILD_DIR` for each preset when switching compilers. Selecting a preset does not change the default build directory.
+
 #### Commands
 
 | Command | Description |
@@ -300,11 +302,22 @@ export CODECOV_TOKEN='your-token-here'
 ./scripts/coverage.sh --preset coverage-gcc setup test xml upload
 ```
 
-**Clean and regenerate**:
+**Regenerate GCC coverage in a fresh build directory**:
+
+Use a new directory so `setup` configures GCC instead of reusing the default Clang coverage build or incrementally rebuilding a cleaned GCC tree.
 
 ```bash
-./scripts/coverage.sh --preset coverage-gcc clean setup test xml html
+gcc_build_dir="$(mktemp -d "${TMPDIR:-/tmp}/phlex-coverage-gcc.XXXXXXXX")" &&
+  BUILD_DIR="$gcc_build_dir" ./scripts/coverage.sh --preset coverage-gcc setup test xml html
 ```
+
+Optional cleanup, after saving any reports you want to keep:
+
+```bash
+BUILD_DIR="$gcc_build_dir" ./scripts/coverage.sh --preset coverage-gcc clean
+```
+
+Cleanup removes GCC's `.gcno` notes but keeps compiled objects. An incremental `setup` can leave the notes missing; use a fresh directory again for the next collection.
 
 #### Codecov Token Setup
 
