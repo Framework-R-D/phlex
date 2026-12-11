@@ -157,34 +157,34 @@ be granted write access, so `clang-tidy-report.yaml` handles all PR comment post
 
 **Features:**
 
-- Triggered by `@phlexbot tidy-fix [<check>...]` comment on PRs
-- Optionally specify specific checks to fix
-- Attempts to reuse existing fixes from check workflow artifacts
-- Falls back to running `run-clang-tidy` if no prior fixes artifact is available
+- Triggered by a `@phlexbot tidy-fix` comment on a PR
+- Optionally append comma-separated checks without brackets, as in `@phlexbot tidy-fix modernize-use-nullptr,readability-identifier-naming`
+- Attempts to reuse existing fixes from check workflow artifacts only when no checks are specified
+- Runs `run-clang-tidy` for a scoped request or if no prior fixes artifact is available
 - Applies fixes using `clang-apply-replacements`
-- Commits and pushes changes automatically
+- If fixes are produced, attempts to commit and push them when eligible; for forks that disallow maintainer edits, uploads a patch instead. An eligible push can still fail. See the [Phlexbot fix contract](.agents/skills/phlex-pr-workflow/references/review-and-automation.md#bot-commands).
 - Posts inline PR comments with remaining issues
 
 **How it works:**
 
-1. Try to download existing `clang-tidy-fixes.yaml` from prior check/fix workflow runs
-2. If not available, configure with the `clang-tidy` CMake preset
+1. For an unscoped request, try to download existing `clang-tidy-fixes.yaml` from prior check/fix workflow runs
+2. For a scoped request or when no artifact is available, configure with the `clang-tidy` CMake preset
 3. Run `run-clang-tidy` (optionally with `-checks=-*,<requested-checks>`) to generate fixes
-4. Apply fixes using `clang-apply-replacements`, then commit and push any changes
+4. Apply fixes using `clang-apply-replacements`, then hand any changes to the shared fix action for a push attempt or patch upload as described above
 
 **Important notes:**
 
 - Not all issues can be auto-fixed (some require manual intervention)
-- The workflow will commit whatever clang-tidy can automatically fix
+- If no files change, there is nothing to push or upload
 - Review auto-generated changes before merging
 - Complex refactorings may need manual implementation
 
 **How to use:**
 
 1. Review clang-tidy check results
-2. Comment `@phlexbot tidy-fix` on the PR
-3. Bot will apply automatic fixes and commit
-4. Review the changes and manually fix any remaining issues
+2. With authorization, comment `@phlexbot tidy-fix` on the PR
+3. Check the workflow result for a successful push, a patch artifact, or a failure. Before reporting no changes, inspect the `run-clang-tidy` and `clang-apply-replacements` logs for the steps that ran, including artifact application if applicable. The workflow can report success even when one of these tools failed because their exit statuses are ignored.
+4. Review the pushed changes or the patch, if any, and address any remaining issues manually
 
 ## CMake Integration
 
@@ -216,10 +216,10 @@ Note: The project sets `CMAKE_EXPORT_COMPILE_COMMANDS=ON` by default, which gene
 
 The clang-tidy workflows complement the existing formatting workflows:
 
-- **Format checks:** `@phlexbot format` - Fixes C++, CMake, Jsonnet, and Markdown formatting
-- **Tidy checks:** `@phlexbot tidy-fix` - Fixes Core Guidelines violations
+- **Check:** `@phlexbot tidy-check` runs clang-tidy and reports findings without pushing fixes.
+- **Fix:** `@phlexbot tidy-fix` applies available clang-tidy fixes; `@phlexbot format` runs the formatter fix workflows, not clang-tidy.
 
-Both can be run independently or together as needed.
+See the [Phlexbot command table](.agents/skills/phlex-pr-workflow/references/review-and-automation.md#bot-commands) for authorization and push-or-patch behavior.
 
 ## Local Usage
 

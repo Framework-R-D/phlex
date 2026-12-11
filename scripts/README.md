@@ -190,7 +190,7 @@ then execute the same selection with `--no-tests=error`:
 ```bash
 # Standalone: test only, using a current build.
 ctest --test-dir build -R '^identifier$' -N && \
-  ctest --test-dir build -R '^identifier$' --output-on-failure --no-tests=error
+  ctest --test-dir build -R '^identifier$' --timeout 90 --output-on-failure --no-tests=error
 
 # MPD: select the project and run both commands in the same shell invocation.
 spack mpd select --project phlex-work-dir && \
@@ -215,8 +215,8 @@ Provides convenient commands for managing code coverage analysis.
 # From repository root
 ./scripts/coverage.sh [--preset <coverage-clang|coverage-gcc>] [COMMAND] [COMMAND...]
 
-# Multiple commands in sequence
-./scripts/coverage.sh setup test xml html
+# Multiple commands in sequence, including GCC-only XML output
+BUILD_DIR="$PWD/build-coverage-gcc" ./scripts/coverage.sh --preset coverage-gcc setup test xml html
 ```
 
 #### Presets
@@ -234,21 +234,23 @@ The `--preset` flag controls the toolchain and instrumentation method:
   - Best for CI pipelines requiring XML output (e.g., Codecov).
   - Key commands: `setup`, `test`, `xml`, `upload`.
 
+Use a separate `BUILD_DIR` for each preset when switching compilers. Selecting a preset does not change the default build directory.
+
 #### Commands
 
 | Command | Description |
 | :--- | :--- |
 | `setup` | Configure and build with coverage instrumentation |
 | `clean` | Remove coverage data files (C++ and Python) |
-| `test` | Run tests with coverage collection (C++ and Python) |
-| `report` | Generate both XML and HTML coverage reports |
-| `xml` | Generate XML coverage report only |
+| `test` | Run tests with coverage collection (C++ and Python); stop the command sequence if tests fail or no tests run |
+| `report` | Generate LLVM coverage output with Clang, or GCC XML via `coverage-gcov`. GCC HTML requires both `lcov` and `genhtml`; the target can still succeed with XML if either tool is missing. |
+| `xml` | Generate an XML coverage report (GCC only) |
 | `html` | Generate HTML coverage report only |
 | `python` | Generate Python coverage report using pytest-cov |
 | `view` | Open HTML coverage report in browser |
 | `summary` | Show coverage summary in terminal |
 | `upload` | Upload coverage to Codecov |
-| `all` | Complete workflow: setup, test, generate all reports |
+| `all` | Complete workflow: setup, test, generate reports for the selected preset |
 | `help` | Show help message |
 
 #### Environment Setup (coverage.sh)
@@ -277,14 +279,13 @@ When `ENABLE_COVERAGE=ON` and pytest-cov is available, Python tests will automat
 ./scripts/coverage.sh all
 ```
 
-**Step-by-step workflow**:
+**Step-by-step workflow with GCC XML and HTML**:
 
 ```bash
-./scripts/coverage.sh setup    # Configure with coverage
-./scripts/coverage.sh test     # Run tests
-./scripts/coverage.sh xml      # Generate XML report
-./scripts/coverage.sh html     # Generate HTML report
-./scripts/coverage.sh view     # View in browser
+gcc_build_dir="$PWD/build-coverage-gcc"
+BUILD_DIR="$gcc_build_dir" ./scripts/coverage.sh --preset coverage-gcc setup &&
+  BUILD_DIR="$gcc_build_dir" ./scripts/coverage.sh --preset coverage-gcc test &&
+  BUILD_DIR="$gcc_build_dir" ./scripts/coverage.sh --preset coverage-gcc xml html view
 ```
 
 **Python coverage only**:
@@ -297,14 +298,25 @@ When `ENABLE_COVERAGE=ON` and pytest-cov is available, Python tests will automat
 
 ```bash
 export CODECOV_TOKEN='your-token-here'
-./scripts/coverage.sh setup test xml upload
+BUILD_DIR="$PWD/build-coverage-gcc" ./scripts/coverage.sh --preset coverage-gcc setup test xml upload
 ```
 
-**Clean and regenerate**:
+**Regenerate GCC coverage in a fresh build directory**:
+
+Use a new directory so `setup` configures GCC instead of reusing the default Clang coverage build or incrementally rebuilding a cleaned GCC tree.
 
 ```bash
-./scripts/coverage.sh clean test xml html
+gcc_build_dir="$(mktemp -d "${TMPDIR:-/tmp}/phlex-coverage-gcc.XXXXXXXX")" &&
+  BUILD_DIR="$gcc_build_dir" ./scripts/coverage.sh --preset coverage-gcc setup test xml html
 ```
+
+Optional cleanup, after saving any reports you want to keep:
+
+```bash
+BUILD_DIR="$gcc_build_dir" ./scripts/coverage.sh --preset coverage-gcc clean
+```
+
+Cleanup removes GCC's `.gcno` notes but keeps compiled objects. An incremental `setup` can leave the notes missing; use a fresh directory again for the next collection.
 
 #### Codecov Token Setup
 
@@ -359,19 +371,23 @@ cd build && ctest
 
 ### Continuous Development
 
+After editing, use the [verification script](#build-and-test-verification) to rebuild and run a selected test. It fails if the pattern matches no tests.
+
 ```bash
 # Keep environment active in your shell
 . scripts/setup-env.sh
 
-# Make code changes, then rebuild
-ninja -C build
-
-# Run specific tests
-cd build && ctest -R test_name
-
-# Check coverage for specific changes
-./scripts/coverage.sh clean test summary
+# From the source root, rebuild and run the named test
+bash scripts/verify.sh --build-dir build --tests '^test_name$'
 ```
+
+For a coverage summary, rebuild the coverage tree, run tests, and generate the summary:
+
+```bash
+./scripts/coverage.sh setup test summary
+```
+
+Cleanup is optional and separate from collecting reports; see [Coverage Examples](#coverage-examples) for cleanup and GCC regeneration.
 
 ## Developer Tools
 
@@ -543,4 +559,4 @@ gh api /rate_limit
 - All scripts should be run from the repository root or scripts directory
 - Scripts provide colored output when running in an interactive terminal
 - Environment setup is idempotent - safe to source multiple times
-- Scripts follow the project's shell scripting standards (see copilot-instructions.md)
+- Follow the [repository rules](../AGENTS.md#repository-rules) when changing scripts.
