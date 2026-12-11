@@ -348,18 +348,20 @@ The repository also contains several workflows that are **not** intended for `wo
 
 ## Bot Command Summary
 
+See the [Phlexbot command table](../../.agents/skills/phlex-pr-workflow/references/review-and-automation.md#bot-commands) for authorization and when fix workflows can push or upload a patch.
+
 | Command | Description |
 | --------- | ------------- |
 | `@phlexbot clang-fix` | Run the Clang-Format fix workflow on the PR head branch. |
-| `@phlexbot clang-tidy-fix` | Run the Clang-Tidy fix workflow. |
+| `@phlexbot tidy-fix` | Apply available Clang-Tidy fixes; optionally append a comma-separated list of checks. |
 | `@phlexbot cmake-fix` | Run the CMake-Format fix workflow. |
 | `@phlexbot header-guards-fix` | Run the Header-Guards fix workflow. |
 | `@phlexbot jsonnet-fix` | Run the Jsonnet-Format fix workflow. |
 | `@phlexbot markdown-fix` | Run the Markdown-Fix workflow. |
 | `@phlexbot python-fix` | Run the Python-Fix workflow. |
 | `@phlexbot yaml-fix` | Run the YAML-Fix workflow. |
-| `@phlexbot format` | Run **all** formatter fix workflows (calls `format-all.yaml`). |
-| `@phlexbot tidy-check` | Run the Clang-Tidy **check** workflow. |
+| `@phlexbot format` | Run the formatter fix workflows in parallel (calls `format-all.yaml`); does not run Clang-Tidy. |
+| `@phlexbot tidy-check` | Report Clang-Tidy findings without pushing fixes. |
 | `@phlexbot codeql-check` | Run the CodeQL analysis workflow. |
 | `@phlexbot coverage` | Generate coverage reports. |
 

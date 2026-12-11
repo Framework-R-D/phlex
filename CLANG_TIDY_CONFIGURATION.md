@@ -216,10 +216,10 @@ Note: The project sets `CMAKE_EXPORT_COMPILE_COMMANDS=ON` by default, which gene
 
 The clang-tidy workflows complement the existing formatting workflows:
 
-- **Format checks:** `@phlexbot format` - Fixes C++, CMake, Jsonnet, and Markdown formatting
-- **Tidy checks:** `@phlexbot tidy-fix` - Fixes Core Guidelines violations
+- **Check:** `@phlexbot tidy-check` runs clang-tidy and reports findings without pushing fixes.
+- **Fix:** `@phlexbot tidy-fix` applies available clang-tidy fixes; `@phlexbot format` runs the formatter fix workflows, not clang-tidy.
 
-Both can be run independently or together as needed.
+See the [Phlexbot command table](.agents/skills/phlex-pr-workflow/references/review-and-automation.md#bot-commands) for authorization and push-or-patch behavior.
 
 ## Local Usage
 
