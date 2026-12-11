@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for PR comment cleanup steps in GitHub workflows.
 
 The workflows add a marker comment and a cleanup step that removes stale
@@ -22,7 +21,8 @@ EXPECTED = {
     },
     "codeql-comment.yaml": {
         "marker": "<!-- codeql-alerts -->",
-        "cleanup_step_name": "Cleanup old CodeQL comments",
+        "cleanup_step_name": "Validate provenance and post CodeQL comment",
+        "cleanup_script_contains": "github.rest.issues.deleteComment",
     },
     "coverage.yaml": {
         "marker": "<!-- coverage-comment -->",
@@ -57,13 +57,13 @@ def test_workflow_cleanup_steps():
                 env = step.get("env", {})
                 if any(expectations["marker"] in v for v in env.values()):
                     marker_found = True
-                # For clang-tidy, the marker is in the script body
-                if wf_name == "clang-tidy-report.yaml":
-                    script = step.get("with", {}).get("script", "")
-                    if expectations["marker"] in script:
-                        marker_found = True
+                script = step.get("with", {}).get("script", "")
+                if expectations["marker"] in script:
+                    marker_found = True
                 if step.get("name", "") == expectations["cleanup_step_name"]:
-                    cleanup_found = True
+                    cleanup_code = step.get("with", {}).get("script", "")
+                    required_cleanup = expectations.get("cleanup_script_contains", "")
+                    cleanup_found = not required_cleanup or required_cleanup in cleanup_code
         assert marker_found, f"Marker {expectations['marker']} not present in {wf_name}"
         assert cleanup_found, (
             f"Cleanup step {expectations['cleanup_step_name']} not present in {wf_name}"
@@ -113,7 +113,13 @@ def test_coverage_upload_requires_reports_from_successful_matrix(
     result = subprocess.run(
         ["bash", "-c", collector["run"]],
         cwd=tmp_path,
-        env={**os.environ, "GITHUB_OUTPUT": str(output), "COVERAGE_RESULT": coverage_result},
+        env={
+            **os.environ,
+            "GITHUB_OUTPUT": str(output),
+            "COVERAGE_RESULT": coverage_result,
+            "AMD64_DOWNLOAD_OUTCOME": "success",
+            "ARM64_DOWNLOAD_OUTCOME": "success",
+        },
         text=True,
         capture_output=True,
     )
