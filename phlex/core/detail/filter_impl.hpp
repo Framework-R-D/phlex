@@ -3,8 +3,8 @@
 
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/product_selector.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/product_store.hpp"
-#include "phlex/phlex_core_export.hpp"
 
 #include <oneapi/tbb/concurrent_hash_map.h>
 
@@ -30,7 +30,7 @@ namespace phlex::detail {
     return value == true_value;
   }
 
-  class PHLEX_CORE_EXPORT decision_map {
+  class PHLEX_EXPORT_CORE decision_map {
     using decisions_t = oneapi::tbb::concurrent_hash_map<std::size_t, unsigned int>;
 
   public:
@@ -50,7 +50,7 @@ namespace phlex::detail {
     decisions_t results_;
   };
 
-  class PHLEX_CORE_EXPORT data_map {
+  class PHLEX_EXPORT_CORE data_map {
     using stores_t =
       oneapi::tbb::concurrent_hash_map<std::size_t,
                                        std::vector<phlex::experimental::product_store_const_ptr>>;

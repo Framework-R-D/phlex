@@ -1,11 +1,11 @@
 #ifndef PHLEX_CORE_PRODUCT_SELECTOR_HPP
 #define PHLEX_CORE_PRODUCT_SELECTOR_HPP
 
+#include "phlex/export/core.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/type_id.hpp"
-#include "phlex/phlex_core_export.hpp"
 
 #include <concepts>
 #include <format>
@@ -91,7 +91,7 @@ namespace phlex {
   /// with designated initializers, for example
   /// @c product_selector{.creator = "tracker", .layer = "event", .suffix = "tracks"}, or read
   /// from a configuration object with @c config.get<product_selector>(key).
-  struct PHLEX_CORE_EXPORT product_selector {
+  struct PHLEX_EXPORT_CORE product_selector {
     /// Plugin label (configuration key) or algorithm name of the product's creator.
     detail::creator_name creator;
     /// Data layer of the product.  Required for every input of multi-input algorithms,
@@ -168,7 +168,7 @@ namespace phlex {
 
   // This lives here rather than as a member-function of product_store because product_store is in model
   // and product_selector in core, with core depending on model.
-  PHLEX_CORE_EXPORT experimental::product_specification const* resolve_in_store(
+  PHLEX_EXPORT_CORE experimental::product_specification const* resolve_in_store(
     product_selector const& query, experimental::product_store const& store);
 }
 

@@ -2,7 +2,7 @@
 #define PHLEX_CORE_RESOURCE_ENTRIES_HPP
 
 #include "phlex/core/resource/concepts.hpp"
-#include "phlex/phlex_core_export.hpp"
+#include "phlex/export/core.hpp"
 
 #include <gsl/pointers>
 #include <oneapi/tbb/flow_graph.h>
@@ -14,7 +14,7 @@
 #include <vector>
 
 namespace phlex::detail {
-  [[noreturn]] PHLEX_CORE_EXPORT void throw_empty_pooled_resource_error(std::type_info const& type);
+  [[noreturn]] PHLEX_EXPORT_CORE void throw_empty_pooled_resource_error(std::type_info const& type);
 
   class resource_base {
   public:

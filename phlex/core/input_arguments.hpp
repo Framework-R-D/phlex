@@ -3,8 +3,8 @@
 
 #include "phlex/core/message.hpp"
 #include "phlex/core/product_selector.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/handle.hpp"
-#include "phlex/phlex_core_export.hpp"
 
 #include <gsl/pointers>
 
@@ -14,7 +14,7 @@
 
 namespace phlex::detail {
   namespace internal {
-    PHLEX_CORE_EXPORT gsl::not_null<phlex::experimental::product_specification const*>
+    PHLEX_EXPORT_CORE gsl::not_null<phlex::experimental::product_specification const*>
     resolve_product(product_selector const& selector,
                     phlex::experimental::product_store const& store);
   }

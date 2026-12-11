@@ -2,7 +2,7 @@
 #define PHLEX_CORE_DETAIL_REPEATER_NODE_HPP
 
 #include "phlex/core/message.hpp"
-#include "phlex/phlex_core_export.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/utilities/signed_size.hpp"
 
 #include <oneapi/tbb/concurrent_hash_map.h>
@@ -18,7 +18,7 @@ namespace phlex::detail::internal {
 
   using repeater_node_input = std::tuple<message, indexed_end_token, index_message>;
 
-  class PHLEX_CORE_EXPORT repeater_node :
+  class PHLEX_EXPORT_CORE repeater_node :
     public tbb::flow::composite_node<repeater_node_input, message_tuple<1>> {
   public:
     repeater_node(tbb::flow::graph& g,

@@ -1,11 +1,12 @@
 include(GenerateExportHeader)
 
 function(phlex_apply_symbol_visibility target)
-  set(EXPORT_HEADER "${PROJECT_BINARY_DIR}/include/phlex/${target}_export.hpp")
+  string(REGEX REPLACE "^phlex_" "" component "${target}")
+  set(EXPORT_HEADER "${PROJECT_BINARY_DIR}/include/phlex/export/${component}.hpp")
 
   # Macro names follow the "UPPER_CASE" convention as described in the .clang-tidy file.
-  string(TOUPPER "${target}" target_upper)
-  set(EXPORT_MACRO_NAME "${target_upper}_EXPORT")
+  string(TOUPPER "${component}" component_upper)
+  set(EXPORT_MACRO_NAME "PHLEX_EXPORT_${component_upper}")
 
   generate_export_header(
     ${target}
@@ -13,7 +14,7 @@ function(phlex_apply_symbol_visibility target)
     EXPORT_FILE_NAME ${EXPORT_HEADER}
     EXPORT_MACRO_NAME ${EXPORT_MACRO_NAME}
     STATIC_DEFINE "${target}_STATIC_DEFINE"
-    INCLUDE_GUARD_NAME "${target_upper}_EXPORT_HPP"
+    INCLUDE_GUARD_NAME "${EXPORT_MACRO_NAME}_HPP"
   )
 
   if(PHLEX_HIDE_SYMBOLS)
@@ -25,7 +26,7 @@ function(phlex_apply_symbol_visibility target)
 
   target_include_directories(${target} PUBLIC $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include>)
 
-  install(FILES "${EXPORT_HEADER}" DESTINATION include/phlex)
+  install(FILES "${EXPORT_HEADER}" DESTINATION include/phlex/export)
 endfunction()
 
 # Create a companion library <target>_internal:
@@ -92,7 +93,7 @@ function(phlex_make_internal_library target)
   # Cetmodules automatically adds $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}> for
   # libraries it manages; replicate that here so consumers (e.g. layer_generator_internal)
   # can resolve project headers such as #include "phlex/core/...".
-  # The _export.hpp headers live in PROJECT_BINARY_DIR/include/phlex.
+  # Generated export headers live in PROJECT_BINARY_DIR/include/phlex/export.
   # Without CXX_VISIBILITY_PRESET hidden the export macros expand to the default
   # visibility attribute, making every symbol visible — exactly what we want here.
   target_include_directories(

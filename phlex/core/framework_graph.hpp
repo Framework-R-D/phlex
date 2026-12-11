@@ -8,13 +8,13 @@
 #include "phlex/core/node_catalog.hpp"
 #include "phlex/core/resource_api.hpp"
 #include "phlex/driver.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/data_cell_tracker.hpp"
 #include "phlex/model/data_layer_hierarchy.hpp"
 #include "phlex/model/fixed_hierarchy.hpp"
 #include "phlex/model/flush_messages.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/module.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/source.hpp"
 #include "phlex/utilities/max_allowed_parallelism.hpp"
 #include "phlex/utilities/resource_usage.hpp"
@@ -40,7 +40,7 @@ namespace phlex {
 }
 
 namespace phlex::detail {
-  class PHLEX_CORE_EXPORT framework_graph {
+  class PHLEX_EXPORT_CORE framework_graph {
   public:
     [[nodiscard]] static framework_graph with_default_driver(
       std::string stage_name, int max_parallelism = oneapi::tbb::info::default_concurrency());

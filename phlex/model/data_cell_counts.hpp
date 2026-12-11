@@ -1,7 +1,7 @@
 #ifndef PHLEX_MODEL_DATA_CELL_COUNTS_HPP
 #define PHLEX_MODEL_DATA_CELL_COUNTS_HPP
 
-#include "phlex/phlex_model_export.hpp"
+#include "phlex/export/model.hpp"
 
 #include <oneapi/tbb/concurrent_unordered_map.h>
 
@@ -10,7 +10,7 @@
 #include <memory>
 
 namespace phlex::detail {
-  class PHLEX_MODEL_EXPORT data_cell_counts {
+  class PHLEX_EXPORT_MODEL data_cell_counts {
   public:
     void emplace(std::size_t layer_hash, std::size_t value);
 

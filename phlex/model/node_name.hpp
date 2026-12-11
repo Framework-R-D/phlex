@@ -1,8 +1,8 @@
 #ifndef PHLEX_MODEL_NODE_NAME_HPP
 #define PHLEX_MODEL_NODE_NAME_HPP
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/identifier.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -10,7 +10,7 @@
 #include <string_view>
 
 namespace phlex::experimental {
-  class PHLEX_MODEL_EXPORT node_name {
+  class PHLEX_EXPORT_MODEL node_name {
   public:
     /// Parse text that is either `algorithm` or `plugin_label:algorithm`.
     ///
