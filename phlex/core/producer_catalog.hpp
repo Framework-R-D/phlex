@@ -3,10 +3,10 @@
 
 #include "phlex/core/message.hpp"
 #include "phlex/core/product_selector.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/type_id.hpp"
-#include "phlex/phlex_core_export.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
@@ -19,7 +19,7 @@ namespace phlex::detail {
   class producer;
   using product_suffix_t = phlex::experimental::suffix_t;
 
-  class PHLEX_CORE_EXPORT producer_catalog {
+  class PHLEX_EXPORT_CORE producer_catalog {
   public:
     explicit producer_catalog(std::span<producer* const> producers);
 

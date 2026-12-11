@@ -1,7 +1,7 @@
 #ifndef PHLEX_CORE_DETAIL_MAKE_NODE_NAME_HPP
 #define PHLEX_CORE_DETAIL_MAKE_NODE_NAME_HPP
 
-#include "phlex/phlex_core_export.hpp"
+#include "phlex/export/core.hpp"
 
 // This simple utility is placed in an implementation file to avoid including the
 // phlex/configuration.hpp in framework code.
@@ -15,7 +15,7 @@ namespace phlex {
 namespace phlex::experimental {
   class node_name;
   namespace internal {
-    PHLEX_CORE_EXPORT node_name make_node_name(configuration const* config, std::string_view name);
+    PHLEX_EXPORT_CORE node_name make_node_name(configuration const* config, std::string_view name);
   }
 }
 

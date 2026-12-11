@@ -1,10 +1,10 @@
 #ifndef PHLEX_MODEL_DATA_CELL_INDEX_HPP
 #define PHLEX_MODEL_DATA_CELL_INDEX_HPP
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/layer_path.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <cstddef>
 #include <initializer_list>
@@ -16,7 +16,7 @@
 #include <vector>
 
 namespace phlex {
-  class PHLEX_MODEL_EXPORT data_cell_index : public std::enable_shared_from_this<data_cell_index> {
+  class PHLEX_EXPORT_MODEL data_cell_index : public std::enable_shared_from_this<data_cell_index> {
   public:
     static data_cell_index_ptr job();
 
@@ -53,7 +53,7 @@ namespace phlex {
     hash_type hash_{0};
   };
 
-  PHLEX_MODEL_EXPORT std::ostream& operator<<(std::ostream& os, data_cell_index const& id);
+  PHLEX_EXPORT_MODEL std::ostream& operator<<(std::ostream& os, data_cell_index const& id);
 }
 
 namespace std {

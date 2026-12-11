@@ -1,10 +1,10 @@
 #ifndef PHLEX_MODEL_PRODUCT_SPECIFICATION_HPP
 #define PHLEX_MODEL_PRODUCT_SPECIFICATION_HPP
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/type_id.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <boost/container_hash/hash.hpp>
 
@@ -18,7 +18,7 @@ namespace phlex::experimental {
   ///
   /// This source-provider construction API is experimental and may change before it is
   /// promoted to the stable phlex namespace.
-  class PHLEX_MODEL_EXPORT product_specification {
+  class PHLEX_EXPORT_MODEL product_specification {
   public:
     // There is no default or creator-less construction: every specification names its creator.
 
@@ -55,7 +55,7 @@ namespace phlex::experimental {
 }
 
 namespace phlex::detail {
-  PHLEX_MODEL_EXPORT experimental::product_specifications to_product_specifications(
+  PHLEX_EXPORT_MODEL experimental::product_specifications to_product_specifications(
     experimental::node_name const& algo_name,
     std::vector<std::string> output_suffixes,
     type_ids output_types);

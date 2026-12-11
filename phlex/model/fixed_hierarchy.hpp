@@ -1,9 +1,9 @@
 #ifndef PHLEX_MODEL_FIXED_HIERARCHY_HPP
 #define PHLEX_MODEL_FIXED_HIERARCHY_HPP
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/layer_path.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <gsl/pointers>
 
@@ -21,7 +21,7 @@ namespace phlex {
   /// hierarchical traversal of the data-cell tree.
   ///
   /// @see data_cell_yielder for a callable alternative that accepts indices directly
-  class PHLEX_MODEL_EXPORT data_cell_cursor {
+  class PHLEX_EXPORT_MODEL data_cell_cursor {
   public:
     // Validates that the child layer is part of the fixed hierarchy and yields the child
     // data-cell index to the underlying driver, returning a data_cell_cursor for the child.
@@ -50,7 +50,7 @@ namespace phlex {
   /// without manually managing the job-level cursor.
   ///
   /// @see data_cell_cursor for a cursor-based alternative
-  class PHLEX_MODEL_EXPORT data_cell_yielder {
+  class PHLEX_EXPORT_MODEL data_cell_yielder {
   public:
     void operator()(data_cell_index_ptr const& index) const;
 
@@ -64,7 +64,7 @@ namespace phlex {
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
   };
 
-  class PHLEX_MODEL_EXPORT fixed_hierarchy {
+  class PHLEX_EXPORT_MODEL fixed_hierarchy {
   public:
     fixed_hierarchy();
     // Using an std::initializer_list removes one set of braces that the

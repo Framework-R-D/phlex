@@ -1,13 +1,13 @@
 #ifndef PHLEX_MODEL_PRODUCT_STORE_HPP
 #define PHLEX_MODEL_PRODUCT_STORE_HPP
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/products.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <gsl/pointers>
 
@@ -19,7 +19,7 @@
 #include <type_traits>
 
 namespace phlex::experimental {
-  class PHLEX_MODEL_EXPORT product_store {
+  class PHLEX_EXPORT_MODEL product_store {
   public:
     explicit product_store(data_cell_index_ptr id,
                            gsl::not_null<node_name const*> source,
@@ -64,9 +64,9 @@ namespace phlex::experimental {
   };
 
   namespace detail {
-    PHLEX_MODEL_EXPORT product_store_ptr const& more_derived(product_store_ptr const& a,
+    PHLEX_EXPORT_MODEL product_store_ptr const& more_derived(product_store_ptr const& a,
                                                              product_store_ptr const& b);
-    PHLEX_MODEL_EXPORT product_store_const_ptr const& more_derived(
+    PHLEX_EXPORT_MODEL product_store_const_ptr const& more_derived(
       product_store_const_ptr const& a, product_store_const_ptr const& b);
 
     // Non-template overload for single product_store_ptr case
