@@ -27,17 +27,13 @@ establish build freshness; use them only when the build is already current.
 Phlex supports comprehensive code coverage measurement using CMake's built-in coverage support:
 
 ```bash
-# From the Phlex source root, configure with GCC coverage flags
-cmake --preset coverage-gcc -B build-coverage-gcc
-
-# Build and run tests
-./scripts/verify.sh --build-dir build-coverage-gcc
-
-# Generate coverage reports
-cmake --build build-coverage-gcc --target coverage-xml
-cmake --build build-coverage-gcc --target coverage-html
-cmake --build build-coverage-gcc --target coverage
+# From the Phlex source root, configure, build, and test before collecting reports
+cmake --preset coverage-gcc -B build-coverage-gcc &&
+  ./scripts/verify.sh --build-dir build-coverage-gcc &&
+  cmake --build build-coverage-gcc --target coverage
 ```
+
+After a successful test run, use `coverage-xml` or `coverage-html` instead of `coverage` to collect an individual report. GCC HTML output requires `lcov` and `genhtml`.
 
 Optional cleanup, after saving any reports you want to keep: `coverage-clean` removes coverage reports and data, including GCC's `.gcda` and `.gcno` files. Use a fresh coverage build before collecting again.
 
@@ -55,7 +51,7 @@ The coverage system:
 
 ### Using the Coverage Script
 
-For convenience, the `scripts/coverage.sh` script automates the entire coverage workflow:
+From the Phlex source root, use `scripts/coverage.sh` to automate the coverage workflow. Use a separate build directory for GCC: choosing a different preset does not change the default build directory. If tests fail, the script exits before generating or uploading reports in that invocation.
 
 ```bash
 # Complete workflow (recommended)
@@ -69,7 +65,7 @@ For convenience, the `scripts/coverage.sh` script automates the entire coverage 
 ./scripts/coverage.sh summary     # Show coverage summary
 
 # Generate XML and upload using the same GCC coverage build
-./scripts/coverage.sh --preset coverage-gcc setup test xml upload
+BUILD_DIR="$PWD/build-coverage-gcc" ./scripts/coverage.sh --preset coverage-gcc setup test xml upload
 
 # Chain multiple commands
 ./scripts/coverage.sh setup test html view
@@ -105,7 +101,7 @@ After generating HTML coverage, the script copies `lcov.info` to the workspace r
 
 ### Uploading to Codecov
 
-To upload coverage manually:
+From the Phlex source root, upload coverage from the manual GCC build only after its tests pass:
 
 ```bash
 # Set your token (choose one method)
@@ -113,7 +109,7 @@ export CODECOV_TOKEN='your-token'
 echo 'your-token' > ~/.codecov_token && chmod 600 ~/.codecov_token
 
 # Upload
-./scripts/coverage.sh --preset coverage-gcc xml upload
+BUILD_DIR="$PWD/build-coverage-gcc" ./scripts/coverage.sh --preset coverage-gcc xml upload
 ```
 
 The upload command uses the Codecov CLI and automatically normalizes paths for repository compatibility.

@@ -10,7 +10,7 @@
 
 Consult [.clang-tidy](../../../../.clang-tidy) for current check and enforcement settings and [test/.clang-tidy](../../../../test/.clang-tidy) for inherited settings and overrides under `test/`; do not introduce new diagnostics.
 
-For code running on a framework worker thread, use non-fatal `CHECK`-family assertions and follow the other restrictions in [Catch2 Assertions in Framework Tests](../../../../DEVELOPING.md#catch2-assertions-in-framework-tests).
+In test code that can run on a framework worker thread, use non-fatal `CHECK`-family assertions and follow the other restrictions in [Catch2 Assertions in Framework Tests](../../../../DEVELOPING.md#catch2-assertions-in-framework-tests).
 
 ## Files and Namespaces
 
