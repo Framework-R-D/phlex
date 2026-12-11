@@ -31,5 +31,6 @@ PHLEX_REGISTER_ALGORITHMS(m, config)
   m.observe(
      "verify_stage",
      [expected_stage](handle<std::size_t> const value) { assert(value.stage() == expected_stage); })
-    .input_family(product_selector{.creator = "verify", .layer = "job", .suffix = "stage_test"});
+    .input_family(product_selector{
+      .creator = "verify:copy_parallelism", .layer = "job", .suffix = "stage_test"});
 }

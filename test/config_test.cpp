@@ -1,6 +1,7 @@
 #include "phlex/configuration.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 
 #include <boost/json/object.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -44,6 +45,8 @@ TEST_CASE("Retrieve product_selector", "[config]")
   input["layer"] = "job";
 
   boost::json::object unconstrained_input;
+  boost::json::object qualified_input;
+  qualified_input["creator"] = "reco:find_hits";
 
   boost::json::object malformed_input1;
   malformed_input1["creator"] = "test_alg";
@@ -68,6 +71,7 @@ TEST_CASE("Retrieve product_selector", "[config]")
   boost::json::object underlying_config;
   underlying_config["input"] = std::move(input);
   underlying_config["unconstrained"] = std::move(unconstrained_input);
+  underlying_config["qualified"] = std::move(qualified_input);
   underlying_config["malformed1"] = std::move(malformed_input1);
   underlying_config["malformed2"] = std::move(malformed_input2);
   underlying_config["malformed3"] = std::move(malformed_input3);
@@ -81,6 +85,8 @@ TEST_CASE("Retrieve product_selector", "[config]")
   auto unconstrained_query = config.get<product_selector>("unconstrained");
   CHECK_FALSE(unconstrained_query.creator);
   CHECK_FALSE(unconstrained_query.layer);
+  auto qualified_query = config.get<product_selector>("qualified");
+  CHECK(qualified_query.creator == experimental::node_name{"reco:find_hits"});
   CHECK_THROWS_WITH(config.get<product_selector>("malformed1"),
                     ContainsSubstring("Error retrieving parameter 'malformed1'") &&
                       ContainsSubstring("not a string"));
@@ -92,8 +98,7 @@ TEST_CASE("Retrieve product_selector", "[config]")
   CHECK_THROWS_WITH(config.get<product_selector>("malformed3"),
                     ContainsSubstring("Error retrieving parameter 'malformed3'") &&
                       ContainsSubstring("Invalid product selector field \"creator\": "
-                                        "Invalid identifier \"\": an identifier " +
-                                        std::string{phlex::detail::identifier_rule}));
+                                        "Invalid node name \"\": it is empty"));
   CHECK_THROWS_WITH(config.get<product_selector>("malformed4"),
                     ContainsSubstring("Error retrieving parameter 'malformed4'") &&
                       ContainsSubstring("Product selector contains unrecognized keys"));

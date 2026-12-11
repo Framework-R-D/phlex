@@ -1,10 +1,13 @@
 #include "phlex/concurrency.hpp"
+#include "phlex/configuration.hpp"
 #include "phlex/core/framework_graph.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 
+#include <boost/json/object.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -61,7 +64,7 @@ namespace {
     return product_selector{.layer = "job", .suffix = std::move(suffix)};
   }
 
-  auto make_product_selector(experimental::identifier creator, experimental::identifier suffix)
+  auto make_product_selector(experimental::node_name creator, experimental::identifier suffix)
   {
     return product_selector{
       .creator = std::move(creator), .layer = "job", .suffix = std::move(suffix)};
@@ -181,4 +184,18 @@ TEST_CASE("Reuse bound glue object for multiple transforms", "[programming model
 
   CHECK(g.execution_count("first_transform") == 1);
   CHECK(g.execution_count("second_transform") == 1);
+}
+
+TEST_CASE("Module proxy qualifies algorithm names with its plugin label", "[programming model]")
+{
+  boost::json::object raw_config;
+  raw_config["module_label"] = "reco";
+  configuration const config{raw_config};
+
+  auto g = phlex::detail::framework_graph::with_default_driver("test");
+  auto const proxy = g.module_proxy(config);
+  auto const bound = proxy.make<test_struct>();
+
+  CHECK(proxy.make_node_name("find_hits") == experimental::node_name{"reco:find_hits"});
+  CHECK(bound.make_node_name("find_hits") == experimental::node_name{"reco:find_hits"});
 }

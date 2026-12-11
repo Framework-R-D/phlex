@@ -12,14 +12,14 @@
       input_file: 'form_source_coverage_input.root',
       plugin: 'add_cov',
       algorithm: 'add_wires',
-      creator: 'add_cov',
+      creator: 'add_cov:add_wires',
       products: ['sums'],
     },
   },
   modules: {
     pass_sums: {
       cpp: 'passthrough_vector',
-      input_creator: 'add_cov',
+      input_creator: 'add_cov:add_wires',
     },
     output: {
       cpp: 'form_module',

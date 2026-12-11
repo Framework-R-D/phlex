@@ -66,7 +66,13 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
         m.observe(
             f_o,
             name="obs_" + tn,
-            input_family=[{"creator": "add_" + tn, "layer": "event", "suffix": "sum_" + tn}],
+            input_family=[
+                {
+                    "creator": f"{config['module_label']}:add_{tn}",
+                    "layer": "event",
+                    "suffix": "sum_" + tn,
+                }
+            ],
             concurrency=4,
         )
 
@@ -92,7 +98,11 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
     m.observe(
         Variant(new_o(1), {"y": int, "return": None}, name="obs_wrapped_int32"),
         input_family=[
-            {"creator": "wrapped_add_int32", "layer": "event", "suffix": "wrapped_sum_int32"}
+            {
+                "creator": f"{config['module_label']}:wrapped_add_int32",
+                "layer": "event",
+                "suffix": "wrapped_sum_int32",
+            }
         ],
         concurrency=4,
     )

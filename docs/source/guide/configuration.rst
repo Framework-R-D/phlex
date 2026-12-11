@@ -117,9 +117,12 @@ The whole entry, including ``cpp`` or ``py`` and the plugin's own keys, is
 passed to the plugin's registration function as its
 ``phlex::configuration`` argument.
 The framework also adds a ``module_label`` key holding the entry's label.
-The label becomes the plugin part of every algorithm name the plugin
-registers, so ``product_selector{.creator = "tracking"}`` selects products
-created by any algorithm of the ``tracking`` entry above.
+The label becomes the plugin label of every node name the plugin registers
+(``plugin_label:algorithm_name``). For example, if the ``tracking`` entry
+registers an algorithm named ``find_tracks``, select its products with
+``product_selector{.creator = "tracking:find_tracks"}``.
+The plugin label ``tracking`` alone does not match that qualified product
+creator.
 
 Finding plugin libraries
 ~~~~~~~~~~~~~~~~~~~~~~~~

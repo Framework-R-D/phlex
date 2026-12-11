@@ -74,9 +74,19 @@ struct phlex::experimental::py_phlex_module {
 PyObject* phlex::experimental::wrap_module(phlex_module_t const& module)
 {
   py_phlex_module* pymod = PyObject_New(py_phlex_module, &phlex_module_type);
+  if (!pymod) {
+    return nullptr;
+  }
   pymod->ph_module = &module;
 
   return reinterpret_cast<PyObject*>(pymod);
+}
+
+void phlex::experimental::invalidate_module(PyObject* pymod) noexcept
+{
+  if (pymod && PyObject_TypeCheck(pymod, &phlex_module_type)) {
+    reinterpret_cast<py_phlex_module*>(pymod)->ph_module = nullptr;
+  }
 }
 
 // Simple phlex source wrapper
@@ -321,7 +331,7 @@ namespace {
       return std::nullopt;
     }
 
-    auto c = try_item<identifier>(pysel, "creator", allow_optionals);
+    auto c = try_item<node_name>(pysel, "creator", allow_optionals);
     if (PyErr_Occurred()) {
       return std::nullopt;
     }
@@ -334,10 +344,6 @@ namespace {
       return std::nullopt;
     }
 
-    // in the following, each of these parameters is passed differently b/c:
-    //   "c" and "layer" are internal types that only takes an optional through a
-    //     move for its contructor
-    //   "suffix" is an optional itself, so can pass directly
     return std::optional<product_selector>{
       product_selector{.creator = std::move(c), .layer = std::move(l), .suffix = std::move(s)}};
   }
@@ -1060,6 +1066,31 @@ namespace {
     return callable;
   }
 
+  PyObject* parse_module_args(py_phlex_module const* mod,
+                              PyObject* args,
+                              PyObject* kwds,
+                              std::string& functor_name,
+                              std::vector<product_selector>& input_selectors,
+                              std::vector<std::string>& input_types,
+                              std::vector<std::string>& output_suffixes,
+                              std::vector<std::string>& output_types,
+                              concurrency& nconcur)
+  {
+    if (!mod || !mod->ph_module) {
+      PyErr_SetString(PyExc_RuntimeError,
+                      "phlex module wrapper cannot be used outside PHLEX_REGISTER_ALGORITHMS");
+      return nullptr;
+    }
+    return parse_args(args,
+                      kwds,
+                      functor_name,
+                      input_selectors,
+                      input_types,
+                      output_suffixes,
+                      output_types,
+                      nconcur);
+  }
+
   // NOLINTNEXTLINE(readability-function-size)
   bool insert_input_converters(py_phlex_module* mod,
                                std::string const& cname, // TODO: shared_ptr<PyObject>
@@ -1192,12 +1223,13 @@ namespace {
     return true;
   }
 
-  product_selector converted_input_selector(std::string const& name,
+  product_selector converted_input_selector(py_phlex_module const* mod,
+                                            std::string const& name,
                                             std::size_t index,
                                             product_selector const& selector)
   {
     std::string const suffix = converted_suffix(selector);
-    return {.creator = identifier(input_converter_name(name, index)),
+    return {.creator = mod->ph_module->make_node_name(input_converter_name(name, index)),
             .layer = selector.layer,
             .suffix = suffix_t(suffix)};
   }
@@ -1236,7 +1268,7 @@ namespace {
     // Only a single output is supported until typed tuple conversion is implemented.
     std::string const pyname = "py_" + name;
     std::string const pyoutput = output_suffix.empty() ? "py" : output_suffix + "_py";
-    auto output_selector = product_selector{.creator = identifier(pyname),
+    auto output_selector = product_selector{.creator = mod->ph_module->make_node_name(pyname),
                                             .layer = std::move(output_layer),
                                             .suffix = suffix_t(pyoutput)};
 
@@ -1244,7 +1276,7 @@ namespace {
       constexpr std::size_t n = sizeof...(Is);
       auto add = [&](auto const& callback) {
         mod->ph_module->transform(pyname, callback, nconcur)
-          .input_family(converted_input_selector(name, Is, input_selectors[Is])...)
+          .input_family(converted_input_selector(mod, name, Is, input_selectors[Is])...)
           .output_product_suffixes(pyoutput);
       };
       if (ccallf) {
@@ -1273,8 +1305,15 @@ namespace {
     std::vector<std::string> output_suffixes;
     std::vector<std::string> output_types;
     concurrency nconcur(-1);
-    py_owned const callable{parse_args(
-      args, kwds, cname, input_selectors, input_types, output_suffixes, output_types, nconcur)};
+    py_owned const callable{parse_module_args(mod,
+                                              args,
+                                              kwds,
+                                              cname,
+                                              input_selectors,
+                                              input_types,
+                                              output_suffixes,
+                                              output_types,
+                                              nconcur)};
 
     // verify properties and invariants; helpers will set errors as appropriate
 
@@ -1345,8 +1384,15 @@ namespace {
     std::vector<std::string> output_suffixes;
     std::vector<std::string> output_types;
     concurrency nconcur(-1);
-    py_owned const callable{parse_args(
-      args, kwds, cname, input_selectors, input_types, output_suffixes, output_types, nconcur)};
+    py_owned const callable{parse_module_args(mod,
+                                              args,
+                                              kwds,
+                                              cname,
+                                              input_selectors,
+                                              input_types,
+                                              output_suffixes,
+                                              output_types,
+                                              nconcur)};
 
     // verify properties and invariants; helpers will set errors as appropriate
 
@@ -1375,7 +1421,7 @@ namespace {
 
       auto insert_observe_for_callback = [&](auto& cb) {
         mod->ph_module->observe(cname, cb, nconcur)
-          .input_family(converted_input_selector(cname, Is, input_selectors[Is])...);
+          .input_family(converted_input_selector(mod, cname, Is, input_selectors[Is])...);
       };
 
       if (ccallf) {

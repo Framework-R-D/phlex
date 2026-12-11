@@ -122,6 +122,10 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
     m.observe(
         Variant(sink, {"x": case.annotation}, f"sink_{product}"),
         input_family=[
-            {"creator": product, "layer": config["layer"], "suffix": product},
+            {
+                "creator": f"{config['module_label']}:{product}",
+                "layer": config["layer"],
+                "suffix": product,
+            },
         ],
     )

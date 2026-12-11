@@ -7,6 +7,7 @@
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/module.hpp"
 #include "phlex/source.hpp"
 
@@ -49,7 +50,7 @@ PHLEX_REGISTER_ALGORITHMS(m, config)
          }
        },
        concurrency::unlimited)
-      .input_family(product_selector{.creator = experimental::identifier{input_creator},
+      .input_family(product_selector{.creator = experimental::node_name{input_creator},
                                      .layer = "event",
                                      .suffix = "cell_numbers"});
     return;
@@ -65,6 +66,6 @@ PHLEX_REGISTER_ALGORITHMS(m, config)
      },
      concurrency::unlimited)
     .input_family(product_selector{
-      .creator = experimental::identifier{input_creator}, .layer = "event", .suffix = "numbers"})
+      .creator = experimental::node_name{input_creator}, .layer = "event", .suffix = "numbers"})
     .output_product_suffixes("cell_numbers");
 }

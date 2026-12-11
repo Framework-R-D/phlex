@@ -29,6 +29,7 @@ namespace phlex::detail {
     }
 
     using base::fold;
+    using base::make_node_name;
     using base::observe;
     using base::output;
     using base::predicate;

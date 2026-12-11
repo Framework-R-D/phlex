@@ -13,6 +13,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <fmt/format.h>
 
 #include <atomic>
@@ -56,6 +57,26 @@ namespace {
                .spec = std::move(spec),
                .layer = "event",
                .stage = "previous_process"}};
+    }
+  };
+
+  class competing_source : public source {
+  public:
+    provider_bundles create_providers(product_selector const& selector) override
+    {
+      provider_bundles result;
+      for (auto const* creator : {"reco:find_hits", "other:find_hits"}) {
+        experimental::product_specification spec{
+          creator, "hits", experimental::make_type_id<int>()};
+        if (selector.match(spec, "event"_id, "previous_process"_id)) {
+          result.push_back({.provider_function = provide_archived_count,
+                            .max_concurrency = concurrency::unlimited,
+                            .spec = std::move(spec),
+                            .layer = "event",
+                            .stage = "previous_process"});
+        }
+      }
+      return result;
     }
   };
 
@@ -253,4 +274,27 @@ TEST_CASE("Querying products in different ways", "[graph]")
       .input_family(product_selector{.suffix = "temperature"});
     CHECK_THROWS_WITH(g.execute(), "Ambiguous product selector -- see errors");
   }
+}
+
+TEST_CASE("Implicit provider selection is independent of input order", "[graph]")
+{
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("event", {.parent_layer = "job", .count = 1});
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(gen);
+  g.add_source<competing_source>("competing");
+  auto const narrow =
+    product_selector{.creator = "reco:find_hits", .layer = "event", .suffix = "hits"};
+  auto const broad = product_selector{.layer = "event", .suffix = "hits"};
+  SECTION("Narrow input first")
+  {
+    g.observe("a_narrow", [](int) {}).input_family(narrow);
+    g.observe("z_broad", [](int) {}).input_family(broad);
+  }
+  SECTION("Broad input first")
+  {
+    g.observe("a_broad", [](int) {}).input_family(broad);
+    g.observe("z_narrow", [](int) {}).input_family(narrow);
+  }
+  CHECK_THROWS_WITH(g.execute(), Catch::Matchers::ContainsSubstring("Multiple implicit providers"));
 }

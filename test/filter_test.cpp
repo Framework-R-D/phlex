@@ -290,16 +290,16 @@ TEST_CASE("Two predicates in parallel (each with multiple arguments)", "[filteri
      [](unsigned int i, unsigned int j) { spdlog::debug("{} is EVEN, j is {}", i, j); },
      concurrency::unlimited)
     .input_family(
-      product_selector{.creator = "input"_id, .layer = "event"_id, .suffix = "num"_id},
-      product_selector{.creator = "input"_id, .layer = "event"_id, .suffix = "other_num"_id})
+      product_selector{.creator = "input", .layer = "event"_id, .suffix = "num"_id},
+      product_selector{.creator = "input", .layer = "event"_id, .suffix = "other_num"_id})
     .experimental_when("evens_only");
   g.observe(
      "print_odds",
      [](unsigned int i, unsigned int j) { spdlog::debug("{} is ODD. j is {}", i, j); },
      concurrency::unlimited)
     .input_family(
-      product_selector{.creator = "input"_id, .layer = "event"_id, .suffix = "num"_id},
-      product_selector{.creator = "input"_id, .layer = "event"_id, .suffix = "other_num"_id})
+      product_selector{.creator = "input", .layer = "event"_id, .suffix = "num"_id},
+      product_selector{.creator = "input", .layer = "event"_id, .suffix = "other_num"_id})
     .experimental_when("odds_only");
   g.execute();
 
