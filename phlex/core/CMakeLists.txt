@@ -18,6 +18,7 @@ cet_make_library(
   filter.cpp
   framework_graph.cpp
   index_router.cpp
+  input_arguments.cpp
   make_computational_edges.cpp
   message.cpp
   node_catalog.cpp

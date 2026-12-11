@@ -43,6 +43,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <latch>
 #include <memory>
 #include <numbers>
 #include <numeric>
@@ -50,6 +52,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -824,12 +827,10 @@ TEST_CASE("Persistence read: the technology comes from the descriptor, never fro
   std::vector<cell_index> const cells{make_cell(1, 1), make_cell(2, 0)};
   write_cells(file_name, creator, cells);
 
-  // The configured technology is deliberately unset; reading must use the file's descriptor.
-  item_config cfg;
-  cfg.add_item("prod", file_name, form::technology::id{});
+  // Only the file is configured; reading must take the technology from the file's descriptor.
   auto reader = create_persistence_reader();
   REQUIRE(reader != nullptr);
-  reader->configure(cfg);
+  reader->configure({file_name});
   reader->configure_tech_settings(tech_setting_config{});
   reader->prime(creator, test_stage, "prod", typeid(std::vector<int>));
 
@@ -854,11 +855,9 @@ TEST_CASE("Persistence read: a file without a layout descriptor is refused", "[f
     auto const file = create_file(technology.major, file_name, 'o');
   }
 
-  item_config cfg;
-  cfg.add_item("prod", file_name, technology);
   auto reader = create_persistence_reader();
   REQUIRE(reader != nullptr);
-  reader->configure(cfg);
+  reader->configure({file_name});
   reader->configure_tech_settings(tech_setting_config{});
   CHECK_THROWS_AS(reader->prime("any_creator", test_stage, "prod", typeid(int)),
                   std::runtime_error);
@@ -874,11 +873,9 @@ TEST_CASE("Persistence read: a descriptor FORM cannot interpret is refused", "[f
       auto const file = create_file(technology.major, file_name, 'o');
       file->write_descriptor(entries);
     }
-    item_config cfg;
-    cfg.add_item("prod", file_name, technology);
     auto reader = create_persistence_reader();
     REQUIRE(reader != nullptr);
-    reader->configure(cfg);
+    reader->configure({file_name});
     reader->configure_tech_settings(tech_setting_config{});
     CHECK_THROWS_AS(reader->prime("any_creator", test_stage, "prod", typeid(int)),
                     std::runtime_error);
@@ -913,11 +910,9 @@ TEST_CASE("Persistence read: a descriptor naming several technologies is valid",
       auto const file = create_file(technology.major, file_name, 'o');
       file->write_descriptor(entries);
     }
-    item_config cfg;
-    cfg.add_item("prod", file_name, technology);
     auto reader = create_persistence_reader();
     REQUIRE(reader != nullptr);
-    reader->configure(cfg);
+    reader->configure({file_name});
     reader->configure_tech_settings(tech_setting_config{});
     return reader;
   };
@@ -933,10 +928,11 @@ TEST_CASE("Persistence read: a descriptor naming several technologies is valid",
   CHECK_THROWS_WITH(both->prime("any_creator", test_stage, "prod", typeid(int)),
                     ContainsSubstring("holds no product 'prod'") &&
                       ContainsSubstring(ttree_dictionary) && ContainsSubstring(rntuple_dictionary));
-  // The index-based path still reads single-technology files only.
+  // The index-based path also locates the product first, so it reports the same missing product.
+  // Its refusal of several technologies is covered where the product exists (navigation read test).
   void const* raw = nullptr;
   CHECK_THROWS_WITH(both->read("any_creator", test_stage, "prod", "[]", &raw, typeid(int)),
-                    ContainsSubstring("multiple storage technologies"));
+                    ContainsSubstring("holds no product 'prod'"));
 
   // Multiple technologies do not bypass layout version validation.
   auto const future =
@@ -956,11 +952,9 @@ TEST_CASE("Persistence round-trip: every listed cell reads back its own payload"
   std::vector<cell_index> const cells{make_cell(3, 1), make_cell(1, 2), make_cell(2, 0)};
   write_cells(file_name, creator, cells);
 
-  item_config cfg;
-  cfg.add_item("prod", file_name, technology);
   auto reader = create_persistence_reader();
   REQUIRE(reader != nullptr);
-  reader->configure(cfg);
+  reader->configure({file_name});
   reader->configure_tech_settings(tech_setting_config{});
   reader->prime(creator, test_stage, "prod", typeid(std::vector<int>));
 
@@ -973,6 +967,91 @@ TEST_CASE("Persistence round-trip: every listed cell reads back its own payload"
     REQUIRE(read_back != nullptr);
     CHECK(*read_back == payload_of(cell));
   }
+}
+
+TEST_CASE("Persistence read: a single input file refuses a product it does not hold", "[form]")
+{
+  using namespace form::experimental::config;
+  using Catch::Matchers::ContainsSubstring;
+
+  std::string const file_name =
+    "persistence_single_file_missing_" + form::technology::to_string(technology) + ".root";
+  std::string const creator = "single_file_creator";
+  std::vector<cell_index> const cells{make_cell(1, 0), make_cell(2, 0)};
+  write_cells(file_name, creator, cells);
+
+  auto reader = create_persistence_reader();
+  REQUIRE(reader != nullptr);
+  reader->configure({file_name});
+  reader->configure_tech_settings(tech_setting_config{});
+
+  // The legacy index container is shared by the stream's products, so the label must be checked.
+  CHECK_THROWS_WITH(reader->list_indices(creator, test_stage, "missing"),
+                    ContainsSubstring("holds no product 'missing'"));
+  void const* raw = nullptr;
+  CHECK_THROWS_WITH(
+    reader->read(creator, test_stage, "missing", cells.front().id, &raw, typeid(std::vector<int>)),
+    ContainsSubstring("holds no product 'missing'"));
+
+  // The product the file holds is unaffected.
+  CHECK(reader->list_indices(creator, test_stage, "prod") == ids_of(cells));
+}
+
+TEST_CASE("Persistence read: each product is located in the input file that holds it", "[form]")
+{
+  using namespace form::experimental::config;
+  using Catch::Matchers::ContainsSubstring;
+
+  auto const tech = form::technology::to_string(technology);
+  std::string const file_a = "persistence_input_files_a_" + tech + ".root";
+  std::string const file_b = "persistence_input_files_b_" + tech + ".root";
+  std::string const file_c = "persistence_input_files_c_" + tech + ".root";
+  std::vector<cell_index> const cells_a{make_cell(1, 0), make_cell(2, 0)};
+  std::vector<cell_index> const cells_b{make_cell(3, 1)};
+  write_cells(file_a, "creator_a", cells_a);
+  write_cells(file_b, "creator_b", cells_b);
+  write_cells(file_c, "creator_a", cells_b);
+
+  auto const reader_of_files = [](std::vector<std::string> const& files) {
+    auto reader = create_persistence_reader();
+    REQUIRE(reader != nullptr);
+    reader->configure(files);
+    reader->configure_tech_settings(tech_setting_config{});
+    return reader;
+  };
+  auto const read_back = [](std::unique_ptr<std::vector<int> const>& out, void const* raw) {
+    out.reset(static_cast<std::vector<int> const*>(raw));
+    return out != nullptr;
+  };
+
+  auto const reader = reader_of_files({file_a, file_b});
+  for (auto const& [creator, cells] : {std::pair{std::string{"creator_a"}, cells_a},
+                                       std::pair{std::string{"creator_b"}, cells_b}}) {
+    reader->prime(creator, test_stage, "prod", typeid(std::vector<int>));
+    CHECK(reader->list_indices(creator, test_stage, "prod") == ids_of(cells));
+    for (auto const& cell : cells) {
+      std::unique_ptr<std::vector<int> const> by_cell;
+      std::unique_ptr<std::vector<int> const> by_index;
+      void const* raw = nullptr;
+      reader->read(creator, test_stage, "prod", cell, &raw, typeid(std::vector<int>));
+      REQUIRE(read_back(by_cell, raw));
+      CHECK(*by_cell == payload_of(cell));
+      reader->read(creator, test_stage, "prod", cell.id, &raw, typeid(std::vector<int>));
+      REQUIRE(read_back(by_index, raw));
+      CHECK(*by_index == payload_of(cell));
+    }
+  }
+
+  CHECK_THROWS_WITH(reader->prime("nobody", test_stage, "prod", typeid(std::vector<int>)),
+                    ContainsSubstring("no input file holds") && ContainsSubstring(file_a) &&
+                      ContainsSubstring(file_b));
+
+  // Current limitation: a product held by several files is refused, even though file_a and file_c
+  // hold disjoint cells.
+  auto const ambiguous = reader_of_files({file_a, file_c});
+  CHECK_THROWS_WITH(ambiguous->prime("creator_a", test_stage, "prod", typeid(std::vector<int>)),
+                    ContainsSubstring("several input files hold") && ContainsSubstring(file_a) &&
+                      ContainsSubstring(file_c));
 }
 
 TEST_CASE("storage_reader get_index: cells written out of order resolve to their own rows",
@@ -1240,16 +1319,11 @@ TEST_CASE("Navigation rows: a sparse stream's rows come from the navigation tabl
 }
 
 namespace {
-  std::unique_ptr<i_persistence_reader> reader_of(std::string const& file_name,
-                                                  std::vector<std::string> const& labels)
+  std::unique_ptr<i_persistence_reader> reader_of(std::string const& file_name)
   {
-    form::experimental::config::item_config cfg;
-    for (auto const& label : labels) {
-      cfg.add_item(label, file_name, form::technology::id{});
-    }
     auto reader = create_persistence_reader();
     REQUIRE(reader != nullptr);
-    reader->configure(cfg);
+    reader->configure({file_name});
     reader->configure_tech_settings(form::experimental::config::tech_setting_config{});
     return reader;
   }
@@ -1290,7 +1364,7 @@ TEST_CASE("Navigation read: every cell reads back its own payload, as through th
   std::vector<cell_index> const cells{make_cell(3, 1), make_cell(1, 2), make_cell(2, 0)};
   write_cells(file_name, creator, cells);
 
-  auto const reader = reader_of(file_name, {"prod"});
+  auto const reader = reader_of(file_name);
   auto const prod = identity(creator, "prod");
   // Two passes: the first loads the navigation tables, the second reads from what was loaded.
   for (int pass = 0; pass != 2; ++pass) {
@@ -1337,7 +1411,7 @@ TEST_CASE("Navigation read: a product is resolved by creator, stage and label", 
     writer->finalize();
   }
 
-  auto const reader = reader_of(file_name, {"hits"});
+  auto const reader = reader_of(file_name);
   for (std::size_t s = 0; s != streams.size(); ++s) {
     for (auto const event : events) {
       CAPTURE(streams[s].creator, streams[s].stage, event);
@@ -1345,7 +1419,7 @@ TEST_CASE("Navigation read: a product is resolved by creator, stage and label", 
     }
   }
 
-  // A configured label does not stand in for a product the file does not hold.
+  // A label alone does not identify a product: creator and stage must match too.
   using Catch::Matchers::ContainsSubstring;
   CHECK_THROWS_WITH(
     read_through_navigation(*reader, identity("vertexer", "hits", "stage1"), make_cell(1, 0)),
@@ -1353,10 +1427,10 @@ TEST_CASE("Navigation read: a product is resolved by creator, stage and label", 
   CHECK_THROWS_WITH(
     read_through_navigation(*reader, identity("tracker", "hits", "stage3"), make_cell(1, 0)),
     ContainsSubstring("at stage 'stage3'"));
-  // The product must still be configured.
+  // A product the file does not hold is refused by the file's catalog, not by configuration.
   CHECK_THROWS_WITH(
     read_through_navigation(*reader, identity("tracker", "tracks", "stage1"), make_cell(1, 0)),
-    ContainsSubstring("No configuration found for product: tracks"));
+    ContainsSubstring("holds no product 'tracks' from creator 'tracker'"));
 }
 
 TEST_CASE("Navigation read: an absent or unrecorded cell is refused, not read", "[form]")
@@ -1387,7 +1461,7 @@ TEST_CASE("Navigation read: an absent or unrecorded cell is refused, not read", 
     writer->finalize();
   }
 
-  auto const reader = reader_of(file_name, {"prod"});
+  auto const reader = reader_of(file_name);
   auto const full = identity("full", "prod");
   auto const sparse = identity("sparse", "prod");
 
@@ -1439,12 +1513,242 @@ TEST_CASE("Navigation read: one product at the job, [event] and [event, segment]
   }
 
   // Each hierarchy has its own navigation table, but all of them locate rows of one container.
-  auto const reader = reader_of(file_name, {"hits"});
+  auto const reader = reader_of(file_name);
   for (auto const& cell : cells) {
     CAPTURE(cell.id);
     CHECK(read_through_navigation(*reader, identity("tracker", "hits"), cell) == payload_of(cell));
   }
 }
+
+TEST_CASE("Persistence read: concurrent first reads through one reader", "[form]")
+{
+  // form_source shares one reader among its products' providers, which may run in parallel.
+  std::string const file_name =
+    "persistence_concurrent_" + form::technology::to_string(technology) + ".root";
+  std::string const creator = "concurrent";
+  auto const* const type = &typeid(std::vector<int>);
+  std::size_t const products = 6;
+  std::uint64_t const events = 40;
+  auto const label_of = [](std::size_t p) { return "p" + std::to_string(p); };
+  auto const payload = [](std::size_t p, std::uint64_t event) {
+    return std::vector<int>{static_cast<int>(p), static_cast<int>(event)};
+  };
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(form::experimental::config::tech_setting_config{});
+    std::vector<std::pair<placement, std::type_info const*>> containers;
+    for (std::size_t p = 0; p != products; ++p) {
+      containers.emplace_back(make_placement(file_name, creator, label_of(p), technology), type);
+    }
+    writer->create_containers(containers);
+    for (std::uint64_t event = 0; event != events; ++event) {
+      std::vector<std::vector<int>> record;
+      record.reserve(products);
+      for (std::size_t p = 0; p != products; ++p) {
+        record.push_back(payload(p, event));
+        writer->register_write(identity(creator, label_of(p)),
+                               make_placement(file_name, creator, label_of(p), technology),
+                               &record.back(),
+                               *type);
+      }
+      writer->commit_place(make_placement(file_name, creator, label_of(0), technology),
+                           event_cell(event));
+    }
+    writer->finalize();
+  }
+
+  // Fresh readers ensure that concurrent first calls also exercise cache initialization.
+  for (int round = 0; round != 5; ++round) {
+    auto const reader = reader_of(file_name);
+    // Catch2 assertions are not thread-safe: workers record failures, the main thread checks.
+    std::vector<std::string> failures(2 * products);
+    std::latch start{static_cast<std::ptrdiff_t>(2 * products)};
+    {
+      std::vector<std::jthread> workers;
+      for (std::size_t w = 0; w != 2 * products; ++w) {
+        workers.emplace_back([&, w] {
+          auto const p = w % products;
+          bool const by_navigation = w < products;
+          start.arrive_and_wait();
+          try {
+            if (by_navigation) {
+              reader->prime(creator, test_stage, label_of(p), *type);
+            }
+            for (std::uint64_t event = 0; event != events; ++event) {
+              auto const cell = event_cell(event);
+              void const* raw = nullptr;
+              if (by_navigation) {
+                reader->read(creator, test_stage, label_of(p), cell, &raw, *type);
+              } else {
+                reader->read(creator, test_stage, label_of(p), cell.id, &raw, *type);
+              }
+              std::unique_ptr<std::vector<int> const> const read_back{
+                static_cast<std::vector<int> const*>(raw)};
+              if (!read_back || *read_back != payload(p, event)) {
+                failures[w] = label_of(p) + " read a wrong payload for " + cell.id;
+                return;
+              }
+            }
+          } catch (std::exception const& e) {
+            failures[w] = e.what();
+          }
+        });
+      }
+    }
+    for (auto const& failure : failures) {
+      CAPTURE(round, failure);
+      CHECK(failure.empty());
+    }
+  }
+}
+
+TEST_CASE("storage_reader: concurrent first index lookups agree", "[form]")
+{
+  // get_index runs under the persistence lock, so only direct storage calls (or list_indices)
+  // can build the same index concurrently; whichever build is published, every caller sees it.
+  std::string const file_name =
+    "storage_concurrent_index_" + form::technology::to_string(technology) + ".root";
+  std::string const creator = "concurrent_index";
+  std::vector<cell_index> cells;
+  for (std::uint64_t event = 0; event != 30; ++event) {
+    cells.push_back(make_cell(event, 0));
+  }
+  write_cells(file_name, creator, cells);
+  auto const expected = ids_of(cells);
+
+  std::size_t const threads = 8;
+  for (int round = 0; round != 5; ++round) {
+    storage_reader reader;
+    form::experimental::config::tech_setting_config const settings{};
+    std::vector<std::string> failures(threads);
+    std::latch start{static_cast<std::ptrdiff_t>(threads)};
+    {
+      std::vector<std::jthread> workers;
+      for (std::size_t w = 0; w != threads; ++w) {
+        workers.emplace_back([&, w] {
+          start.arrive_and_wait();
+          try {
+            // Half list the index, half look up each id; both build it on first use.
+            if (w % 2 == 0) {
+              if (reader.list_indices(index_token_of(file_name, creator), settings) != expected) {
+                failures[w] = "list_indices returned a different index";
+              }
+              return;
+            }
+            for (std::size_t row = 0; row != expected.size(); ++row) {
+              if (reader.get_index(index_token_of(file_name, creator), expected[row], settings) !=
+                  row) {
+                failures[w] = "get_index returned a wrong row for " + expected[row];
+                return;
+              }
+            }
+          } catch (std::exception const& e) {
+            failures[w] = e.what();
+          }
+        });
+      }
+    }
+    for (auto const& failure : failures) {
+      CAPTURE(round, failure);
+      CHECK(failure.empty());
+    }
+  }
+}
+
+#ifdef USE_RNTUPLE_STORAGE
+TEST_CASE("Persistence read: concurrent reads of TTree and RNTuple products in one file", "[form]")
+{
+  // Payload reads run outside the FORM locks. TTree and RNTuple use separate container locks, so
+  // concurrent reads of the two technologies are not serialized by those locks.
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  std::string const file_name =
+    "persistence_concurrent_mixed_" + form::technology::to_string(technology) + ".root";
+  std::string const creator = "concurrent_mixed";
+  auto const* const type = &typeid(std::vector<int>);
+  std::uint64_t const events = 30;
+  struct product {
+    std::string label;
+    form::technology::id tech;
+  };
+  std::vector<product> const products{{.label = "tree0", .tech = root_ttree},
+                                      {.label = "tree1", .tech = root_ttree},
+                                      {.label = "tuple0", .tech = root_rntuple},
+                                      {.label = "tuple1", .tech = root_rntuple}};
+  auto const payload = [](std::size_t p, std::uint64_t event) {
+    return std::vector<int>{static_cast<int>(p), static_cast<int>(event)};
+  };
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(form::experimental::config::tech_setting_config{});
+    std::vector<std::pair<placement, std::type_info const*>> containers;
+    containers.reserve(products.size());
+    for (auto const& [label, tech] : products) {
+      containers.emplace_back(make_placement(file_name, creator, label, tech), type);
+    }
+    writer->create_containers(containers);
+    for (std::uint64_t event = 0; event != events; ++event) {
+      std::vector<std::vector<int>> record;
+      record.reserve(products.size());
+      for (auto const tech : {root_ttree, root_rntuple}) {
+        std::optional<placement> committed;
+        for (std::size_t p = 0; p != products.size(); ++p) {
+          if (products[p].tech != tech) {
+            continue;
+          }
+          auto const place = make_placement(file_name, creator, products[p].label, tech);
+          record.push_back(payload(p, event));
+          writer->register_write(
+            identity(creator, products[p].label), place, &record.back(), *type);
+          committed = place;
+        }
+        if (committed) {
+          writer->commit_place(*committed, event_cell(event));
+        }
+      }
+    }
+    writer->finalize();
+  }
+
+  // Two threads per product, all started together, with fresh readers each round.
+  std::size_t const threads = 2 * products.size();
+  for (int round = 0; round != 5; ++round) {
+    auto const reader = reader_of(file_name);
+    std::vector<std::string> failures(threads);
+    std::latch start{static_cast<std::ptrdiff_t>(threads)};
+    {
+      std::vector<std::jthread> workers;
+      for (std::size_t w = 0; w != threads; ++w) {
+        workers.emplace_back([&, w] {
+          auto const p = w % products.size();
+          auto const& label = products[p].label;
+          start.arrive_and_wait();
+          try {
+            reader->prime(creator, test_stage, label, *type);
+            for (std::uint64_t event = 0; event != events; ++event) {
+              void const* raw = nullptr;
+              reader->read(creator, test_stage, label, event_cell(event), &raw, *type);
+              std::unique_ptr<std::vector<int> const> const read_back{
+                static_cast<std::vector<int> const*>(raw)};
+              if (!read_back || *read_back != payload(p, event)) {
+                failures[w] = label + " read a wrong payload for event " + std::to_string(event);
+                return;
+              }
+            }
+          } catch (std::exception const& e) {
+            failures[w] = e.what();
+          }
+        });
+      }
+    }
+    for (auto const& failure : failures) {
+      CAPTURE(round, failure);
+      CHECK(failure.empty());
+    }
+  }
+}
+#endif
 
 #ifdef USE_RNTUPLE_STORAGE
 TEST_CASE("Navigation read: a product held by TTree and RNTuple is read from RNTuple", "[form]")
@@ -1476,7 +1780,7 @@ TEST_CASE("Navigation read: a product held by TTree and RNTuple is read from RNT
   }
 
   using Catch::Matchers::ContainsSubstring;
-  auto const reader = reader_of(file_name, {"hits", "tracks", "showers"});
+  auto const reader = reader_of(file_name);
   // prime() accepts the file and primes the locations the reads below use.
   CHECK_NOTHROW(reader->prime("tracker", test_stage, "hits", *type));
   CHECK_NOTHROW(reader->prime("tracker", test_stage, "tracks", *type));
@@ -1517,7 +1821,7 @@ TEST_CASE("Navigation read: a technology without a readable dictionary does not 
     writer->finalize();
   }
 
-  auto const reader = reader_of(file_name, {"hits", "tracks"});
+  auto const reader = reader_of(file_name);
   CHECK_NOTHROW(reader->prime("tracker", test_stage, "hits", *type));
   CHECK(read_through_navigation(*reader, identity("tracker", "hits"), cell) == hits);
 
@@ -2116,11 +2420,6 @@ TEST_CASE("Stage round-trip: a reader locates a product by creator and stage", "
       static_cast<int>(stream), static_cast<int>(product), static_cast<int>(event)};
   };
 
-  item_config cfg;
-  for (auto const* label : {"hits", "tracks", "vertices", "showers"}) {
-    cfg.add_item(label, file_name, technology);
-  }
-
   {
     auto writer = create_persistence_writer();
     writer->configure_tech_settings(tech_setting_config{});
@@ -2152,7 +2451,7 @@ TEST_CASE("Stage round-trip: a reader locates a product by creator and stage", "
   }
 
   auto reader = create_persistence_reader();
-  reader->configure(cfg);
+  reader->configure({file_name});
   reader->configure_tech_settings(tech_setting_config{});
 
   for (std::size_t s = 0; s != streams.size(); ++s) {

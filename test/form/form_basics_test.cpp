@@ -837,10 +837,7 @@ TEST_CASE("persistence_reader basic operations", "[form]")
   REQUIRE(p != nullptr);
 
   using namespace form::experimental::config;
-  item_config out_cfg;
-  out_cfg.add_item("prod", "file.root", form::technology::id{});
-  out_cfg.add_item("parent/child", "file.root", form::technology::id{});
-  p->configure(out_cfg);
+  p->configure({"file.root"});
 
   tech_setting_config const tech_cfg;
   p->configure_tech_settings(tech_cfg);
@@ -978,40 +975,57 @@ TEST_CASE("FORM source registry keeps builtin mappings", "[form]")
   CHECK(*entry->cpp_type == typeid(std::vector<bool>));
 }
 
-TEST_CASE("persistence_reader: throws for missing product in config", "[form]")
+TEST_CASE("persistence_reader: throws when no input file is configured", "[form]")
 {
   using namespace form::experimental::config;
+  using Catch::Matchers::ContainsSubstring;
 
   auto reader = form::detail::experimental::create_persistence_reader();
   REQUIRE(reader != nullptr);
-  reader->configure(item_config{});
+  reader->configure({});
   reader->configure_tech_settings(tech_setting_config{});
 
-  CHECK_THROWS_AS(reader->prime("creator", test_stage, "nonexistent", typeid(int)),
-                  std::runtime_error);
-  CHECK_THROWS_AS(reader->list_indices("creator", test_stage, "nonexistent"), std::runtime_error);
+  void const* data = nullptr;
+  CHECK_THROWS_WITH(reader->prime("creator", test_stage, "nonexistent", typeid(int)),
+                    ContainsSubstring("no input files are configured"));
+  CHECK_THROWS_WITH(reader->list_indices("creator", test_stage, "nonexistent"),
+                    ContainsSubstring("no input files are configured"));
+  CHECK_THROWS_WITH(
+    reader->read("creator", test_stage, "nonexistent", "[event:1]", &data, typeid(int)),
+    ContainsSubstring("no input files are configured"));
+}
+
+TEST_CASE("persistence_reader: rejects an input file listed more than once", "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+
+  auto reader = form::detail::experimental::create_persistence_reader();
+  REQUIRE(reader != nullptr);
+  CHECK_THROWS_WITH(reader->configure({"a.root", "a.root"}),
+                    ContainsSubstring("input file 'a.root' is listed more than once"));
+  CHECK_THROWS_WITH(reader->configure({"a.root", "b.root", "a.root"}),
+                    ContainsSubstring("input file 'a.root' is listed more than once"));
+  CHECK_NOTHROW(reader->configure({"a.root", "b.root"}));
 }
 
 TEST_CASE("form_reader_interface::indices exercises persistence list_indices path", "[form]")
 {
   using namespace form::experimental::config;
 
-  item_config cfg;
-  cfg.add_item("prod", "dummy_reader_test.root", form::technology::id{});
-  form::experimental::form_reader_interface reader{cfg, tech_setting_config{}};
+  form::experimental::form_reader_interface reader{{"dummy_reader_test.root"},
+                                                   tech_setting_config{}};
 
   // indices() calls persistence list_indices; with tech=0 the index container is
   // always empty, so it throws -- but the call itself covers form_reader.cpp L48.
   CHECK_THROWS_AS(reader.indices("creator", test_stage, "prod"), std::runtime_error);
 }
 
-TEST_CASE("form_reader_interface::read throws for missing product config", "[form]")
+TEST_CASE("form_reader_interface::read throws for a product it cannot locate", "[form]")
 {
   using namespace form::experimental::config;
 
-  item_config cfg;
-  cfg.add_item("prod", "dummy_reader_test.root", form::technology::id{});
-  form::experimental::form_reader_interface reader{cfg, tech_setting_config{}};
+  form::experimental::form_reader_interface reader{{"dummy_reader_test.root"},
+                                                   tech_setting_config{}};
 
   form::experimental::product_with_name product{
     .label = "missing", .data = nullptr, .type = &typeid(int)};
