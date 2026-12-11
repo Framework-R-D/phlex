@@ -10,9 +10,9 @@
 #include "phlex/core/resource_api.hpp"
 #include "phlex/core/source.hpp"
 #include "phlex/core/transform_node.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
 #include "phlex/metaprogramming/make_fold_like.hpp"
-#include "phlex/phlex_core_export.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 

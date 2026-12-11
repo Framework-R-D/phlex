@@ -11,6 +11,7 @@
 #include "phlex/core/multilayer_join_node.hpp"
 #include "phlex/core/node_builder.hpp"
 #include "phlex/core/resource_api.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/flush_messages.hpp"
@@ -19,7 +20,6 @@
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <gsl/pointers>

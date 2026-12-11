@@ -4,11 +4,11 @@
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/join_registration.hpp"
 #include "phlex/core/message.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/flush_gate.hpp"
 #include "phlex/model/flush_messages.hpp"
 #include "phlex/model/identifier.hpp"
-#include "phlex/phlex_core_export.hpp"
 
 #include <oneapi/tbb/concurrent_hash_map.h>
 #include <oneapi/tbb/concurrent_unordered_map.h>
@@ -51,7 +51,7 @@ namespace phlex::detail {
     using end_token_entries_ptr = std::shared_ptr<end_token_entries const>;
   }
 
-  class PHLEX_CORE_EXPORT index_router {
+  class PHLEX_EXPORT_CORE index_router {
   public:
     struct named_input_port {
       product_selector input_product;

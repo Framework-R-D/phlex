@@ -12,10 +12,10 @@
 #include "phlex/core/transform_node.hpp"
 #include "phlex/core/unfold_node.hpp"
 #include "phlex/core/upstream_predicates.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/node_name.hpp"
-#include "phlex/phlex_core_export.hpp"
 
 #include <array>
 #include <concepts>
@@ -497,7 +497,7 @@ namespace phlex::detail {
   // ====================================================================================
   // Output API
 
-  class PHLEX_CORE_EXPORT output_api {
+  class PHLEX_EXPORT_CORE output_api {
   public:
     output_api(registrar<declared_output_ptr> reg,
                configuration const* config,

@@ -1,7 +1,7 @@
 #ifndef PHLEX_CORE_REGISTRAR_HPP
 #define PHLEX_CORE_REGISTRAR_HPP
 
-#include "phlex/phlex_core_export.hpp"
+#include "phlex/export/core.hpp"
 
 // =======================================================================================
 //
@@ -61,7 +61,7 @@
 namespace phlex::detail {
 
   namespace internal {
-    PHLEX_CORE_EXPORT void add_to_error_messages(std::vector<std::string>& errors,
+    PHLEX_EXPORT_CORE void add_to_error_messages(std::vector<std::string>& errors,
                                                  std::string const& entity,
                                                  std::string const& name);
   }

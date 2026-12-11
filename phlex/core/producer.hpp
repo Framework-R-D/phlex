@@ -2,14 +2,14 @@
 #define PHLEX_CORE_PRODUCER_HPP
 
 #include "phlex/core/message.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
-#include "phlex/phlex_core_export.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
 namespace phlex::detail {
-  class PHLEX_CORE_EXPORT producer {
+  class PHLEX_EXPORT_CORE producer {
   public:
     virtual ~producer() = default;
 

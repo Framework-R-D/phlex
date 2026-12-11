@@ -1,7 +1,7 @@
 #ifndef PHLEX_MODEL_LAYER_PATH_HPP
 #define PHLEX_MODEL_LAYER_PATH_HPP
+#include "phlex/export/model.hpp"
 #include "phlex/model/identifier.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <compare>
 #include <concepts>
@@ -14,7 +14,7 @@
 #include <vector>
 
 namespace phlex::experimental {
-  class PHLEX_MODEL_EXPORT layer_path {
+  class PHLEX_EXPORT_MODEL layer_path {
   public:
     layer_path(std::vector<identifier> const& path) : layer_path_{path} { validate(); }
     layer_path(std::vector<identifier>&& path) : layer_path_{std::move(path)} { validate(); }

@@ -1,8 +1,8 @@
 #ifndef PHLEX_MODEL_DATA_PRODUCT_CONCEPT_HPP
 #define PHLEX_MODEL_DATA_PRODUCT_CONCEPT_HPP
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/identifier.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <string>
 #include <typeindex>
@@ -24,7 +24,7 @@ namespace phlex::experimental {
   // Each data_product_concept has:
   // - A unique name, which can not be modified
   // - A set of concrete types that model this concept
-  class PHLEX_MODEL_EXPORT data_product_concept {
+  class PHLEX_EXPORT_MODEL data_product_concept {
   public:
     explicit data_product_concept(std::string name);
 

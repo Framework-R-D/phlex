@@ -2,8 +2,8 @@
 #define PHLEX_CONFIGURATION_HPP
 
 #include "phlex/core/product_selector.hpp"
+#include "phlex/export/configuration_internal.hpp"
 #include "phlex/model/identifier.hpp"
-#include "phlex/phlex_configuration_internal_export.hpp"
 
 #include <boost/json.hpp>
 
@@ -45,7 +45,7 @@ namespace phlex {
     }
   }
 
-  class PHLEX_CONFIGURATION_INTERNAL_EXPORT configuration {
+  class PHLEX_EXPORT_CONFIGURATION_INTERNAL configuration {
   public:
     configuration() = default;
     explicit configuration(boost::json::object config) : config_{std::move(config)} {}
@@ -100,14 +100,14 @@ namespace phlex {
   // To enable direct conversions from Boost JSON types to our own types, we implement
   // tag_invoke(...) function overloads, which are the customization points Boost JSON
   // provides.
-  PHLEX_CONFIGURATION_INTERNAL_EXPORT configuration
+  PHLEX_EXPORT_CONFIGURATION_INTERNAL configuration
   tag_invoke(boost::json::value_to_tag<configuration> const&, boost::json::value const& jv);
 
-  PHLEX_CONFIGURATION_INTERNAL_EXPORT product_selector
+  PHLEX_EXPORT_CONFIGURATION_INTERNAL product_selector
   tag_invoke(boost::json::value_to_tag<product_selector> const&, boost::json::value const& jv);
 
   namespace experimental {
-    PHLEX_CONFIGURATION_INTERNAL_EXPORT identifier
+    PHLEX_EXPORT_CONFIGURATION_INTERNAL identifier
     tag_invoke(boost::json::value_to_tag<identifier> const&, boost::json::value const& jv);
   }
 

@@ -6,9 +6,9 @@
 #include "phlex/core/join_registration.hpp"
 #include "phlex/core/message.hpp"
 #include "phlex/core/product_selector.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
-#include "phlex/phlex_core_export.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
@@ -22,7 +22,7 @@
 
 namespace phlex::detail {
   enum class require_layers : char { multi_input_only, always };
-  class PHLEX_CORE_EXPORT consumer {
+  class PHLEX_EXPORT_CORE consumer {
     using layer_check_node_t = tbb::flow::multifunction_node<message, message_tuple<1UZ>>;
 
   public:

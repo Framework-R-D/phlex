@@ -3,10 +3,10 @@
 
 #include "phlex/concurrency.hpp"
 #include "phlex/core/message.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
@@ -24,7 +24,7 @@ namespace phlex::experimental {
 
 namespace phlex {
   /// @brief Description of one implicit provider, returned by @c source::create_providers().
-  struct PHLEX_CORE_EXPORT provider_bundle {
+  struct PHLEX_EXPORT_CORE provider_bundle {
     /// Called once per data cell of @c layer; wrap the product with
     /// @c experimental::product_for(value).
     experimental::provider_function provider_function;
@@ -42,7 +42,7 @@ namespace phlex {
 }
 
 namespace phlex::detail {
-  class PHLEX_CORE_EXPORT provider_node {
+  class PHLEX_EXPORT_CORE provider_node {
   public:
     provider_node(tbb::flow::graph& g, provider_bundle bundle);
 

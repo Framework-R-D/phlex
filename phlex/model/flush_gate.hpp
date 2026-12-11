@@ -31,9 +31,9 @@
 // roll_up_child().
 // =========================================================================================
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/data_cell_counts.hpp"
 #include "phlex/model/data_cell_index.hpp"
-#include "phlex/phlex_model_export.hpp"
 #include "phlex/utilities/signed_size.hpp"
 
 #include <atomic>
@@ -45,7 +45,7 @@
 
 namespace phlex::detail {
 
-  class PHLEX_MODEL_EXPORT flush_gate {
+  class PHLEX_EXPORT_MODEL flush_gate {
     using flush_callback_t = std::function<void(flush_gate const&)>;
 
   public:

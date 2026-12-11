@@ -1,9 +1,9 @@
 #ifndef PHLEX_APP_VERSION_HPP
 #define PHLEX_APP_VERSION_HPP
 
-#include "phlex/run_phlex_export.hpp"
+#include "phlex/export/run_phlex.hpp"
 
 namespace phlex::detail {
-  RUN_PHLEX_EXPORT char const* version();
+  PHLEX_EXPORT_RUN_PHLEX char const* version();
 }
 #endif // PHLEX_APP_VERSION_HPP

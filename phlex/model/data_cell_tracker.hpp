@@ -1,17 +1,17 @@
 #ifndef PHLEX_MODEL_DATA_CELL_TRACKER_HPP
 #define PHLEX_MODEL_DATA_CELL_TRACKER_HPP
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/flush_messages.hpp"
 #include "phlex/model/layer_path.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <initializer_list>
 #include <map>
 #include <vector>
 
 namespace phlex::detail {
-  class PHLEX_MODEL_EXPORT data_cell_tracker {
+  class PHLEX_EXPORT_MODEL data_cell_tracker {
   public:
     data_cell_tracker(std::initializer_list<experimental::layer_path> layer_paths);
     explicit data_cell_tracker(std::vector<experimental::layer_path> const& layer_paths);

@@ -3,11 +3,11 @@
 
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/product_selector.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/product_store.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/signed_size.hpp"
 #include "phlex/utilities/sized_tuple.hpp"
 
@@ -42,7 +42,7 @@ namespace phlex::detail {
     std::size_t id{};
   };
 
-  struct PHLEX_CORE_EXPORT message_matcher {
+  struct PHLEX_EXPORT_CORE message_matcher {
     std::size_t operator()(message const& msg) const noexcept;
   };
 
@@ -53,7 +53,7 @@ namespace phlex::detail {
   using messages_t = std::conditional_t<N == 1ull, message, message_tuple<N>>;
 
   // Overload for use with most_derived
-  PHLEX_CORE_EXPORT message const& more_derived(message const& a, message const& b);
+  PHLEX_EXPORT_CORE message const& more_derived(message const& a, message const& b);
 
   // Non-template overload for single message case
   inline message const& most_derived(message const& msg)
@@ -79,7 +79,7 @@ namespace phlex::detail {
     return get_most_derived<1ull>(elements, std::get<0>(elements));
   }
 
-  PHLEX_CORE_EXPORT std::size_t port_index_for(product_selectors const& input_products,
+  PHLEX_EXPORT_CORE std::size_t port_index_for(product_selectors const& input_products,
                                                product_selector const& input_product);
 }
 

@@ -1,8 +1,8 @@
 #ifndef PHLEX_MODEL_PRODUCTS_HPP
 #define PHLEX_MODEL_PRODUCTS_HPP
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/product_specification.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <gsl/pointers>
 
@@ -18,7 +18,7 @@
 namespace phlex::experimental {
   // This erased-product construction API is experimental and may change before promotion.
 
-  struct PHLEX_MODEL_EXPORT product_base {
+  struct PHLEX_EXPORT_MODEL product_base {
     virtual ~product_base() = default;
     virtual void const* address() const = 0;
     virtual std::type_info const& type() const = 0;
@@ -61,7 +61,7 @@ namespace phlex::experimental {
 }
 
 namespace phlex::detail {
-  class PHLEX_MODEL_EXPORT products {
+  class PHLEX_EXPORT_MODEL products {
     using collection_t = std::vector<
       std::pair<phlex::experimental::product_specification, phlex::experimental::product_ptr>>;
 
