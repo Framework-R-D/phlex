@@ -1,16 +1,21 @@
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/filter.hpp"
 #include "phlex/core/framework_graph.hpp"
+#include "phlex/core/join_registration.hpp"
+#include "phlex/core/message.hpp"
 #include "phlex/core/multilayer_join_node.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource_api.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/product_store.hpp"
 #include "plugins/layer_generator.hpp"
 #include "test/ostream_logger.hpp"
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <oneapi/tbb/concurrent_vector.h>
 #include <oneapi/tbb/parallel_invoke.h>
@@ -19,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdlib>
 #include <initializer_list>
 #include <iterator>
@@ -187,7 +193,7 @@ TEST_CASE("Filtered invocation inputs tolerate every arrival order", "[filtering
   using namespace phlex::experimental;
   bool const accept = GENERATE(true, false);
   std::array order{0, 1, 2, 3, 4};
-  do {
+  for (bool more = true; more; more = std::ranges::next_permutation(order).found) {
     CAPTURE(order, accept);
     std::ostringstream warnings;
     auto logger = phlex::test::use_ostream_logger(warnings);
@@ -227,6 +233,9 @@ TEST_CASE("Filtered invocation inputs tolerate every arrival order", "[filtering
         case 4:
           REQUIRE(ports.participants[0].completion_port->try_put({.index = run, .count = 1}));
           break;
+        default:
+          FAIL("Unknown arrival case");
+          break;
         }
         graph.wait_for_all();
       }
@@ -243,8 +252,8 @@ TEST_CASE("Filtered invocation inputs tolerate every arrival order", "[filtering
       }
       CHECK_FALSE(node.try_get(messages));
     }
-    CHECK(warnings.str().find("Cached messages") == std::string::npos);
-  } while (std::ranges::next_permutation(order).found);
+    CHECK_FALSE(warnings.str().contains("Cached messages"));
+  }
 }
 
 TEST_CASE("Rejected incomplete invocations release stores and ignore late data",
@@ -484,7 +493,7 @@ TEST_CASE("Filtered unfolds retain ancestor inputs and child completion", "[filt
       {7u, 0u, 7u}, {7u, 0u, 8u}, {7u, 1u, 8u}, {7u, 1u, 9u}};
     CHECK(actual == expected);
   }
-  CHECK(warnings.str().find("Cached messages") == std::string::npos);
+  CHECK_FALSE(warnings.str().contains("Cached messages"));
 }
 
 TEST_CASE("Filtered consumers retain ancestor inputs", "[filtering][issue1157]")
@@ -629,7 +638,7 @@ TEST_CASE("Filtered multilayer consumers preserve counts, producers, and resourc
         expected_control.emplace_back(r, e);
         if (mode == 0u or (mode == 1u and e == 1u)) {
           expected_filtered.emplace_back(r, e);
-          expected_sums.push_back(r + 2u * e);
+          expected_sums.push_back(r + (2u * e));
         }
       }
     }
@@ -643,15 +652,16 @@ TEST_CASE("Filtered multilayer consumers preserve counts, producers, and resourc
     CHECK(sorted(filtered) == expected_filtered);
     std::ranges::sort(expected_sums);
     CHECK(sorted(sums) == expected_sums);
-    CHECK(g.execution_count("accept") == 2u * events);
-    CHECK(g.execution_count("also_accept") == 2u * events);
+    std::size_t const expected_event_count = 2u * std::size_t{events};
+    CHECK(g.execution_count("accept") == expected_event_count);
+    CHECK(g.execution_count("also_accept") == expected_event_count);
     CHECK(g.execution_count("control") == expected_control.size());
     CHECK(g.execution_count("filtered") == expected_filtered.size());
     CHECK(g.execution_count("repeated") == expected_filtered.size());
     CHECK(g.execution_count("collect_sums") == expected_filtered.size());
     CHECK(resource_calls == expected_filtered.size());
   }
-  CHECK(warnings.str().find("Cached messages") == std::string::npos);
+  CHECK_FALSE(warnings.str().contains("Cached messages"));
 }
 
 TEST_CASE("Filtered folds retain ancestor inputs", "[filtering][issue1157][fold][resource]")
@@ -700,7 +710,7 @@ TEST_CASE("Filtered folds retain ancestor inputs", "[filtering][issue1157][fold]
                          unsigned int r,
                          unsigned int e,
                          predicate_resource const* token) {
-         total += 10u * r + e;
+         total += (10u * r) + e;
          resource_calls += token != nullptr;
        },
        concurrency::unlimited,
@@ -724,7 +734,7 @@ TEST_CASE("Filtered folds retain ancestor inputs", "[filtering][issue1157][fold]
     REQUIRE(totals.size() == 1u);
     CHECK(totals.front() == (events == 0u ? 0u : 141u));
   }
-  CHECK(warnings.str().find("Cached messages") == std::string::npos);
+  CHECK_FALSE(warnings.str().contains("Cached messages"));
 }
 
 TEST_CASE("Predicate receives a resource token", "[filtering][resource]")

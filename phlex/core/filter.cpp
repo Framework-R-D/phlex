@@ -9,7 +9,10 @@
 #include <oneapi/tbb/flow_graph.h>
 
 #include <cassert>
+#include <cstddef>
 #include <iterator>
+#include <memory>
+#include <optional>
 #include <ranges>
 
 using namespace phlex::detail;

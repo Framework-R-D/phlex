@@ -42,7 +42,7 @@ namespace phlex::detail {
     std::vector<phlex::experimental::identifier> input_layers;
     std::vector<join_participant> participants;
     // Product ports in argument order, before and after invocation-ID alignment.
-    std::vector<invocation_input> inputs{};
+    std::vector<invocation_input> inputs;
   };
 }
 
