@@ -18,7 +18,11 @@ INSPECT_PLATFORM = ["podman", "image", "inspect", "--format", "{{.Os}}/{{.Archit
 
 
 def subprocess_cause(exc: subprocess.CalledProcessError) -> str:
-    """Keep captured diagnostics, with an exit-status fallback for silent failures."""
+    """Keep captured diagnostics, with an exit-status fallback for silent failures.
+
+    Returns:
+        Captured error text, or the exit status when no diagnostic was emitted.
+    """
     return (exc.stderr or "").strip() or f"exit status {exc.returncode}"
 
 
@@ -83,7 +87,11 @@ def ensure_native_image(image: str) -> None:
 
 
 def host_service(system: str, home: Path) -> dict:
-    """Use VM paths on macOS, never Unix sockets on the macOS shared filesystem."""
+    """Use VM paths on macOS, never Unix sockets on the macOS shared filesystem.
+
+    Returns:
+        The Compose service configuration for the development container.
+    """
     service: dict = {"volumes": []}
     image = os.environ.get("PHLEX_DEV_IMAGE")
     if system == "Darwin":

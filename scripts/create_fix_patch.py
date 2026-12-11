@@ -7,8 +7,8 @@ import os
 import re
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Mapping
 
 MAX_PATCH_SIZE = 16 * 1024 * 1024
 SHA_PATTERN = re.compile(r"[0-9a-f]{40}\Z")
@@ -30,7 +30,11 @@ def _run_git(repository: Path, args: list[str], env: Mapping[str, str]) -> bytes
 
 
 def create_fix_patch(repository: Path, settings: Mapping[str, str]) -> dict[str, str]:
-    """Write only a bounded binary diff and provenance to a unique temp directory."""
+    """Write only a bounded binary diff and provenance to a unique temp directory.
+
+    Returns:
+        Output fields describing the patch artifact, or indicating no changes.
+    """
     source_sha = settings.get("SOURCE_SHA", "")
     target_repo = settings.get("TARGET_REPO", "")
     target_ref = settings.get("TARGET_REF", "")
