@@ -216,7 +216,7 @@ Provides convenient commands for managing code coverage analysis.
 ./scripts/coverage.sh [--preset <coverage-clang|coverage-gcc>] [COMMAND] [COMMAND...]
 
 # Multiple commands in sequence, including GCC-only XML output
-./scripts/coverage.sh --preset coverage-gcc setup test xml html
+BUILD_DIR="$PWD/build-coverage-gcc" ./scripts/coverage.sh --preset coverage-gcc setup test xml html
 ```
 
 #### Presets
@@ -242,8 +242,8 @@ Use a separate `BUILD_DIR` for each preset when switching compilers. Selecting a
 | :--- | :--- |
 | `setup` | Configure and build with coverage instrumentation |
 | `clean` | Remove coverage data files (C++ and Python) |
-| `test` | Run tests with coverage collection (C++ and Python) |
-| `report` | Generate LLVM coverage output with Clang, or XML and HTML with GCC |
+| `test` | Run tests with coverage collection (C++ and Python); stop the command sequence if tests fail or no tests run |
+| `report` | Generate LLVM coverage output with Clang, or GCC XML via `coverage-gcov`. GCC HTML requires both `lcov` and `genhtml`; the target can still succeed with XML if either tool is missing. |
 | `xml` | Generate an XML coverage report (GCC only) |
 | `html` | Generate HTML coverage report only |
 | `python` | Generate Python coverage report using pytest-cov |
@@ -282,11 +282,10 @@ When `ENABLE_COVERAGE=ON` and pytest-cov is available, Python tests will automat
 **Step-by-step workflow with GCC XML and HTML**:
 
 ```bash
-./scripts/coverage.sh --preset coverage-gcc setup
-./scripts/coverage.sh --preset coverage-gcc test
-./scripts/coverage.sh --preset coverage-gcc xml
-./scripts/coverage.sh --preset coverage-gcc html
-./scripts/coverage.sh --preset coverage-gcc view
+gcc_build_dir="$PWD/build-coverage-gcc"
+BUILD_DIR="$gcc_build_dir" ./scripts/coverage.sh --preset coverage-gcc setup &&
+  BUILD_DIR="$gcc_build_dir" ./scripts/coverage.sh --preset coverage-gcc test &&
+  BUILD_DIR="$gcc_build_dir" ./scripts/coverage.sh --preset coverage-gcc xml html view
 ```
 
 **Python coverage only**:
@@ -299,7 +298,7 @@ When `ENABLE_COVERAGE=ON` and pytest-cov is available, Python tests will automat
 
 ```bash
 export CODECOV_TOKEN='your-token-here'
-./scripts/coverage.sh --preset coverage-gcc setup test xml upload
+BUILD_DIR="$PWD/build-coverage-gcc" ./scripts/coverage.sh --preset coverage-gcc setup test xml upload
 ```
 
 **Regenerate GCC coverage in a fresh build directory**:

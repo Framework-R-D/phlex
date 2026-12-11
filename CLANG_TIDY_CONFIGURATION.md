@@ -183,8 +183,8 @@ be granted write access, so `clang-tidy-report.yaml` handles all PR comment post
 
 1. Review clang-tidy check results
 2. With authorization, comment `@phlexbot tidy-fix` on the PR
-3. Check the workflow result for a successful push, a patch artifact, no changes, or a failure
-4. Review the pushed changes or the patch, if any, and manually fix any remaining issues
+3. Check the workflow result for a successful push, a patch artifact, or a failure. Before reporting no changes, inspect the `run-clang-tidy` and `clang-apply-replacements` logs for the steps that ran, including artifact application if applicable. The workflow can report success even when one of these tools failed because their exit statuses are ignored.
+4. Review the pushed changes or the patch, if any, and address any remaining issues manually
 
 ## CMake Integration
 
