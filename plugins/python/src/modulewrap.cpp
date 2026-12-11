@@ -1,9 +1,11 @@
 #include "dyncall.hpp"
+#include "phlex/app/plugin_resource.hpp"
 #include "phlex/concurrency.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
+#include "phlex/resource.hpp"
 #include "wrap.hpp"
 
 #include <fmt/format.h>
@@ -60,6 +62,7 @@ using namespace phlex::experimental;
 using namespace phlex;
 using phlex::concurrency;
 using phlex::product_selector;
+using phlex::detail::gil_resource;
 
 // NOLINTBEGIN(performance-no-int-to-ptr) - necessary for Python interface
 
@@ -640,7 +643,7 @@ namespace {
   struct scalar_converter {
     static constexpr std::string_view key = Annotation.view();
 
-    static dcarg to_py(T a)
+    static dcarg to_py(T a, gil_resource const* /* gil_held */)
     {
       py_gilraii const gil;
       return dcarg{ToPy(a)};
@@ -648,7 +651,7 @@ namespace {
 
     static dcarg to_dcarg(T a) { return dcarg{a}; }
 
-    static T from_py(dcarg a)
+    static T from_py(dcarg a, gil_resource const* /* gil_held */)
     {
       py_gilraii const gil;
       PyObject* pyobj = a.get<PyObject*>();
@@ -704,7 +707,7 @@ namespace {
     using vector_ptr = std::shared_ptr<std::vector<T>>;
     static constexpr std::string_view key = DType.view();
 
-    static dcarg to_py(vector_ptr const& v)
+    static dcarg to_py(vector_ptr const& v, gil_resource const* /* gil_held */)
     {
       py_gilraii const gil;
       if (!v) {
@@ -734,7 +737,7 @@ namespace {
       return dcarg{pyll};
     }
 
-    static vector_ptr from_py(dcarg a)
+    static vector_ptr from_py(dcarg a, gil_resource const* /* gil_held */)
     {
       py_gilraii const gil;
 
@@ -798,7 +801,7 @@ namespace {
         py_gilraii const gil;
         PyObject* arg0 = wrap_dci(id);
         dcarg const pyres = base::operator()(dcarg{arg0}); // decrefs arg0
-        return vector_converter::from_py(pyres);           // decrefs pyres
+        return vector_converter::from_py(pyres, nullptr);  // decrefs pyres
       }
     };
   };
@@ -865,18 +868,58 @@ namespace {
     return false;
   }
 
-  // helper for inserting converter nodes
-  template <typename R, typename... Args>
+  // Helpers for inserting converter nodes: works for both input/ and output
+  // converters; `ispy` controls whether a converter will be inserted for
+  // Python (if true) or Numba (if false). Python converters hold the GIL and
+  // require the gil_resource.
+  template <typename R, typename... Args, typename... Resources>
   void insert_converter(py_phlex_module* mod,
                         std::string const& name,
                         R (*converter)(Args...),
-                        product_selector pq_in,
+                        product_selector pq,
                         std::string const& output,
-                        concurrency nconcur)
+                        concurrency nconcur,
+                        Resources... resources)
   {
     mod->ph_module->transform(name, converter, nconcur)
-      .input_family(std::move(pq_in))
+      .input_family(std::move(pq), resources...)
       .output_product_suffixes(output);
+  }
+
+  bool insert_converter_for(py_phlex_module* mod,
+                            std::string const& name,
+                            auto const& type,
+                            char const* kind,
+                            product_selector const& pq_in,
+                            std::string const& output,
+                            bool ispy,
+                            concurrency nconcur,
+                            auto py_fn,
+                            auto jitted_fn)
+  {
+    auto const insert_converter_with_gil = [&]<typename C>() {
+      insert_converter(mod,
+                       name,
+                       py_fn.template operator()<C>(),
+                       pq_in,
+                       output,
+                       concurrency::serial,
+                       resource<gil_resource>{});
+    };
+
+    return dispatch_type(
+      type,
+      kind,
+      [&]<typename C>() {
+        // jitted scalar converters are gil-free
+        if (ispy) {
+          insert_converter_with_gil.template operator()<C>();
+        } else {
+          insert_converter(mod, name, jitted_fn.template operator()<C>(), pq_in, output, nconcur);
+        }
+      },
+      // vector types currently always go through Python, thus require the GIL
+      insert_converter_with_gil);
   }
 
 } // unnamed namespace
@@ -915,7 +958,7 @@ namespace {
     PyObject* input = nullptr;
     PyObject* output = nullptr;
     PyObject* pyname = nullptr;
-    int nconcurrency = -1;
+    int nconcurrency = py_concurrency_default;
     if (!PyArg_ParseTupleAndKeywords(args,
                                      kwds,
                                      "OO|OiO",
@@ -934,8 +977,15 @@ namespace {
       return nullptr;
     }
 
-    // set concurrency, or the default of serial if not set
-    nconcur = nconcurrency > 0 ? concurrency(nconcurrency) : concurrency::serial;
+    // set concurrency, or the Python default of serial if not set
+    if (nconcurrency < 0 || nconcurrency == py_concurrency_default ||
+        nconcurrency == py_concurrency_serial) {
+      nconcur = concurrency::serial;
+    } else if (nconcurrency == py_concurrency_unlimited) {
+      nconcur = concurrency::unlimited;
+    } else {
+      nconcur = concurrency(nconcurrency);
+    }
 
     // retrieve function name
     if (!pyname) {
@@ -1073,13 +1123,17 @@ namespace {
          std::views::zip(std::views::iota(size_t{}), input_selectors, input_types)) {
       std::string const pyname = input_converter_name(cname, i);
       std::string const output = converted_suffix(inp_pq);
-      bool const ok = dispatch_type(
+      bool const ok = insert_converter_for(
+        mod,
+        pyname,
         inp_type,
         "input",
-        [&]<typename C>() {
-          insert_converter(mod, pyname, ispy ? &C::to_py : &C::to_dcarg, inp_pq, output, nc);
-        },
-        [&]<typename C>() { insert_converter(mod, pyname, &C::to_py, inp_pq, output, nc); });
+        inp_pq,
+        output,
+        ispy,
+        nc,
+        []<typename C>() { return &C::to_py; },
+        []<typename C>() { return &C::to_dcarg; });
 
       if (!ok) {
         return false;
@@ -1098,13 +1152,20 @@ namespace {
                                concurrency nc)
   {
     // insert output converter node, following the requested C++ type, into the graph
-    return dispatch_type(
+    // Note: this is kept as a separate function b/c in the future, it needs to support
+    // output tuples (multiple output data products), so even as currently it's just a
+    // forwarding function, that will not remain so.
+    return insert_converter_for(
+      mod,
+      cname,
       out_type,
       "output",
-      [&]<typename C>() {
-        insert_converter(mod, cname, ispy ? &C::from_py : &C::from_dcarg, out_pq, output, nc);
-      },
-      [&]<typename C>() { insert_converter(mod, cname, &C::from_py, out_pq, output, nc); });
+      out_pq,
+      output,
+      ispy,
+      nc,
+      []<typename C>() { return &C::from_py; },
+      []<typename C>() { return &C::from_dcarg; });
   }
 
   void* numba_function_address(py_owned const& callable)
@@ -1272,7 +1333,7 @@ namespace {
     std::vector<std::string> input_types;
     std::vector<std::string> output_suffixes;
     std::vector<std::string> output_types;
-    concurrency nconcur(-1);
+    concurrency nconcur(concurrency::serial); // default irrelevant; dead write
     py_owned const callable{parse_args(
       args, kwds, cname, input_selectors, input_types, output_suffixes, output_types, nconcur)};
 
@@ -1344,7 +1405,7 @@ namespace {
     std::vector<std::string> input_types;
     std::vector<std::string> output_suffixes;
     std::vector<std::string> output_types;
-    concurrency nconcur(-1);
+    concurrency nconcur(concurrency::serial); // default irrelevant; dead write
     py_owned const callable{parse_args(
       args, kwds, cname, input_selectors, input_types, output_suffixes, output_types, nconcur)};
 
