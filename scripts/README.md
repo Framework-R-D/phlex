@@ -372,19 +372,23 @@ cd build && ctest
 
 ### Continuous Development
 
+After editing, use the [verification script](#build-and-test-verification) to rebuild and run a selected test. It fails if the pattern matches no tests.
+
 ```bash
 # Keep environment active in your shell
 . scripts/setup-env.sh
 
-# Make code changes, then rebuild
-ninja -C build
-
-# Run specific tests
-cd build && ctest -R test_name
-
-# Check coverage for specific changes
-./scripts/coverage.sh clean test summary
+# From the source root, rebuild and run the named test
+bash scripts/verify.sh --build-dir build --tests '^test_name$'
 ```
+
+For a coverage summary, rebuild the coverage tree, run tests, and generate the summary:
+
+```bash
+./scripts/coverage.sh setup test summary
+```
+
+Cleanup is optional and separate from collecting reports; see [Coverage Examples](#coverage-examples) for cleanup and GCC regeneration.
 
 ## Developer Tools
 
