@@ -10,4 +10,6 @@
 
 Use the GitHub label column for issue queries and authorized label changes in `Framework-R-D/phlex`. The category labels `bug` and `enhancement` describe the kind of issue, independently of its triage state. Dependabot's `dependencies` and `github_actions` labels categorize pull requests and do not indicate issue readiness.
 
+`needs-triage` is a label signal, not a complete intake queue. The Phlex intake workflow adds new issues to the project without applying the label. Check project intake or recent open issues as well when looking for untriaged work.
+
 Check the target repository's labels before querying or applying a role there. Report any mismatch rather than substituting a label or presenting an invalid query as an empty queue.
