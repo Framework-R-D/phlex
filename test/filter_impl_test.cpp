@@ -1,6 +1,7 @@
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/detail/filter_impl.hpp"
 #include "phlex/core/filter.hpp"
+#include "phlex/core/join_registration.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/identifier.hpp"
@@ -13,6 +14,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <gsl/pointers>
 
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
@@ -351,6 +353,105 @@ TEST_CASE("Filter adapters preserve distinct input slots and clear downstream or
   CHECK(received.id == msg_id);
   CHECK(not received.input_ordinal);
   CHECK(not sink.received_right.try_get(received));
+}
+
+TEST_CASE("Registered filter collectors isolate graph-assigned input slots",
+          "[filtering][issue1157]")
+{
+  using namespace phlex::experimental;
+  using queue = tbb::flow::queue_node<message>;
+  class registered_consumer : public consumer {
+  public:
+    registered_consumer(tbb::flow::graph& graph, phlex::product_selectors inputs) :
+      consumer{"sink", {"predicate"}, std::move(inputs), graph, require_layers::multi_input_only},
+      received{queue{graph}, queue{graph}, queue{graph}, queue{graph}}
+    {
+    }
+    std::size_t num_calls() const override { return 0; }
+    std::array<queue, 4> received;
+
+  private:
+    tbb::flow::receiver<message>& port_for(phlex::product_selector const&) override
+    {
+      throw std::logic_error{"Expected registered invocation ports"};
+    }
+    join_registration index_ports_for() override
+    {
+      join_registration registration;
+      for (auto& port : received) {
+        registration.inputs.push_back({.data_port = &port, .invocation_port = &port});
+      }
+      return registration;
+    }
+  };
+
+  auto const creator = node_name{"input"};
+  auto const current_stage = "test_stage"_id;
+  auto const old_stage = "old_stage"_id;
+  auto const event = phlex::data_cell_index::job()->make_child("event", 0);
+  auto const make_store = [&](identifier const& stage, unsigned int value) {
+    auto store = std::make_shared<product_store>(event, &creator, &stage);
+    store->add_product("input/number", value);
+    return store;
+  };
+  auto const current = make_store(current_stage, 1u);
+  auto const old = make_store(old_stage, 2u);
+  phlex::product_selector const current_query{
+    .creator = "input", .layer = "event", .suffix = "number", .stage = "CURRENT"_id};
+  auto old_query = current_query;
+  old_query.stage = old_stage;
+  auto explicit_current_query = current_query;
+  explicit_current_query.stage = current_stage;
+
+  tbb::flow::graph graph;
+  registered_consumer sink{graph, {current_query, old_query, old_query, explicit_current_query}};
+  filter node{graph, sink, current_stage};
+  std::array const expected{current, old, old, current};
+  std::size_t const msg_id{42};
+  auto const predicate_first = GENERATE(false, true);
+  auto const old_first = GENERATE(false, true);
+  CAPTURE(predicate_first, old_first);
+  auto const send_predicate = [&] {
+    REQUIRE(node.predicate_port().try_put({.msg_id = msg_id, .result = true}));
+    graph.wait_for_all();
+  };
+  auto const check_no_forwarding = [&] {
+    message received;
+    for (auto& port : sink.received) {
+      CHECK_FALSE(port.try_get(received));
+    }
+  };
+
+  if (predicate_first) {
+    send_predicate();
+    check_no_forwarding();
+  }
+  // Each stage supplies two slots, but a single edge delivery must not fill both.
+  std::array<std::size_t, 4> const order =
+    old_first ? std::array<std::size_t, 4>{1, 0, 2, 3} : std::array<std::size_t, 4>{0, 1, 3, 2};
+  for (auto const ordinal : order) {
+    CAPTURE(ordinal);
+    REQUIRE(node.data_port(ordinal).try_put(
+      {.store = expected[ordinal], .id = msg_id, .input_ordinal = 99}));
+    graph.wait_for_all();
+    if (not predicate_first or ordinal != order.back()) {
+      check_no_forwarding();
+    }
+  }
+  if (not predicate_first) {
+    send_predicate();
+  }
+
+  for (std::size_t ordinal = 0; ordinal != expected.size(); ++ordinal) {
+    CAPTURE(ordinal);
+    message received;
+    auto& port = sink.received[ordinal];
+    REQUIRE(port.try_get(received));
+    CHECK(received.store == expected[ordinal]);
+    CHECK(received.id == msg_id);
+    CHECK_FALSE(received.input_ordinal.has_value());
+    CHECK_FALSE(port.try_get(received));
+  }
 }
 
 TEST_CASE("False filter decisions release inputs and remain terminal", "[filtering]")
