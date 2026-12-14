@@ -35,7 +35,11 @@ Fields
    name the provider declared.
 
 ``layer``
-   The data layer of the product.
+   The data layer of the product, as a layer path.
+   A complete path such as ``/job/run/event`` selects that layer only.
+   A partial path such as ``run/event`` or ``event`` selects every layer whose
+   path ends with it, which matters when distinct layers share a name, such as
+   ``/job/mc_sample/event`` and ``/job/run/event``.
    See `When the layer is required`_ below.
 
 ``suffix``
