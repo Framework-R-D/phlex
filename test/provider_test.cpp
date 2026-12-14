@@ -481,17 +481,26 @@ TEST_CASE("An independently unresolved input cannot reuse another input's provid
   g.add_source<missing_product_source>("source");
   auto const narrow = product_selector{.creator = "vertices_maker", .layer = "spill"};
   auto const broad = product_selector{.layer = "spill"};
+  std::string unmatched;
+  std::string matched;
   SECTION("Narrow first")
   {
-    g.observe("a_narrow", [](vertex_collection const&) {}).input_family(narrow);
-    g.observe("z_broad", [](vertex_collection const&) {}).input_family(broad);
+    matched = "a_narrow";
+    unmatched = "z_broad";
+    g.observe(matched, [](vertex_collection const&) {}).input_family(narrow);
+    g.observe(unmatched, [](vertex_collection const&) {}).input_family(broad);
   }
   SECTION("Broad first")
   {
-    g.observe("a_broad", [](vertex_collection const&) {}).input_family(broad);
-    g.observe("z_narrow", [](vertex_collection const&) {}).input_family(narrow);
+    unmatched = "a_broad";
+    matched = "z_narrow";
+    g.observe(unmatched, [](vertex_collection const&) {}).input_family(broad);
+    g.observe(matched, [](vertex_collection const&) {}).input_family(narrow);
   }
-  CHECK_THROWS_WITH(g.execute(), ContainsSubstring("No provider found"));
+  CHECK_THROWS_WITH(g.execute(),
+                    ContainsSubstring("No provider found") &&
+                      ContainsSubstring("Node '" + unmatched + "' requires product") &&
+                      !ContainsSubstring(matched));
 }
 
 TEST_CASE("Implicit provider cannot use the reserved CURRENT stage")
@@ -581,6 +590,12 @@ TEST_CASE("An implicit bundle must match the input's known exact C++ type")
                       ContainsSubstring("wrong_type") && ContainsSubstring("unsigned char"));
 }
 
+// Under Phlex's current structural type_id model, make_type_id<small_count>() maps the enum to its
+// underlying type (unsigned char), so product_specification::operator== treats small_count and
+// unsigned char as the same structural specification even though their exact C++ types differ.
+// Because products::find_product() and resolve_in_store() currently compare product_specification
+// structurally, find_shared_provider() rejects a source that advertises conflicting exact C++ types
+// for the same structural specification rather than allowing runtime misrouting.
 TEST_CASE("Repeated implicit candidates must advertise consistent exact C++ types")
 {
   auto g = phlex::detail::framework_graph::with_default_driver("test");
@@ -834,6 +849,12 @@ TEST_CASE("Providers with indistinguishable output products are rejected")
     g.add_source<missing_product_source>("first_source");
     g.add_source<omitted_creator_vertices_source>("second_source");
 
+    // Both observers are required: first_source (missing_product_source) replies only when
+    // selector.creator is set, while second_source (omitted_creator_vertices_source) replies only
+    // when selector.creator is omitted. Registering both lets each single-input query resolve
+    // uniquely to one source, producing two provider_nodes from different sources whose
+    // vertices_maker/happy_vertices outputs are indistinguishable and therefore rejected by
+    // check_distinguishable_providers().
     g.observe(
        "observe_with_creator", [](vertex_collection const&) {}, concurrency::unlimited)
       .input_family(product_selector{
