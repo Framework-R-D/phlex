@@ -9,7 +9,7 @@ import numba
 import numpy as np
 from adder import add
 
-from phlex import Variant
+from phlex import Variant, concurrency
 
 # arg0 suff, arg1 suff, type, result
 specs = (
@@ -58,7 +58,7 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
                 {"creator": "input", "layer": "event", "suffix": arg1},
             ],
             output_product_suffixes=["sum_" + tn],
-            concurrency=4,
+            concurrency=concurrency.unlimited,
         )
 
         # GIL-free observers
@@ -67,7 +67,7 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
             f_o,
             name="obs_" + tn,
             input_family=[{"creator": "add_" + tn, "layer": "event", "suffix": "sum_" + tn}],
-            concurrency=4,
+            concurrency=concurrency.unlimited,
         )
 
     # GIL-releasing transform, called through the wrapper; this is a special case
@@ -86,7 +86,7 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
             {"creator": "input", "layer": "event", "suffix": "j"},
         ],
         output_product_suffixes=["wrapped_sum_int32"],
-        concurrency=4,
+        concurrency=concurrency.unlimited,
     )
 
     m.observe(
@@ -94,5 +94,5 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
         input_family=[
             {"creator": "wrapped_add_int32", "layer": "event", "suffix": "wrapped_sum_int32"}
         ],
-        concurrency=4,
+        concurrency=concurrency.unlimited,
     )
