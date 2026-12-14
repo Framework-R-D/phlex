@@ -7,6 +7,7 @@
 #include "phlex/core/message.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/layer_path.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/phlex_core_export.hpp"
 
@@ -37,7 +38,7 @@ namespace phlex::detail {
     std::vector<std::string> const& when() const noexcept;
 
     product_selectors const& input() const noexcept;
-    std::vector<phlex::experimental::identifier> const& layers() const noexcept;
+    std::vector<phlex::experimental::layer_path> const& layers() const noexcept;
     tbb::flow::receiver<message>& port(product_selector const& input_product);
 
     join_registration index_ports();
@@ -57,7 +58,7 @@ namespace phlex::detail {
     std::vector<std::string> predicates_;
     std::reference_wrapper<tbb::flow::graph> graph_;
     product_selectors input_products_;
-    std::vector<phlex::experimental::identifier> layers_;
+    std::vector<phlex::experimental::layer_path> layers_;
     // Configured during router finalization, before execution; unset leaves name-only filtering.
     std::vector<std::optional<std::unordered_set<std::size_t>>> accepted_cells_;
     std::vector<std::unique_ptr<layer_check_node_t>> layer_checkers_;

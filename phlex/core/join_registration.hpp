@@ -3,6 +3,7 @@
 
 #include "phlex/core/message.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/layer_path.hpp"
 
 #include <gsl/pointers>
 #include <oneapi/tbb/flow_graph.h>
@@ -17,7 +18,7 @@ namespace phlex::detail {
   // Required non-owning receivers for one product repeater or fold accumulator.
   // The layer identifies storage and invocation-index projection, not an independent count.
   struct join_participant {
-    phlex::experimental::identifier layer;
+    phlex::experimental::layer_path layer;
     gsl::not_null<tbb::flow::receiver<index_message>*> index_port;
     gsl::not_null<tbb::flow::receiver<indexed_end_token>*> completion_port;
     // Receives the hashes of the cell paths whose products this participant accepts. The router
@@ -32,7 +33,7 @@ namespace phlex::detail {
   // Product inputs drive invocations; all participants constrain their ancestry.
   // Empty participants mean that no router registration is needed.
   struct join_registration {
-    std::vector<phlex::experimental::identifier> input_layers;
+    std::vector<phlex::experimental::layer_path> input_layers;
     std::vector<join_participant> participants;
   };
 }

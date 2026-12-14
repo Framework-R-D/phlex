@@ -57,19 +57,19 @@ namespace phlex::detail {
       return paths;
     }
 
-    bool matches_input_chain(layer_path const& path, std::vector<identifier> const& input_layers)
+    bool matches_input_chain(layer_path const& path, std::vector<layer_path> const& input_layers)
     {
       Expects(not input_layers.empty());
 
       // At least one of the input layers must equal the path's last component.
-      if (std::ranges::none_of(input_layers,
-                               [&path](auto const& input) { return path.ends_with(input); })) {
+      if (std::ranges::none_of(
+            input_layers, [&path](auto const& input) { return path.ends_with(input.leaf()); })) {
         return false;
       }
 
       // Check that all input layers are present in the path.
-      return std::ranges::all_of(input_layers,
-                                 [&path](auto const& input) { return path.contains(input); });
+      return std::ranges::all_of(
+        input_layers, [&path](auto const& input) { return path.contains(input.leaf()); });
     }
 
     // Routing projects an invocation to its nearest strict ancestor with the participant's layer
@@ -106,7 +106,7 @@ namespace phlex::detail {
       std::vector<std::size_t> const* counting_layer_hashes_at(layer_path const& path) const;
 
     private:
-      identifier layer_;
+      layer_path layer_;
       index_set_node broadcaster_;
       tbb::flow::receiver<indexed_end_token>* completion_port_;
       tbb::flow::receiver<index_message>* partition_port_;
@@ -125,12 +125,12 @@ namespace phlex::detail {
 
     void multilayer_slot::put_message(data_cell_index_ptr const& index, std::size_t message_id)
     {
-      if (layer_ == index->layer_name()) {
+      if (layer_.leaf() == index->layer_name()) {
         broadcaster_.try_put({.index = index, .msg_id = message_id, .cache = false});
         return;
       }
 
-      broadcaster_.try_put({.index = index->parent(layer_), .msg_id = message_id});
+      broadcaster_.try_put({.index = index->parent(layer_.leaf()), .msg_id = message_id});
     }
 
     void multilayer_slot::add_storage_path(std::size_t const storage_hash,
@@ -339,7 +339,7 @@ namespace phlex::detail {
       for (auto const& path : sorted_layer_paths_) {
         if (matches_input_chain(path, registration.input_layers) and
             std::ranges::all_of(registration.participants, [&path](auto const& participant) {
-              return path.contains(participant.layer);
+              return path.contains(participant.layer.leaf());
             })) {
           node_slots.invocation_paths.push_back(path);
         }
@@ -348,9 +348,9 @@ namespace phlex::detail {
       for (auto const& participant : registration.participants) {
         bool const pass_through =
           std::ranges::any_of(node_slots.invocation_paths,
-                              [&](auto const& p) { return p.ends_with(participant.layer); });
+                              [&](auto const& p) { return p.ends_with(participant.layer.leaf()); });
         bool const cached = std::ranges::any_of(node_slots.invocation_paths, [&](auto const& p) {
-          return not p.ends_with(participant.layer);
+          return not p.ends_with(participant.layer.leaf());
         });
         // A repeater's caching mode is fixed, even when the same layer name occurs on
         // multiple branches. Do not register a domain requiring both modes for one slot.
@@ -367,7 +367,7 @@ namespace phlex::detail {
             "Fold '{}' partition layer '{}' is not a strict ancestor of any eligible invocation "
             "path for input layers [{}].",
             node_name,
-            participant.layer,
+            participant.layer.leaf(),
             fmt::join(registration.input_layers, ", ")));
         }
         auto slot = std::make_shared<internal::multilayer_slot>(g, participant);
@@ -377,7 +377,7 @@ namespace phlex::detail {
             accepted_hashes.insert(path.hash());
             continue;
           }
-          auto const storage_hash = nearest_ancestor_ending_with(path, participant.layer).hash();
+          auto const storage_hash = nearest_ancestor_ending_with(path, participant.layer.leaf()).hash();
           // A cached storage path is a strict prefix of an invocation path, so it has a gate.
           assert(not is_lowest_layer_hash(storage_hash));
           slot->add_storage_path(storage_hash, path.hash());
@@ -387,7 +387,7 @@ namespace phlex::detail {
         // whose mode remains unset until their first eligible index arrives.
         if (participant.accept_cells and
             std::ranges::any_of(sorted_layer_paths_, [&](auto const& p) {
-              return p.ends_with(participant.layer) and not accepted_hashes.contains(p.hash());
+              return p.ends_with(participant.layer.leaf()) and not accepted_hashes.contains(p.hash());
             })) {
           participant.accept_cells(std::move(accepted_hashes));
         }
