@@ -978,6 +978,12 @@ namespace {
     }
 
     // set concurrency, or the Python default of serial if not set
+    // As of writing, `py_concurrency_default` is a negative number (ie. -1),
+    // so clang-tidy complains about a redundant expression. However, the whole
+    // point of having a constant is that it may change and it may do so in a
+    // way that makes it non-redundant (eg. to 0, with `unlimited` to INT_MAX),
+    // so silence the "warning" and leave the expression in-place.
+    // NOLINTNEXTLINE(misc-redundant-expression)
     if (nconcurrency < 0 || nconcurrency == py_concurrency_default ||
         nconcurrency == py_concurrency_serial) {
       nconcur = concurrency::serial;
