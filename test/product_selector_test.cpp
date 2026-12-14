@@ -39,22 +39,28 @@ TEST_CASE("Product name with data layer", "[data model]")
   CHECK(*label.creator == experimental::node_name{"creator"});
   CHECK(*label.layer == "event"_idq);
   CHECK(label.suffix == "product"_id);
+  experimental::product_specification const spec{
+    "one", "prod"_id, experimental::make_type_id<int>()};
+  experimental::identifier const event{"event"};
+  experimental::identifier const stage{"stage"};
+  // Matching creator, layer, suffix, and stage
+  CHECK(product_selector{.creator = "one", .layer = "event", .suffix = "prod", .stage = "stage"_id}
+          .match(spec, event, stage));
   // Mismatched creator
-  CHECK(!product_selector{.creator = "one", .layer = "event", .suffix = "prod"}.match(
-    product_selector{.creator = "two", .layer = "event", .suffix = "prod"}));
+  CHECK(!product_selector{.creator = "two", .layer = "event", .suffix = "prod"}.match(
+    spec, event, stage));
   // Missing creator matches any creator
-  CHECK(product_selector{.layer = "event", .suffix = "prod"}.match(
-    product_selector{.creator = "two", .layer = "event", .suffix = "prod"}));
+  CHECK(product_selector{.layer = "event", .suffix = "prod"}.match(spec, event, stage));
   // Mismatched layer
-  CHECK(!product_selector{.creator = "one", .layer = "event", .suffix = "prod"}.match(
-    product_selector{.creator = "one", .layer = "event1", .suffix = "prod"}));
+  CHECK(!product_selector{.creator = "one", .layer = "event1", .suffix = "prod"}.match(
+    spec, event, stage));
   // Mismatched suffix
-  CHECK(!product_selector{.creator = "one", .layer = "event", .suffix = "prod"}.match(
-    product_selector{.creator = "one", .layer = "event", .suffix = "prod1"}));
+  CHECK(!product_selector{.creator = "one", .layer = "event", .suffix = "prod1"}.match(
+    spec, event, stage));
   // Mismatched stage
-  CHECK(!product_selector{.creator = "one", .layer = "event", .suffix = "prod", .stage = "stage"_id}
-           .match(product_selector{
-             .creator = "one", .layer = "event", .suffix = "prod", .stage = "stage1"_id}));
+  CHECK(
+    !product_selector{.creator = "one", .layer = "event", .suffix = "prod", .stage = "stage1"_id}
+       .match(spec, event, stage));
   // Here for no reason other than to satisfy codecov
   CHECK(label == label);
   CHECK((label <=> label) == std::strong_ordering::equal);
@@ -128,44 +134,5 @@ TEST_CASE("Selectors match product specifications by creator, suffix, and type",
   {
     CHECK(product_selector{.type = make_type_id<int>()}.match(unqualified));
     CHECK_FALSE(product_selector{.type = make_type_id<double>()}.match(unqualified));
-  }
-}
-
-TEST_CASE("Selectors match other selectors by creator", "[data model]")
-{
-  product_selector const omitted{.layer = "event", .suffix = "hits"};
-  product_selector const reco{.creator = "reco", .layer = "event", .suffix = "hits"};
-  product_selector const find_hits{.creator = "find_hits", .layer = "event", .suffix = "hits"};
-  product_selector const reco_hits{.creator = "reco:find_hits", .layer = "event", .suffix = "hits"};
-  product_selector const other_hits{
-    .creator = "other:find_hits", .layer = "event", .suffix = "hits"};
-  product_selector const other_reco{.creator = "other:reco", .layer = "event", .suffix = "hits"};
-  product_selector const reco_other{.creator = "reco:other", .layer = "event", .suffix = "hits"};
-
-  SECTION("An omitted creator matches any supplied creator, but not the reverse")
-  {
-    CHECK(omitted.match(omitted));
-    CHECK(omitted.match(reco));
-    CHECK(omitted.match(reco_hits));
-    CHECK_FALSE(reco.match(omitted));
-    CHECK_FALSE(reco_hits.match(omitted));
-  }
-  SECTION("Supplied creators match if and only if their full node names are equal")
-  {
-    CHECK(reco.match(reco));
-    CHECK(reco_hits.match(reco_hits));
-    CHECK_FALSE(reco.match(reco_hits));
-    CHECK_FALSE(reco_hits.match(reco));
-    CHECK_FALSE(find_hits.match(reco_hits));
-    CHECK_FALSE(reco_hits.match(find_hits));
-    CHECK_FALSE(reco_hits.match(other_hits));
-    CHECK_FALSE(other_hits.match(reco_hits));
-  }
-  SECTION("Overlapping plugin labels and algorithm names do not match across forms")
-  {
-    CHECK_FALSE(reco.match(other_reco));
-    CHECK_FALSE(other_reco.match(reco));
-    CHECK_FALSE(reco_other.match(other_reco));
-    CHECK_FALSE(other_reco.match(reco_other));
   }
 }

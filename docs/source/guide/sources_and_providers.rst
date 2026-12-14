@@ -51,15 +51,15 @@ It derives from ``phlex::source`` and is registered with
 
    class tracks_source : public phlex::source {
    public:
-     tracks_source(std::string file, std::string stage) :
+     tracks_source(std::string file, phlex::experimental::identifier stage) :
        file_{std::move(file)}, stage_{std::move(stage)} {}
 
      phlex::provider_bundles create_providers(phlex::product_selector const& selector) override
      {
        using namespace phlex::experimental;
-       std::string const layer = "event";
+       identifier const layer{"event"};
        product_specification spec{"reader", "tracks", make_type_id<std::vector<Track>>()};
-       if (not selector.match(spec, identifier{layer}, identifier{stage_})) {
+       if (not selector.match(spec, layer, stage_)) {
          return {};
        }
        return {{.provider_function = [this](phlex::data_cell_index const& id) {
@@ -74,14 +74,14 @@ It derives from ``phlex::source`` and is registered with
    private:
      std::vector<Track> read_tracks(std::size_t event) const;
      std::string file_;
-     std::string stage_;
+     phlex::experimental::identifier stage_;
    };
 
    PHLEX_REGISTER_SOURCE(s, config)
    {
      s.add_source<tracks_source>(config.get<std::string>("module_label"),
                                  config.get<std::string>("file"),
-                                 config.get<std::string>("stage"));
+                                 config.get<phlex::experimental::identifier>("stage"));
    }
 
 The arguments after the name in ``add_source<T>(name, args...)`` are

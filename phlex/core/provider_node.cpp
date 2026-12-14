@@ -1,6 +1,7 @@
 #include "phlex/core/provider_node.hpp"
 
 #include "phlex/core/message.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"
 
@@ -14,14 +15,16 @@
 #include <utility>
 
 namespace phlex::detail {
-  provider_node::provider_node(tbb::flow::graph& g, provider_bundle bundle) :
-    provider_node{bundle.spec.creator(), // copied before the spec is moved below
+  provider_node::provider_node(tbb::flow::graph& g,
+                               phlex::experimental::node_name algo_name,
+                               provider_bundle bundle) :
+    provider_node{std::move(algo_name),
                   bundle.max_concurrency.value,
                   g,
                   std::move(bundle.provider_function),
-                  std::move(bundle.spec), // safe: brace-init arguments are evaluated left-to-right
-                  phlex::experimental::identifier{bundle.layer},
-                  phlex::experimental::identifier{bundle.stage}}
+                  std::move(bundle.spec),
+                  std::move(bundle.layer),
+                  std::move(bundle.stage)}
   {
   }
 

@@ -101,9 +101,9 @@ namespace phlex::detail {
         // TODO: Eventually, make it impossible to create a stage named "CURRENT"
         // so that we can remove this check.
         auto implicit_providers = src->create_providers(input_product);
-        auto const first_from_source = result.size();
+        auto const already_checked_candidates = result.size();
         for (auto& provider : implicit_providers) {
-          if (provider.stage == "CURRENT") {
+          if (provider.stage == "CURRENT"_idq) {
             throw std::runtime_error(fmt::format(
               "Implicit provider for product '{}' has stage 'CURRENT', which is reserved.\nThe "
               "implicit provider must provide a stage that is not 'CURRENT'.",
@@ -115,9 +115,7 @@ namespace phlex::detail {
               source_name,
               provider.spec.to_string()));
           }
-          if (!input_product.match(provider.spec,
-                                   experimental::identifier{provider.layer},
-                                   experimental::identifier{provider.stage})) {
+          if (!input_product.match(provider.spec, provider.layer, provider.stage)) {
             throw std::runtime_error(fmt::format(
               "Source '{}' returned an implicit provider for '{}' (layer: {}, stage: {}) that "
               "does not match {}",
@@ -137,7 +135,7 @@ namespace phlex::detail {
               input_product.type.exact_name(),
               provider.spec.type().exact_name()));
           }
-          auto previous = result | std::views::drop(first_from_source);
+          auto previous = result | std::views::drop(already_checked_candidates);
           if (std::ranges::any_of(previous, [&provider](implicit_candidate const& c) {
                 return c.bundle.layer == provider.layer && c.bundle.stage == provider.stage &&
                        c.bundle.spec == provider.spec &&
@@ -206,8 +204,7 @@ namespace phlex::detail {
     {
       for (auto const& [selected_source, provider, concurrency] : selected_providers) {
         if (selected_source != source_name || provider->output_product() != bundle.spec ||
-            provider->layer() != experimental::identifier{bundle.layer} ||
-            provider->stage() != experimental::identifier{bundle.stage}) {
+            provider->layer() != bundle.layer || provider->stage() != bundle.stage) {
           continue;
         }
         auto const& selected_type = provider->output_product().type();
@@ -249,11 +246,11 @@ namespace phlex::detail {
       std::size_t next_provider_id = 0;
       for (auto const& [node_name, ports] : head_ports) {
         for (auto const& [input_product, port] : ports) {
-          auto query = input_product;
-          if (query.stage == "CURRENT"_idq) {
-            query.stage = stage;
+          auto selector = input_product;
+          if (selector.stage == "CURRENT"_idq) {
+            selector.stage = stage;
           }
-          auto bundles = find_matching_implicit_providers(sources, query);
+          auto bundles = find_matching_implicit_providers(sources, selector);
           if (bundles.empty()) {
             unconsumed_head_ports[node_name].push_back(
               {.input_product = input_product, .port = port});
@@ -282,13 +279,9 @@ namespace phlex::detail {
           while (providers.get(provider_name)) {
             provider_name = fmt::format("implicit_provider_{}", next_provider_id++);
           }
-          auto node = std::make_unique<provider_node>(experimental::node_name{provider_name},
-                                                      bundle.max_concurrency.value,
-                                                      g,
-                                                      std::move(bundle.provider_function),
-                                                      std::move(bundle.spec),
-                                                      experimental::identifier{bundle.layer},
-                                                      experimental::identifier{bundle.stage});
+          auto const max_concurrency = bundle.max_concurrency.value;
+          auto node = std::make_unique<provider_node>(
+            g, experimental::node_name{provider_name}, std::move(bundle));
           auto it =
             provider_input_ports.try_emplace(provider_name, input_product, node->input_port())
               .first;
@@ -297,9 +290,8 @@ namespace phlex::detail {
             it->second.input_product.layer = node->layer();
           }
           make_edge(node->output_port(), *port);
-          selected_providers.push_back({.source_name = source_name,
-                                        .node = node.get(),
-                                        .concurrency = bundle.max_concurrency.value});
+          selected_providers.push_back(
+            {.source_name = source_name, .node = node.get(), .concurrency = max_concurrency});
           providers.try_emplace(provider_name, std::move(node));
         }
       }

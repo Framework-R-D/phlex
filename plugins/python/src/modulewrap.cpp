@@ -4,6 +4,7 @@
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
+#include "phlex/module.hpp"
 #include "wrap.hpp"
 
 #include <fmt/format.h>
@@ -1194,7 +1195,8 @@ namespace {
                                             product_selector const& selector)
   {
     std::string const suffix = converted_suffix(selector);
-    return {.creator = mod->ph_module->make_node_name(input_converter_name(name, index)),
+    return {.creator = phlex::detail::internal::make_node_name(*mod->ph_module,
+                                                               input_converter_name(name, index)),
             .layer = selector.layer,
             .suffix = suffix_t(suffix)};
   }
@@ -1233,9 +1235,10 @@ namespace {
     // Only a single output is supported until typed tuple conversion is implemented.
     std::string const pyname = "py_" + name;
     std::string const pyoutput = output_suffix.empty() ? "py" : output_suffix + "_py";
-    auto output_selector = product_selector{.creator = mod->ph_module->make_node_name(pyname),
-                                            .layer = std::move(output_layer),
-                                            .suffix = suffix_t(pyoutput)};
+    auto output_selector =
+      product_selector{.creator = phlex::detail::internal::make_node_name(*mod->ph_module, pyname),
+                       .layer = std::move(output_layer),
+                       .suffix = suffix_t(pyoutput)};
 
     auto register_n_args = [&]<std::size_t... Is>(std::index_sequence<Is...>) {
       constexpr std::size_t n = sizeof...(Is);

@@ -122,12 +122,11 @@ namespace {
           return this->read_product_from_form(actual_creator_, name, id, product_type);
         };
 
-        bundles.push_back(
-          phlex::provider_bundle{.provider_function = provider_func,
-                                 .max_concurrency = phlex::concurrency::serial,
-                                 .spec = std::move(spec),
-                                 .layer = std::string(selector_layer.trans_get_string()),
-                                 .stage = stage_});
+        bundles.push_back(phlex::provider_bundle{.provider_function = provider_func,
+                                                 .max_concurrency = phlex::concurrency::serial,
+                                                 .spec = std::move(spec),
+                                                 .layer = selector_layer,
+                                                 .stage = product_stage});
       }
 
       return bundles;

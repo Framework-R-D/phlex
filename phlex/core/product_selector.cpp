@@ -13,28 +13,6 @@
 #include <tuple>
 
 namespace phlex {
-  // Check that all products selected by /other/ would satisfy this query
-  bool product_selector::match(product_selector const& other) const
-  {
-    if (creator && creator != other.creator) {
-      return false;
-    }
-    if (layer && layer != other.layer) {
-      return false;
-    }
-    if (suffix && suffix != other.suffix) {
-      return false;
-    }
-    if (stage && stage != other.stage) {
-      return false;
-    }
-    // Special case. If other has an unset type_id, ignore this in case it just hasn't been set yet
-    if (type.valid() && other.type.valid() && type != other.type) {
-      return false;
-    }
-    return true;
-  }
-
   // Check if a product_specification satisfies this query
   bool product_selector::match(experimental::product_specification const& spec) const
   {

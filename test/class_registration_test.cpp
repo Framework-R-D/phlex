@@ -6,6 +6,7 @@
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
+#include "phlex/module.hpp"
 
 #include <boost/json/object.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -186,7 +187,8 @@ TEST_CASE("Reuse bound glue object for multiple transforms", "[programming model
   CHECK(g.execution_count("second_transform") == 1);
 }
 
-TEST_CASE("Module proxy qualifies algorithm names with its plugin label", "[programming model]")
+TEST_CASE("Internal helper qualifies algorithm names with module proxy plugin label",
+          "[programming model]")
 {
   boost::json::object raw_config;
   raw_config["module_label"] = "reco";
@@ -196,6 +198,8 @@ TEST_CASE("Module proxy qualifies algorithm names with its plugin label", "[prog
   auto const proxy = g.module_proxy(config);
   auto const bound = proxy.make<test_struct>();
 
-  CHECK(proxy.make_node_name("find_hits") == experimental::node_name{"reco:find_hits"});
-  CHECK(bound.make_node_name("find_hits") == experimental::node_name{"reco:find_hits"});
+  CHECK(phlex::detail::internal::make_node_name(proxy, "find_hits") ==
+        experimental::node_name{"reco:find_hits"});
+  CHECK(phlex::detail::internal::make_node_name(bound, "find_hits") ==
+        experimental::node_name{"reco:find_hits"});
 }

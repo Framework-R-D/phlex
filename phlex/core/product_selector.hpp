@@ -80,9 +80,6 @@ namespace phlex {
     /// Product type; set by the framework from the algorithm's parameter type.
     experimental::type_id type;
 
-    // Check that all products selected by /other/ would satisfy this query
-    bool match(product_selector const& other) const;
-
     // Check if a product_specification satisfies this query
     bool match(experimental::product_specification const& spec) const;
 

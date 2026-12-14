@@ -59,9 +59,6 @@ namespace phlex::detail {
                 resource_catalog& resources)
       requires(not is_bound_object<T>);
 
-    /// @brief Qualifies @p name with this proxy's configured plugin label, if any.
-    phlex::experimental::node_name make_node_name(std::string_view name) const;
-
     /// @brief Binds a user algorithm object of type @p U to this proxy.
     ///
     /// Constructs an instance of @p U forwarding @p args to its constructor.
@@ -150,6 +147,9 @@ namespace phlex::detail {
                 concurrency c = concurrency::serial) const;
 
   protected:
+    /// @brief Qualifies @p name with this proxy's configured plugin label, if any.
+    phlex::experimental::node_name make_node_name(std::string_view name) const;
+
     template <template <typename> typename Proxy, typename U, typename... Args>
     Proxy<U> bind_to(Args&&... args) const
       requires(not is_bound_object<T>);

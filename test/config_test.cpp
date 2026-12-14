@@ -80,8 +80,8 @@ TEST_CASE("Retrieve product_selector", "[config]")
   configuration const config{underlying_config};
 
   auto input_query = config.get<product_selector>("input");
-  CHECK(input_query.match(
-    product_selector{.creator = "tracks_alg", .layer = "job", .suffix = "tracks"}));
+  CHECK(input_query ==
+        product_selector{.creator = "tracks_alg", .layer = "job", .suffix = "tracks"});
   auto unconstrained_query = config.get<product_selector>("unconstrained");
   CHECK_FALSE(unconstrained_query.creator);
   CHECK_FALSE(unconstrained_query.layer);

@@ -62,12 +62,12 @@ namespace {
     {
       using namespace experimental;
       provider_bundles bundles;
-      std::string const layer = "spill";
-      std::string const stage = "previous_process";
+      identifier const layer{"spill"};
+      identifier const stage{"previous_process"};
       experimental::product_specification spec{
         "vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
 
-      if (selector.match(spec, identifier{layer}, identifier{stage})) {
+      if (selector.match(spec, layer, stage)) {
         bundles.push_back(provider_bundle{.provider_function = give_me_vertices_erased,
                                           .max_concurrency = concurrency::unlimited,
                                           .spec = std::move(spec),
@@ -77,7 +77,7 @@ namespace {
 
       experimental::product_specification int_spec{
         "vertices_maker", "num_happy_vertices", experimental::make_type_id<int>()};
-      if (selector.match(int_spec, identifier{layer}, identifier{stage})) {
+      if (selector.match(int_spec, layer, stage)) {
         bundles.push_back(provider_bundle{.provider_function = give_me_count_erased,
                                           .max_concurrency = concurrency::unlimited,
                                           .spec = std::move(int_spec),
@@ -226,12 +226,12 @@ namespace {
     {
       using namespace experimental;
       provider_bundles bundles;
-      std::string const layer = "spill";
-      std::string const stage = "previous_process";
+      identifier const layer{"spill"};
+      identifier const stage{"previous_process"};
 
       for (auto const* suffix : {"happy_vertices", "other_vertices"}) {
         product_specification spec{"vertices_maker", suffix, make_type_id<vertex_collection>()};
-        if (selector.match(spec, identifier{layer}, identifier{stage})) {
+        if (selector.match(spec, layer, stage)) {
           bundles.push_back(provider_bundle{.provider_function = give_me_vertices_erased,
                                             .max_concurrency = concurrency::unlimited,
                                             .spec = std::move(spec),
@@ -249,11 +249,11 @@ namespace {
     {
       using namespace experimental;
       provider_bundles bundles;
-      std::string const layer = "spill";
-      std::string const stage = "previous_process";
+      identifier const layer{"spill"};
+      identifier const stage{"previous_process"};
 
       product_specification vertices_spec{"vertices_maker", "", make_type_id<vertex_collection>()};
-      if (selector.match(vertices_spec, identifier{layer}, identifier{stage})) {
+      if (selector.match(vertices_spec, layer, stage)) {
         bundles.push_back(provider_bundle{.provider_function = give_me_vertices_erased,
                                           .max_concurrency = concurrency::unlimited,
                                           .spec = std::move(vertices_spec),
@@ -262,7 +262,7 @@ namespace {
       }
 
       product_specification count_spec{"vertices_maker", "", make_type_id<int>()};
-      if (selector.match(count_spec, identifier{layer}, identifier{stage})) {
+      if (selector.match(count_spec, layer, stage)) {
         bundles.push_back(provider_bundle{.provider_function = give_me_count_erased,
                                           .max_concurrency = concurrency::unlimited,
                                           .spec = std::move(count_spec),
@@ -297,8 +297,8 @@ namespace {
     {
       using namespace experimental;
       provider_bundles bundles;
-      std::string const layer = "spill";
-      std::string const stage = "previous_process";
+      identifier const layer{"spill"};
+      identifier const stage{"previous_process"};
 
       auto give_tracks = [](data_cell_index const& id) {
         return product_for(non_aggregate_tracks{id.number() + 3u});
@@ -308,7 +308,7 @@ namespace {
       };
 
       product_specification tracks_spec{"vertices_maker", "", make_type_id<non_aggregate_tracks>()};
-      if (selector.match(tracks_spec, identifier{layer}, identifier{stage}) &&
+      if (selector.match(tracks_spec, layer, stage) &&
           (!selector.type.has_exact_type() || selector.type.exact_compare(tracks_spec.type()))) {
         bundles.push_back(provider_bundle{.provider_function = give_tracks,
                                           .max_concurrency = concurrency::unlimited,
@@ -319,7 +319,7 @@ namespace {
 
       product_specification clusters_spec{
         "vertices_maker", "", make_type_id<non_aggregate_clusters>()};
-      if (selector.match(clusters_spec, identifier{layer}, identifier{stage}) &&
+      if (selector.match(clusters_spec, layer, stage) &&
           (!selector.type.has_exact_type() || selector.type.exact_compare(clusters_spec.type()))) {
         bundles.push_back(provider_bundle{.provider_function = give_clusters,
                                           .max_concurrency = concurrency::unlimited,
@@ -332,7 +332,7 @@ namespace {
   };
 }
 
-TEST_CASE("Provider nodes take their name from the advertised product creator")
+TEST_CASE("Provider nodes preserve the supplied execution name and advertised product creator")
 {
   tbb::flow::graph graph;
   experimental::product_specification const spec{
@@ -343,8 +343,9 @@ TEST_CASE("Provider nodes take their name from the advertised product creator")
                                .layer = "spill",
                                .stage = "previous_process"};
 
-  detail::provider_node const node{graph, bundle};
-  CHECK(node.name() == spec.creator());
+  experimental::node_name const exec_name{"implicit_provider_0"};
+  detail::provider_node const node{graph, exec_name, bundle};
+  CHECK(node.name() == exec_name);
   CHECK(node.output_product() == spec);
 }
 

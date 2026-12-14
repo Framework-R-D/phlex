@@ -11,6 +11,7 @@
 #include "phlex/core/provider_node.hpp"
 #include "phlex/core/source.hpp"
 #include "phlex/model/data_cell_index.hpp"
+#include "phlex/model/identifier.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/model/type_id.hpp"
@@ -57,12 +58,12 @@ namespace {
     {
       using namespace experimental;
       provider_bundles bundles;
-      std::string const layer = "spill";
-      std::string const stage = "previous_process";
+      identifier const layer{"spill"};
+      identifier const stage{"previous_process"};
       experimental::product_specification spec{
         "provide_name", "", experimental::make_type_id<std::string>()};
 
-      if (selector.match(spec, identifier{layer}, identifier{stage})) {
+      if (selector.match(spec, layer, stage)) {
         bundles.push_back(provider_bundle{.provider_function = give_me_a_name,
                                           .max_concurrency = concurrency::unlimited,
                                           .spec = std::move(spec),
