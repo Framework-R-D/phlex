@@ -29,8 +29,8 @@ A plugin with a ``PHLEX_REGISTER_PROVIDERS`` entry point (from
        .output_product("input", "i", phlex::experimental::identifier{layer});
    }
 
-``output_product(creator, suffix, layer, stage)`` sets the product creator and
-identity of the delivered product (independent of the provider node's own name
+``output_product(creator, suffix, layer, stage)`` sets the identity of the
+delivered product (independent of the provider node's own name
 ``"provide_i"``): algorithms select it with ``.creator = "input"`` and
 ``.suffix = "i"`` in that layer.
 ``stage`` defaults to the job's stage.
@@ -98,11 +98,12 @@ How ``create_providers`` is called
 While building the graph, Phlex collects every algorithm input that no
 algorithm and no explicit provider creates.
 For each such input, it calls ``create_providers()`` on every source,
-passing the input's product selector, independently of earlier lookups.
+passing that input's product selector regardless of what providers earlier
+inputs resolved to.
 A source returns a ``provider_bundle`` for each product it can supply that
 matches the selector, or an empty vector.
-After a unique match is resolved, inputs can share a provider if they select
-the same source, creator, suffix, layer, stage, and exact C++ type.
+Phlex may share providers among inputs that select the same source, creator,
+suffix, layer, stage, and exact C++ type.
 Repeated queries must be safe and consistent: for the same product, the
 callables must behave equivalently for a given cell and use the same
 concurrency limit.
@@ -114,8 +115,9 @@ concurrency limit.
   Converting an unset ``selector.layer`` to an identifier throws
   ``std::logic_error``.
 - At most one bundle may match a selector across all sources; otherwise
-  graph construction fails. Duplicate bundles from one source are an error,
-  and matching metadata from different sources is still ambiguous.
+  graph construction fails with an error. Duplicate bundles from one source,
+  or bundles with indistinguishable product metadata from different sources,
+  also cause graph construction to fail.
 - Each bundle must satisfy the selector and advertise an exact C++ type.
   When the input's exact type is known, the bundle must agree with it.
 - A source may supply multiple products with the same creator.

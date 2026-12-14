@@ -30,18 +30,17 @@ Fields
 ``creator``
    Matches the entire product creator (a node name of the form
    ``algorithm_name`` or ``plugin_label:algorithm_name``) exactly.
-   A computational node registered with algorithm name ``find_seeds`` by the
-   plugin labeled ``finder`` creates products with creator
-   ``finder:find_seeds``; neither ``finder`` nor ``find_seeds`` matches that
-   qualified node name.
-   An unqualified creator such as ``find_seeds`` matches only that whole
-   unqualified node name, even when it is also the algorithm-name component
-   of a qualified node name.
+   An algorithm registered with algorithm name ``find_seeds`` by the plugin
+   labeled ``finder`` creates products whose creator is the plugin-qualified
+   node name ``finder:find_seeds``; neither ``finder`` nor ``find_seeds``
+   matches that qualified node name.
+   An unqualified creator such as ``find_seeds`` matches only node names that
+   have no plugin label (i.e., unqualified node names), even when
+   ``find_seeds`` might be the algorithm-name component of a plugin-qualified
+   node name like ``finder:find_seeds``.
    For products supplied by explicit providers and sources, use the entire
    product creator declared for the product by the provider or source.
    Omitting ``creator`` matches any creator.
-   The same whole-name rule applies when matching one selector against
-   another: a specified creator in the query must equal the other's creator.
 
 ``layer``
    The data layer of the product.

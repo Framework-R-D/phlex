@@ -70,6 +70,9 @@ name. Returning ``"CURRENT"`` in a bundle is an error.
    creates products, such as an event generator, can take the stage name from
    its own configuration. A selector may omit its stage or name another stage,
    so it is not a reliable way to determine the job's stage.
+   Whether sources should support the ``"CURRENT"`` stage name is under
+   discussion in
+   `issue #1122 <https://github.com/Framework-R-D/phlex/issues/1122>`_.
 
 Selecting products by stage
 ---------------------------

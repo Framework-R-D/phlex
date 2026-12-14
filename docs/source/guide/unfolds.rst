@@ -53,7 +53,7 @@ which creates it:
        .output_product_suffixes("squared");
    }
 
-Here the plugin containing the unfold is configured with the label
+Here the plugin that registers ``split`` is configured with the label
 ``splitter``.
 
 For each parent data cell, Phlex:
