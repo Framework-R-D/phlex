@@ -18,19 +18,6 @@ using namespace phlex;
 
 namespace {
   bool initialize();
-
-  class scoped_module_invalidation {
-  public:
-    explicit scoped_module_invalidation(PyObject* pymod) noexcept : pymod_{pymod} {}
-    ~scoped_module_invalidation() noexcept { invalidate_module(pymod_); }
-    scoped_module_invalidation(scoped_module_invalidation const&) = delete;
-    scoped_module_invalidation& operator=(scoped_module_invalidation const&) = delete;
-    scoped_module_invalidation(scoped_module_invalidation&&) = delete;
-    scoped_module_invalidation& operator=(scoped_module_invalidation&&) = delete;
-
-  private:
-    PyObject* pymod_;
-  };
 } // namespace
 
 // the expansion of registration macros within the same file would lead to
@@ -80,17 +67,22 @@ namespace pymodule_register_algorithms {
     py_gilraii const g;
 
     auto modname = config.get<std::string>("py");
-    if (py_owned const mod{PyImport_ImportModule(modname.c_str())}) {
+    PyObject* mod = PyImport_ImportModule(modname.c_str());
+    if (mod) {
       // register algorithms using conventional callback
-      if (py_owned const reg{PyObject_GetAttrString(mod.get(), "PHLEX_REGISTER_ALGORITHMS")}) {
-        if (py_owned const pym{wrap_module(m)}) {
-          scoped_module_invalidation const invalidate{pym.get()};
-          if (py_owned const pyconfig{wrap_configuration(config)}) {
-            py_owned const res{
-              PyObject_CallFunctionObjArgs(reg.get(), pym.get(), pyconfig.get(), nullptr)};
-          }
+      PyObject* reg = PyObject_GetAttrString(mod, "PHLEX_REGISTER_ALGORITHMS");
+      if (reg) {
+        PyObject* pym = wrap_module(m);
+        PyObject* pyconfig = wrap_configuration(config);
+        if (pym && pyconfig) {
+          PyObject* res = PyObject_CallFunctionObjArgs(reg, pym, pyconfig, nullptr);
+          Py_XDECREF(res);
         }
+        Py_XDECREF(pyconfig);
+        Py_XDECREF(pym);
+        Py_DECREF(reg);
       }
+      Py_DECREF(mod);
     }
 
     if (PyErr_Occurred()) {
