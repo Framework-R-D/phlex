@@ -1,7 +1,7 @@
 #include "phlex/core/detail/repeater_node.hpp"
 
 #include "phlex/core/message.hpp"
-#include "phlex/model/identifier.hpp"
+#include "phlex/model/layer_path.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/utilities/signed_size.hpp"
 
@@ -19,7 +19,7 @@ namespace phlex::detail::internal {
 
   repeater_node::repeater_node(tbb::flow::graph& g,
                                phlex::experimental::node_name node_name,
-                               phlex::experimental::identifier layer_name) :
+                               phlex::experimental::layer_path layer_name) :
     base_t{g},
     indexer_{g},
     repeater_{g,
