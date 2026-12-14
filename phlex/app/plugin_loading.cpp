@@ -177,8 +177,8 @@ namespace phlex::detail {
       try {
         auto bundle = g.registration_bundle(config);
         bundle.resources.add_serialized<phlex::detail::gil_resource>();
-      } catch (std::runtime_error const&) {
-        // ignored: resource already registered
+      } catch (std::runtime_error const&) { // NOLINT(bugprone-empty-catch)
+        // ignored: resource already registered, not an error
       }
     }
     creator(g.module_proxy(config), config);
