@@ -12,6 +12,8 @@ Except in rare circumstances, changes to the `phlex` repository are proposed and
 > - Both external contributors and framework developers are expected to abide by this contribution policy.
 > - Even if you are a contributor with merge privileges, your PR should be reviewed by someone else before being merged into the `main` branch.
 
+See the [repository rules](AGENTS.md#repository-rules) for Markdown prose style and for separating formatting-only changes from content changes in any language.
+
 ## Build and Test Verification
 
 [`scripts/verify.sh`](scripts/README.md#build-and-test-verification) can be used to build
