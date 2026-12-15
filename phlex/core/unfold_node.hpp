@@ -4,6 +4,7 @@
 #include "phlex/core/concepts.hpp"
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/declared_unfold.hpp"
+#include "phlex/core/detail/unfold_adapters.hpp"
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/input_arguments.hpp"
 #include "phlex/core/join_registration.hpp"
@@ -26,9 +27,7 @@
 #include <oneapi/tbb/flow_graph.h>
 
 #include <atomic>
-#include <concepts>
 #include <cstddef>
-#include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -42,38 +41,13 @@
 
 namespace phlex::detail {
 
-  // The callable_adapter class template exists to support predicate and unfold functions
-  // that may or may not take the object as the first argument.
-  template <typename Object, typename Callable>
-  class callable_adapter {
-  public:
-    callable_adapter(Object& obj, Callable const& callable) : obj_{obj}, callable_{callable} {}
-
-    template <typename... Args>
-    auto operator()(Args&&... args) const
-      requires(std::invocable<Callable const&, Object&, Args...> ||
-               std::invocable<Callable const&, Args...>)
-    {
-      if constexpr (std::invocable<Callable const&, Object&, Args...>) {
-        return std::invoke(callable_, obj_, std::forward<Args>(args)...);
-      } else {
-        return std::invoke(callable_, std::forward<Args>(args)...);
-      }
-    }
-
-  private:
-    // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members)
-    Object& obj_;
-    Callable const& callable_;
-    // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
-  };
-
   template <typename Object, typename Predicate, typename Unfold, typename... Resources>
   class unfold_node : public declared_unfold {
     using all_input_args = constructor_parameter_types<Object>;
     static constexpr std::size_t num_inputs = std::tuple_size_v<all_input_args>;
     using input_args = all_input_args;
-    static constexpr std::size_t num_outputs = number_output_objects<Unfold>;
+    using output_types = skip_first_type<return_type<Unfold>>;
+    static constexpr std::size_t num_outputs = std::tuple_size_v<output_types>;
     using function_t = std::decay_t<Unfold>;
     using builder = node_builder<messages_t<num_inputs>,
                                  multifunction_outputs<message, index_message, unfold_flush>,
@@ -97,9 +71,8 @@ namespace phlex::detail {
                       std::move(input_products),
                       g,
                       std::move(child_layer_name)},
-      output_{to_product_specifications(name(),
-                                        std::move(output_product_suffixes),
-                                        make_type_ids<skip_first_type<return_type<Unfold>>>())},
+      output_{to_product_specifications(
+        name(), std::move(output_product_suffixes), make_type_ids<output_types>())},
       join_{make_join_or_none<num_inputs>(g, name().to_string(), layers())},
       unfold_{builder::make(
         g,
@@ -169,21 +142,22 @@ namespace phlex::detail {
           return Object(std::get<Is>(input_).retrieve(std::get<Is>(messages))...);
         }
       }();
+      auto const keep_unfolding = predicate_adapter{obj, predicate};
+      auto const unfold_step = unfold_adapter{obj, unfold};
       std::size_t counter = 0;
       auto running_value = obj.initial_value();
-      while (callable_adapter{obj, predicate}(running_value)) {
+      while (keep_unfolding(running_value)) {
         products new_products{num_outputs};
         auto const new_id = unfolded_id->make_child(child_layer(), counter);
-        auto const adapter = callable_adapter{obj, unfold};
-        if constexpr (requires { adapter(running_value, *new_id, resource_tokens...); }) {
-          auto [next_value, prods] = adapter(running_value, *new_id, resource_tokens...);
-          new_products.add_all(output_, std::move(prods));
-          running_value = next_value;
-        } else {
-          auto [next_value, prods] = adapter(running_value, resource_tokens...);
-          new_products.add_all(output_, std::move(prods));
-          running_value = next_value;
-        }
+        auto [next_value, output_products] = [&]() {
+          if constexpr (requires { unfold_step(running_value, *new_id, resource_tokens...); }) {
+            return unfold_step(running_value, *new_id, resource_tokens...);
+          } else {
+            return unfold_step(running_value, resource_tokens...);
+          }
+        }();
+        new_products.add_all(output_, std::move(output_products));
+        running_value = next_value;
 
         auto child = g.make_child(counter++, std::move(new_products));
         auto const msg_id = msg_counter_.fetch_add(1);

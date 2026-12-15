@@ -36,9 +36,11 @@
 // Provides chrono literals used below but attributed to a transitive include by include-cleaner.
 #include <chrono> // IWYU pragma: keep
 #include <cstddef>
+#include <memory>
 #include <numeric>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -260,6 +262,129 @@ TEST_CASE("Multi-layer transform with one input from an unfold", "[graph]")
   // event 1: max_number=20, new_number in [0,19] -> 20 executions
   CHECK(g.execution_count("iota") == index_limit);
   CHECK(g.execution_count("add_max_and_new") == 30u);
+}
+
+TEST_CASE("Unfold stores each return slot after the cursor as a product", "[graph][unfold]")
+{
+  std::vector<unsigned int> numbers;
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("event", {.parent_layer = "job", .count = 1});
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(gen);
+  g.provide("provide_max_number", provide_max_number, concurrency::unlimited)
+    .output_product("input", "max_number", "event");
+
+  auto const register_unfold = [&g](auto generate) {
+    g.unfold<iota>("split", &iota::predicate, generate, concurrency::unlimited, "subevent")
+      .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "max_number"})
+      .output_product_suffixes("number");
+  };
+
+  SECTION("One scalar product")
+  {
+    g.observe(
+       "check_number",
+       [&numbers](handle<unsigned int> product) {
+         auto const i = product.data_cell_index().number();
+         CHECK(*product == i);
+         numbers.push_back(static_cast<unsigned int>(i));
+       },
+       concurrency::serial)
+      .input_family(product_selector{.creator = "split", .layer = "subevent", .suffix = "number"});
+
+    SECTION("Pair return")
+    {
+      register_unfold([](unsigned int i) { return std::pair{i + 1, i}; });
+    }
+    SECTION("Tuple return")
+    {
+      register_unfold([](unsigned int i) { return std::tuple{i + 1, i}; });
+    }
+  }
+  SECTION("One tuple-valued product")
+  {
+    g.observe(
+       "check_number",
+       [&numbers](handle<std::tuple<unsigned int, unsigned int>> product) {
+         auto const i = product.data_cell_index().number();
+         CHECK(std::get<0>(*product) == i);
+         CHECK(std::get<1>(*product) == i + 100);
+         numbers.push_back(static_cast<unsigned int>(i));
+       },
+       concurrency::serial)
+      .input_family(product_selector{.creator = "split", .layer = "subevent", .suffix = "number"});
+
+    SECTION("Pair return")
+    {
+      register_unfold([](unsigned int i) { return std::pair{i + 1, std::tuple{i, i + 100}}; });
+    }
+    SECTION("Tuple return")
+    {
+      register_unfold([](unsigned int i) { return std::tuple{i + 1, std::tuple{i, i + 100}}; });
+    }
+  }
+
+  g.execute();
+  CHECK(g.execution_count("split") == 1);
+  CHECK(g.execution_count("check_number") == 10);
+  std::ranges::sort(numbers);
+  CHECK(numbers == numbers_t{0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+}
+
+TEST_CASE("Unfold products are independently selectable by suffix", "[graph][unfold]")
+{
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("event", {.parent_layer = "job", .count = 1});
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(gen);
+  g.provide("provide_max_number", provide_max_number, concurrency::unlimited)
+    .output_product("input", "max_number", "event");
+
+  auto const register_unfold = [&g](auto generate) {
+    g.unfold<iota>("split", &iota::predicate, generate, concurrency::unlimited, "subevent")
+      .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "max_number"})
+      .output_product_suffixes("number", "offset", "owned");
+  };
+
+  SECTION("Generator without a child index")
+  {
+    register_unfold([](unsigned int i) {
+      return std::tuple{i + 1, i, i + 100, std::make_unique<unsigned int>(i + 200)};
+    });
+  }
+  SECTION("Generator with a child index")
+  {
+    register_unfold([](unsigned int i, data_cell_index const& index) {
+      return std::tuple{i + 1,
+                        static_cast<unsigned int>(index.number()),
+                        i + 100,
+                        std::make_unique<unsigned int>(i + 200)};
+    });
+  }
+
+  g.observe(
+     "check_number",
+     [](handle<unsigned int> number) { CHECK(*number == number.data_cell_index().number()); },
+     concurrency::serial)
+    .input_family(product_selector{.creator = "split", .layer = "subevent", .suffix = "number"});
+  g.observe(
+     "check_offset",
+     [](handle<unsigned int> offset) { CHECK(*offset == offset.data_cell_index().number() + 100); },
+     concurrency::serial)
+    .input_family(product_selector{.creator = "split", .layer = "subevent", .suffix = "offset"});
+  g.observe(
+     "check_owned",
+     [](handle<std::unique_ptr<unsigned int>> owned) {
+       REQUIRE(*owned);
+       CHECK(**owned == owned.data_cell_index().number() + 200);
+     },
+     concurrency::serial)
+    .input_family(product_selector{.creator = "split", .layer = "subevent", .suffix = "owned"});
+  g.execute();
+  CHECK(g.execution_count("split") == 1);
+  CHECK(g.execution_count("check_number") == 10);
+  CHECK(g.execution_count("check_offset") == 10);
+  CHECK(g.execution_count("check_owned") == 10);
 }
 
 TEST_CASE("Unfold deduplicates same-layer inputs for bookkeeping", "[graph]")

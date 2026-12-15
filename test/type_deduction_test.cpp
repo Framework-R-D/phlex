@@ -1,7 +1,9 @@
 #include "phlex/metaprogramming/type_deduction.hpp"
 
+#include <concepts>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 
 using namespace phlex::detail;
 
@@ -39,4 +41,15 @@ int main()
   static_assert(number_output_objects<decltype(only_void_param)> == 0);
   static_assert(number_output_objects<decltype(still_no_output)> == 0);
   static_assert(number_output_objects<decltype(two_output_objects)> == 2);
+
+  static_assert(std::same_as<skip_first_type<std::pair<int, double>>, std::tuple<double>>);
+  static_assert(std::same_as<skip_first_type<std::tuple<int, double>>, std::tuple<double>>);
+  static_assert(
+    std::same_as<skip_first_type<std::tuple<int, double, char>>, std::tuple<double, char>>);
+  static_assert(std::same_as<skip_first_type<std::pair<int, std::tuple<double, char>>>,
+                             std::tuple<std::tuple<double, char>>>);
+  static_assert(std::tuple_size_v<skip_first_type<std::pair<int, double>>> == 1);
+  static_assert(std::tuple_size_v<skip_first_type<std::tuple<int, double>>> == 1);
+  static_assert(std::tuple_size_v<skip_first_type<std::tuple<int, double, char>>> == 2);
+  static_assert(std::tuple_size_v<skip_first_type<std::pair<int, std::tuple<double, char>>>> == 1);
 }
