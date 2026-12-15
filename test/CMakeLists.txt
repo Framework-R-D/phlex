@@ -245,6 +245,7 @@ cet_test(
   layer_generator_internal
 )
 add_subdirectory(compile-fail)
+add_subdirectory(installed-package)
 cet_test(
   repeater_node
   USE_CATCH2_MAIN

@@ -1,0 +1,43 @@
+cmake_minimum_required(VERSION 3.31)
+
+set(work_dir "@CMAKE_CURRENT_BINARY_DIR@/staged-${config}")
+set(prefix "${work_dir}/prefix")
+set(consumer_build "${work_dir}/consumer")
+# Start clean so stale installed headers, exports, or consumer cache cannot mask regressions.
+file(REMOVE_RECURSE "${work_dir}")
+file(MAKE_DIRECTORY "${work_dir}")
+
+# Execute the generated install script with an isolated prefix. Reject absolute
+# destinations and ignore an inherited DESTDIR rather than touching a real install.
+execute_process(
+  COMMAND
+    "@CMAKE_COMMAND@" -E env --unset=DESTDIR "@CMAKE_COMMAND@" "-DCMAKE_INSTALL_PREFIX=${prefix}"
+    "-DCMAKE_INSTALL_CONFIG_NAME=${config}" -DCMAKE_ERROR_ON_ABSOLUTE_INSTALL_DESTINATION=ON -P
+    "@PROJECT_BINARY_DIR@/cmake_install.cmake"
+  COMMAND_ERROR_IS_FATAL ANY
+)
+
+set(generator_args -G "@CMAKE_GENERATOR@")
+if(NOT "@CMAKE_GENERATOR_PLATFORM@" STREQUAL "")
+  list(APPEND generator_args -A "@CMAKE_GENERATOR_PLATFORM@")
+endif()
+if(NOT "@CMAKE_GENERATOR_TOOLSET@" STREQUAL "")
+  list(APPEND generator_args -T "@CMAKE_GENERATOR_TOOLSET@")
+endif()
+execute_process(
+  COMMAND
+    "@CMAKE_COMMAND@" -S "@CMAKE_CURRENT_SOURCE_DIR@/consumer" -B "${consumer_build}"
+    ${generator_args} -C "@CMAKE_CURRENT_BINARY_DIR@/consumer-cache.cmake"
+    "-DPHLEX_TEST_PREFIX=${prefix}"
+  COMMAND_ERROR_IS_FATAL ANY
+)
+execute_process(
+  COMMAND "@CMAKE_COMMAND@" --build "${consumer_build}" --config "${config}" --parallel 2
+  COMMAND_ERROR_IS_FATAL ANY
+)
+execute_process(
+  COMMAND
+    "@CMAKE_CTEST_COMMAND@" --test-dir "${consumer_build}" -C "${config}" --output-on-failure
+    --no-tests=error --timeout 90
+  COMMAND_ERROR_IS_FATAL ANY
+)
