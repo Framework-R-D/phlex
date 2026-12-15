@@ -257,7 +257,11 @@ run_tests_internal() {
         log "LLVM_PROFILE_FILE set to: $LLVM_PROFILE_FILE"
     fi
 
-    (cd "$BUILD_DIR" && ctest -j "$(nproc)" --output-on-failure)
+    (cd "$BUILD_DIR" && ctest -j "$(nproc)" --output-on-failure --no-tests=error) || {
+        local test_status=$?
+        error "Coverage tests failed (exit status $test_status); stopping before report generation or upload."
+        exit "$test_status"
+    }
 
     if [[ "$mode" == "auto" ]]; then
         success "Automatic test run completed!"
@@ -750,15 +754,15 @@ upload_codecov() {
     fi
 
     # Check for token in various locations
-    CODECOV_TOKEN=""
-    if [[ -n "${CODECOV_TOKEN:-}" ]]; then
+    local token="${CODECOV_TOKEN:-}"
+    if [[ -n "$token" ]]; then
         log "Using CODECOV_TOKEN environment variable"
     elif [[ -f ~/.codecov_token ]]; then
         log "Reading token from ~/.codecov_token"
-        CODECOV_TOKEN=$(cat ~/.codecov_token 2>/dev/null | tr -d '\n\r ')
+        token=$(cat ~/.codecov_token 2>/dev/null | tr -d '\n\r ')
     elif [[ -f .codecov_token ]]; then
         log "Reading token from .codecov_token"
-        CODECOV_TOKEN=$(cat .codecov_token 2>/dev/null | tr -d '\n\r ')
+        token=$(cat .codecov_token 2>/dev/null | tr -d '\n\r ')
     else
         warn "No Codecov token found. Trying upload without token (may fail for private repos)"
         warn "Set CODECOV_TOKEN environment variable or create ~/.codecov_token file"
@@ -775,8 +779,8 @@ upload_codecov() {
                  --commit-sha "$COMMIT_SHA"
                  --working-dir "$GIT_ROOT")
 
-    if [[ -n "$CODECOV_TOKEN" ]]; then
-        CODECOV_CMD+=(--token "$CODECOV_TOKEN")
+    if [[ -n "$token" ]]; then
+        CODECOV_CMD+=(--token "$token")
     fi
 
     # Execute upload
