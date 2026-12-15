@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -109,6 +110,16 @@ namespace phlex::experimental {
               suffix_t{h.suffix()},
               identifier{h.stage()}};
     }
+
+    template <typename H>
+    element_token element_token_for(H const& h, std::uint64_t index)
+    {
+      return {cell_coordinate{h.data_cell_index()}, locator_from(h), index};
+    }
+
+    // Out of line so that message formatting stays out of this header.
+    [[noreturn]] PHLEX_MODEL_EXPORT void throw_element_out_of_range(element_token const& token,
+                                                                    std::size_t size);
   }
 
   // The reference type algorithms place in associations.  A ref is either *bound* (it holds
@@ -127,8 +138,13 @@ namespace phlex::experimental {
       requires std::same_as<std::remove_cvref_t<typename Collection::value_type>, T>
     static ref element_of(handle<Collection> const& h, std::uint64_t index)
     {
-      return ref{
-        element_token{cell_coordinate{h.data_cell_index()}, detail::locator_from(h), index}};
+      // Checked here because the collection may already be released when the reference is
+      // written or followed.
+      auto token = detail::element_token_for(h, index);
+      if (auto const size = std::ranges::size(*h); index >= size) {
+        detail::throw_element_out_of_range(token, size);
+      }
+      return ref{std::move(token)};
     }
 
     // Mint from a handle: whole-product reference.

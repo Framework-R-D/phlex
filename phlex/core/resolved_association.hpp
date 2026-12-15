@@ -73,19 +73,21 @@ namespace phlex::experimental {
       return gather<L>(by_right_, right, [](resolved_row const& r) -> L const* { return r.left; });
     }
 
-    // Navigation from a collection handle plus index (the art FindManyP::at idiom).
+    // Navigation from a collection handle plus index (the art FindManyP::at idiom).  These are
+    // lookups, not stored references, so an index with no rows yields an empty result instead
+    // of the range error that minting reports.
     template <typename LeftProduct>
     std::vector<R const*> rights_of(handle<LeftProduct> const& left_collection,
                                     std::uint64_t index) const
     {
-      return rights_of(ref_to(left_collection, index).token());
+      return rights_of(detail::element_token_for(left_collection, index));
     }
 
     template <typename RightProduct>
     std::vector<L const*> lefts_of(handle<RightProduct> const& right_collection,
                                    std::uint64_t index) const
     {
-      return lefts_of(ref_to(right_collection, index).token());
+      return lefts_of(detail::element_token_for(right_collection, index));
     }
 
   private:

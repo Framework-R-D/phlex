@@ -93,6 +93,16 @@ namespace phlex::experimental {
     return fmt::format("{} in {}", product.to_string(), cell.to_string());
   }
 
+  namespace detail {
+    void throw_element_out_of_range(element_token const& token, std::size_t const size)
+    {
+      throw std::runtime_error(
+        fmt::format("Cannot mint a reference to {}: the element is out of range (size {}).",
+                    token.to_string(),
+                    size));
+    }
+  }
+
   std::size_t hash_value(cell_coordinate const& c)
   {
     std::size_t seed = 0;

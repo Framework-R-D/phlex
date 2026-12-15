@@ -275,8 +275,11 @@ TEST_CASE("Resolution rejects tokens outside the declared scope", "[references]"
 
   SECTION("element index out of range")
   {
+    // Minting checks the index, so only a forwarded token can carry a bad one this far.
+    auto token = ref_to(f.wires(), 0).token();
+    token.element = 5;
     wire_hits_t assns;
-    assns.add(ref_to(f.wires(), 5), ref<hit>::forward(bound_hit(f, 0)));
+    assns.add(ref<wire>::forward(std::move(token)), ref<hit>::forward(bound_hit(f, 0)));
     f.add_association(std::move(assns));
     CHECK_THROWS_WITH(retriever.retrieve(f.messages()), ContainsSubstring("out of range"));
   }

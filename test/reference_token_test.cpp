@@ -7,6 +7,7 @@
 #include "phlex/model/type_id.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <gsl/pointers>
 
 #include <stdexcept>
@@ -17,6 +18,7 @@
 using namespace phlex;
 using namespace phlex::experimental;
 using namespace phlex::experimental::literals;
+using Catch::Matchers::ContainsSubstring;
 
 namespace {
   struct wire {
@@ -149,6 +151,26 @@ TEST_CASE("Minting element and whole-product references from handles", "[referen
     tokens.insert(ref_to(wires_h, 0).token());
     CHECK(tokens.size() == 2);
     CHECK(ref_to(wires_h, 0).token() < ref_to(wires_h, 1).token());
+  }
+
+  SECTION("an element index outside the collection is rejected")
+  {
+    CHECK_NOTHROW(ref_to(wires_h, wires.size() - 1));
+    CHECK_THROWS_WITH(ref_to(wires_h, wires.size()),
+                      ContainsSubstring("wires/@reco [2] in job/spill:1/apa:2") &&
+                        ContainsSubstring("out of range (size 2)"));
+    CHECK_THROWS_AS(ref<wire>::element_of(wires_h, 7), std::runtime_error);
+
+    std::vector<wire> const no_wires;
+    auto const empty_h = make_handle(no_wires, *apa, wire_spec);
+    CHECK_THROWS_WITH(ref_to(empty_h, 0), ContainsSubstring("out of range (size 0)"));
+  }
+
+  SECTION("a forwarded token is not checked")
+  {
+    auto token = ref_to(wires_h, 0).token();
+    token.element = 7;
+    CHECK(ref<wire>::forward(token).token().element == 7);
   }
 }
 
