@@ -39,6 +39,8 @@ namespace phlex::detail {
     product_selectors const& input() const noexcept;
     std::vector<phlex::experimental::identifier> const& layers() const noexcept;
     tbb::flow::receiver<message>& port(product_selector const& input_product);
+    tbb::flow::receiver<message>& port(std::size_t input_ordinal,
+                                       tbb::flow::receiver<message>& next);
 
     join_registration index_ports();
     virtual std::size_t num_calls() const = 0;
