@@ -3,6 +3,7 @@
 
 #include "phlex/core/message.hpp"
 #include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 
 #include <gsl/pointers>
 #include <oneapi/tbb/flow_graph.h>
@@ -32,9 +33,11 @@ namespace phlex::detail {
   // Product inputs drive invocations; all participants constrain their ancestry.
   // Empty participants mean that no router registration is needed.
   struct join_registration {
+    phlex::experimental::node_name name;
     std::vector<phlex::experimental::identifier> input_layers;
     std::vector<join_participant> participants;
   };
+  using join_registrations = std::vector<join_registration>;
 }
 
 #endif // PHLEX_CORE_JOIN_REGISTRATION_HPP

@@ -108,7 +108,10 @@ namespace phlex::detail {
       }
     }
 
-    join_registration index_ports_for() final { return join_.index_ports(); }
+    phlex::detail::join_registration make_join_registration() final
+    {
+      return join_.make_join_registration(name());
+    }
     std::size_t num_calls() const final { return calls_.load(); }
 
     input_retriever_types<input_product_types> input_{input_arguments<input_product_types>()};

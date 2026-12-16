@@ -100,9 +100,9 @@ namespace phlex::detail {
     return next;
   }
 
-  join_registration consumer::index_ports()
+  phlex::detail::join_registration consumer::join_registration()
   {
-    auto result = index_ports_for();
+    auto result = make_join_registration();
     for (auto& participant : result.participants) {
       if (participant.input_ordinal) {
         participant.accept_cells = [this, input_ordinal = *participant.input_ordinal](
