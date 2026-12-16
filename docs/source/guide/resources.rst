@@ -105,7 +105,7 @@ Using resources
 ---------------
 
 An algorithm declares the resources it uses by passing ``resource<T>{}``
-(from ``phlex/core/resource_api.hpp``) to ``input_family(...)`` after all
+(from ``phlex/module.hpp``) to ``input_family(...)`` after all
 product selectors.
 The algorithm receives one extra parameter per resource, after its product
 parameters and in the same order.

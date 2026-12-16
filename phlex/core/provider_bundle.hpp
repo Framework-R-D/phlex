@@ -1,6 +1,8 @@
 #ifndef PHLEX_CORE_PROVIDER_BUNDLE_HPP
 #define PHLEX_CORE_PROVIDER_BUNDLE_HPP
 
+// IWYU pragma: private, include "phlex/provider_bundle.hpp"
+
 #include "phlex/concurrency.hpp"
 #include "phlex/export/core.hpp"
 #include "phlex/model/data_cell_index.hpp"

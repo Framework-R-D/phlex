@@ -1,6 +1,8 @@
 #ifndef PHLEX_CORE_PRODUCT_SELECTOR_HPP
 #define PHLEX_CORE_PRODUCT_SELECTOR_HPP
 
+// IWYU pragma: private, include "phlex/product_selector.hpp"
+
 #include "phlex/export/core.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"

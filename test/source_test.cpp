@@ -1,6 +1,6 @@
 #include "phlex/core/product_selector.hpp"
-#include "phlex/core/provider_node.hpp"
 #include "phlex/core/source.hpp"
+#include "phlex/provider_bundle.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

@@ -1,11 +1,11 @@
 #include "phlex/core/framework_graph.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/core/provider_node.hpp"
 #include "phlex/core/source.hpp"
 #include "phlex/driver.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/fixed_hierarchy.hpp"
 #include "phlex/model/fwd.hpp"
+#include "phlex/provider_bundle.hpp"
 #include "plugins/layer_generator.hpp"
 #include "test/ostream_logger.hpp"
 

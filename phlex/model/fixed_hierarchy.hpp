@@ -1,6 +1,8 @@
 #ifndef PHLEX_MODEL_FIXED_HIERARCHY_HPP
 #define PHLEX_MODEL_FIXED_HIERARCHY_HPP
 
+// IWYU pragma: private, include "phlex/fixed_hierarchy.hpp"
+
 #include "phlex/export/model.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/layer_path.hpp"

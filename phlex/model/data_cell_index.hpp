@@ -1,6 +1,8 @@
 #ifndef PHLEX_MODEL_DATA_CELL_INDEX_HPP
 #define PHLEX_MODEL_DATA_CELL_INDEX_HPP
 
+// IWYU pragma: private, include "phlex/data_cell_index.hpp"
+
 #include "phlex/export/model.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"

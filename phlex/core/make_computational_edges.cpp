@@ -9,6 +9,7 @@
 #include "phlex/core/node_catalog.hpp"
 #include "phlex/core/producer_catalog.hpp"
 #include "phlex/core/product_selector.hpp"
+#include "phlex/core/provider_bundle.hpp"
 #include "phlex/core/provider_node.hpp"
 #include "phlex/core/source.hpp"
 #include "phlex/model/identifier.hpp"

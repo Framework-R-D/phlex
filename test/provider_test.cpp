@@ -11,6 +11,7 @@
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/model/type_id.hpp"
+#include "phlex/provider_bundle.hpp"
 #include "plugins/layer_generator.hpp"
 
 #include <catch2/catch_message.hpp>

@@ -1,6 +1,8 @@
 #ifndef PHLEX_CORE_SOURCE_HPP
 #define PHLEX_CORE_SOURCE_HPP
 
+// IWYU pragma: private, include "phlex/source.hpp"
+
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/provider_bundle.hpp"
 #include "phlex/export/core.hpp"
