@@ -201,9 +201,9 @@ namespace phlex::detail {
     {
     }
 
-    /// @brief Declares the data product created by this provider.
+    /// @brief Declares the data product delivered by this provider.
     ///
-    /// @param creator       Creator name recorded for the product, as matched by
+    /// @param creator       Product creator recorded for the product, as matched by
     ///                      @c product_selector::creator.
     /// @param suffix        Suffix recorded for the product.
     /// @param output_layer  Data layer whose data cells this provider is called for.

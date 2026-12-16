@@ -176,8 +176,7 @@ TEST_CASE("Same-layer join receiver lookup and input ordering", "[join]")
 
   SECTION("receiver lookup rejects unknown selectors")
   {
-    CHECK_THROWS_AS(receiver_for<3>(join, selectors, {.creator = "missing"_id}),
-                    std::runtime_error);
+    CHECK_THROWS_AS(receiver_for<3>(join, selectors, {.creator = "missing"}), std::runtime_error);
   }
 }
 
@@ -241,7 +240,7 @@ TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
     CHECK_THROWS_AS(receiver_for<1ull>(join, 2u), std::runtime_error);
     CHECK_THROWS_AS(receiver_for<1ull>(join, std::numeric_limits<std::size_t>::max()),
                     std::runtime_error);
-    product_selectors const selectors{{.creator = "left"_id}, {.creator = "right"_id}};
+    product_selectors const selectors{{.creator = "left"}, {.creator = "right"}};
     CHECK(&receiver_for(join, selectors, selectors[0]) == &input_port<1>(join));
     CHECK(&receiver_for(join, selectors, selectors[1]) == &input_port<2>(join));
   }

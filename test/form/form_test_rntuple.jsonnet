@@ -16,11 +16,8 @@
     },
     form_output: {
       cpp: 'form_module',
-      // TODO: Should make it possible to *not* write products created by nodes.
-      //        If 'i' and 'j' are omitted from the products sequence below, an error
-      //        is encountered with the message: 'No configuration found for product: j'.
       technology: 'ROOT_RNTUPLE',
-      products: ['sum', 'i', 'j'],
+      products: ['sum'],
     },
   },
 }

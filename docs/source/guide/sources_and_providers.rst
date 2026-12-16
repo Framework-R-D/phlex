@@ -30,8 +30,9 @@ A plugin with a ``PHLEX_REGISTER_PROVIDERS`` entry point (from
    }
 
 ``output_product(creator, suffix, layer, stage)`` sets the identity of the
-product: algorithms select it with ``.creator = "input"`` and ``.suffix =
-"i"`` in that layer.
+delivered product (independent of the provider node's own name
+``"provide_i"``): algorithms select it with ``.creator = "input"`` and
+``.suffix = "i"`` in that layer.
 ``stage`` defaults to the job's stage.
 
 Sources and implicit providers
@@ -50,15 +51,15 @@ It derives from ``phlex::source`` and is registered with
 
    class tracks_source : public phlex::source {
    public:
-     tracks_source(std::string file, std::string stage) :
+     tracks_source(std::string file, phlex::experimental::identifier stage) :
        file_{std::move(file)}, stage_{std::move(stage)} {}
 
      phlex::provider_bundles create_providers(phlex::product_selector const& selector) override
      {
        using namespace phlex::experimental;
-       std::string const layer = "event";
+       identifier const layer{"event"};
        product_specification spec{"reader", "tracks", make_type_id<std::vector<Track>>()};
-       if (not selector.match(spec, identifier{layer}, identifier{stage_})) {
+       if (not selector.match(spec, layer, stage_)) {
          return {};
        }
        return {{.provider_function = [this](phlex::data_cell_index const& id) {
@@ -73,14 +74,14 @@ It derives from ``phlex::source`` and is registered with
    private:
      std::vector<Track> read_tracks(std::size_t event) const;
      std::string file_;
-     std::string stage_;
+     phlex::experimental::identifier stage_;
    };
 
    PHLEX_REGISTER_SOURCE(s, config)
    {
      s.add_source<tracks_source>(config.get<std::string>("module_label"),
                                  config.get<std::string>("file"),
-                                 config.get<std::string>("stage"));
+                                 config.get<phlex::experimental::identifier>("stage"));
    }
 
 The arguments after the name in ``add_source<T>(name, args...)`` are
@@ -94,13 +95,16 @@ the ``sources`` table.
 How ``create_providers`` is called
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-While building the graph, Phlex collects every algorithm input that no
-algorithm and no explicit provider creates.
-For each such input that an implicit provider created earlier does not
-already serve, it calls ``create_providers()`` on every source, passing the
-input's product selector.
-A source returns a ``provider_bundle`` for each product it can supply that
-matches the selector, or an empty vector.
+While building the graph, Phlex collects every product selector that no
+algorithm and no explicit provider satisfies.
+For each such product selector, Phlex calls ``create_providers()`` on every source,
+obtaining a ``provider_bundle`` for each product that the source can supply that
+matches the selector.
+Phlex may share providers among inputs that select the same source, creator,
+suffix, layer, stage, and exact C++ type.
+Repeated queries must be safe and consistent: for the same product, the
+callables must behave equivalently for a given cell and use the same
+concurrency limit.
 
 - The selector's fields may be unset: depending on what the algorithm asked
   for, it may have no creator, suffix, layer or stage.
@@ -109,21 +113,19 @@ matches the selector, or an empty vector.
   Converting an unset ``selector.layer`` to an identifier throws
   ``std::logic_error``.
 - At most one bundle may match a selector across all sources; otherwise
-  graph construction fails with ``Multiple implicit providers found``.
-- Each provider node is named after the creator in its bundle's
-  ``spec``.
-  Two bundles with the same creator but different products therefore
-  collide, and graph construction fails with ``Implicit providers not yet
-  supported for creators that created multiple data products``.
-  Give each product a source supplies its own creator name.
-- A selector with ``.stage = "CURRENT"`` is passed unchanged, so a source
-  that matches on the stage never matches it.
-- A bundle's ``stage`` must be a real stage name.
-  ``"CURRENT"`` is rejected, and the source is not told the job's stage
-  (`issue #957 <https://github.com/Framework-R-D/phlex/issues/957>`_), so
-  take it from the source's configuration, as above.
+  graph construction fails with an error. Duplicate bundles from one source,
+  or bundles with indistinguishable product metadata from different sources,
+  also cause graph construction to fail.
+- Each bundle must satisfy the selector and advertise an exact C++ type.
+  When the input's exact type is known, the bundle must agree with it.
+- A source may supply multiple products with the same creator.
+  Selectors must still distinguish them when otherwise ambiguous, for
+  example by suffix or type.
+- Phlex replaces a selector's ``"CURRENT"`` stage with the job's stage before
+  querying the source. The bundle must still name the product's actual stage;
+  it cannot return ``"CURRENT"``.
 
-Each bundle becomes a separate provider node with its own
+Each distinct selected product gets a provider node with its own
 ``max_concurrency``.
 Providers returned by the same source can therefore run at the same time
 as each other, even if each is ``concurrency::serial``.

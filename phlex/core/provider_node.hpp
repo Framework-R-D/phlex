@@ -4,6 +4,7 @@
 #include "phlex/concurrency.hpp"
 #include "phlex/core/message.hpp"
 #include "phlex/model/data_cell_index.hpp"
+#include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/phlex_core_export.hpp"
@@ -14,7 +15,6 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
-#include <string>
 #include <vector>
 
 namespace phlex::experimental {
@@ -33,9 +33,9 @@ namespace phlex {
     /// Creator, suffix and type of the product.
     experimental::product_specification spec;
     /// Data layer of the product.
-    std::string layer;
+    experimental::identifier layer;
     /// Stage of the product; must be a real stage name, not @c "CURRENT".
-    std::string stage;
+    experimental::identifier stage;
   };
 
   using provider_bundles = std::vector<provider_bundle>;
@@ -44,7 +44,9 @@ namespace phlex {
 namespace phlex::detail {
   class PHLEX_CORE_EXPORT provider_node {
   public:
-    provider_node(tbb::flow::graph& g, provider_bundle bundle);
+    provider_node(tbb::flow::graph& g,
+                  phlex::experimental::node_name algo_name,
+                  provider_bundle bundle);
 
     provider_node(phlex::experimental::node_name algo_name,
                   std::size_t concurrency,

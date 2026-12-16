@@ -3,10 +3,13 @@
 
 #include "phlex/concurrency.hpp"
 #include "phlex/core/concepts.hpp"
+#include "phlex/core/detail/make_node_name.hpp"
 #include "phlex/core/glue.hpp"
 #include "phlex/core/node_catalog.hpp"
 #include "phlex/core/registrar.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
+#include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
@@ -144,6 +147,9 @@ namespace phlex::detail {
                 concurrency c = concurrency::serial) const;
 
   protected:
+    /// @brief Qualifies @p name with this proxy's configured plugin label, if any.
+    phlex::experimental::node_name make_node_name(std::string_view name) const;
+
     template <template <typename> typename Proxy, typename U, typename... Args>
     Proxy<U> bind_to(Args&&... args) const
       requires(not is_bound_object<T>);
@@ -189,6 +195,12 @@ namespace phlex::detail {
     errors_{errors},
     resources_{resources}
   {
+  }
+
+  template <typename T>
+  phlex::experimental::node_name graph_proxy<T>::make_node_name(std::string_view name) const
+  {
+    return phlex::experimental::internal::make_node_name(config_, name);
   }
 
   template <typename T>

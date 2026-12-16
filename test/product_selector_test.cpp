@@ -7,7 +7,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
-#include <fmt/format.h>
 
 #include <string>
 
@@ -16,14 +15,7 @@ using namespace phlex;
 TEST_CASE("Empty creator name", "[data model]")
 {
   CHECK_THROWS_WITH((product_selector{.creator = "", .layer = "layer"}),
-                    "Invalid identifier \"\": an identifier " +
-                      std::string{phlex::detail::identifier_rule});
-}
-
-TEST_CASE("Creator name formatting", "[data model]")
-{
-  CHECK(fmt::format("{}", detail::creator_name{}) == "[ANY]");
-  CHECK(fmt::format("{}", detail::creator_name{"creator"}) == "creator");
+                    Catch::Matchers::ContainsSubstring("Invalid node name \"\": it is empty"));
 }
 
 TEST_CASE("Empty layer name", "[data model]")
@@ -44,25 +36,31 @@ TEST_CASE("Retrieving a non-existent layer name", "[data model]")
 TEST_CASE("Product name with data layer", "[data model]")
 {
   product_selector label({.creator = "creator", .layer = "event", .suffix = "product"});
-  CHECK(*label.creator == "creator"_idq);
+  CHECK(*label.creator == experimental::node_name{"creator"});
   CHECK(*label.layer == "event"_idq);
   CHECK(label.suffix == "product"_id);
+  experimental::product_specification const spec{
+    "one", "prod"_id, experimental::make_type_id<int>()};
+  experimental::identifier const event{"event"};
+  experimental::identifier const stage{"stage"};
+  // Matching creator, layer, suffix, and stage
+  CHECK(product_selector{.creator = "one", .layer = "event", .suffix = "prod", .stage = "stage"_id}
+          .match(spec, event, stage));
   // Mismatched creator
-  CHECK(!product_selector{.creator = "one", .layer = "event", .suffix = "prod"}.match(
-    product_selector{.creator = "two", .layer = "event", .suffix = "prod"}));
+  CHECK(!product_selector{.creator = "two", .layer = "event", .suffix = "prod"}.match(
+    spec, event, stage));
   // Missing creator matches any creator
-  CHECK(product_selector{.layer = "event", .suffix = "prod"}.match(
-    product_selector{.creator = "two", .layer = "event", .suffix = "prod"}));
+  CHECK(product_selector{.layer = "event", .suffix = "prod"}.match(spec, event, stage));
   // Mismatched layer
-  CHECK(!product_selector{.creator = "one", .layer = "event", .suffix = "prod"}.match(
-    product_selector{.creator = "one", .layer = "event1", .suffix = "prod"}));
+  CHECK(!product_selector{.creator = "one", .layer = "event1", .suffix = "prod"}.match(
+    spec, event, stage));
   // Mismatched suffix
-  CHECK(!product_selector{.creator = "one", .layer = "event", .suffix = "prod"}.match(
-    product_selector{.creator = "one", .layer = "event", .suffix = "prod1"}));
+  CHECK(!product_selector{.creator = "one", .layer = "event", .suffix = "prod1"}.match(
+    spec, event, stage));
   // Mismatched stage
-  CHECK(!product_selector{.creator = "one", .layer = "event", .suffix = "prod", .stage = "stage"_id}
-           .match(product_selector{
-             .creator = "one", .layer = "event", .suffix = "prod", .stage = "stage1"_id}));
+  CHECK(
+    !product_selector{.creator = "one", .layer = "event", .suffix = "prod", .stage = "stage1"_id}
+       .match(spec, event, stage));
   // Here for no reason other than to satisfy codecov
   CHECK(label == label);
   CHECK((label <=> label) == std::strong_ordering::equal);
@@ -74,9 +72,9 @@ TEST_CASE("Product name with data layer", "[data model]")
 // can't possibly nullify it" -- that is exactly the bug this guards against.
 TEST_CASE("Selectors do not move from lvalue arguments", "[data model]")
 {
-  experimental::identifier const expected_creator{"creator"};
+  experimental::node_name const expected_creator{"creator"};
   experimental::identifier const expected_layer{"event"};
-  experimental::identifier creator{"creator"};
+  experimental::node_name creator{"creator"};
   experimental::identifier layer{"event"};
   std::string layer_string{"event"};
 
@@ -105,14 +103,19 @@ TEST_CASE("Selectors match product specifications by creator, suffix, and type",
     experimental::node_name{"plugin:algo"}, "prod"_id, make_type_id<int>()};
   product_specification const unqualified{
     experimental::node_name{"algo"}, "prod"_id, make_type_id<int>()};
+  product_specification const overlapped{
+    experimental::node_name{"other:plugin"}, "prod"_id, make_type_id<int>()};
   product_specification const empty_suffix{experimental::node_name{"algo"}, suffix_t{}, type_id{}};
 
-  SECTION("A creator selects by plugin or by algorithm")
+  SECTION("A creator selects only the full node name")
   {
-    CHECK(product_selector{.creator = "plugin"}.match(qualified));
-    CHECK(product_selector{.creator = "algo"}.match(qualified));
+    CHECK_FALSE(product_selector{.creator = "plugin"}.match(qualified));
+    CHECK_FALSE(product_selector{.creator = "algo"}.match(qualified));
+    CHECK(product_selector{.creator = "plugin:algo"}.match(qualified));
+    CHECK_FALSE(product_selector{.creator = "plugin:algo"}.match(unqualified));
     CHECK(product_selector{.creator = "algo"}.match(unqualified));
     CHECK_FALSE(product_selector{.creator = "plugin"}.match(unqualified));
+    CHECK_FALSE(product_selector{.creator = "plugin"}.match(overlapped));
     CHECK_FALSE(product_selector{.creator = "other"}.match(qualified));
   }
   SECTION("An omitted creator or suffix is a wildcard")

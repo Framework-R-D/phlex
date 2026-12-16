@@ -11,6 +11,7 @@
 #include "phlex/core/provider_node.hpp"
 #include "phlex/core/source.hpp"
 #include "phlex/model/data_cell_index.hpp"
+#include "phlex/model/identifier.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/model/type_id.hpp"
@@ -57,12 +58,12 @@ namespace {
     {
       using namespace experimental;
       provider_bundles bundles;
-      std::string const layer = "spill";
-      std::string const stage = "previous_process";
+      identifier const layer{"spill"};
+      identifier const stage{"previous_process"};
       experimental::product_specification spec{
         "provide_name", "", experimental::make_type_id<std::string>()};
 
-      if (selector.match(spec, identifier{layer}, identifier{stage})) {
+      if (selector.match(spec, layer, stage)) {
         bundles.push_back(provider_bundle{.provider_function = give_me_a_name,
                                           .max_concurrency = concurrency::unlimited,
                                           .spec = std::move(spec),
@@ -141,14 +142,14 @@ TEST_CASE("Multiple output products deliver each store once to each output", "[g
 
     void record(experimental::product_store const& store)
     {
-      auto const node_name = store.source().to_string();
-      ++counts[{node_name, store.index()->number()}];
-      if (node_name == "powers") {
+      auto const creator = store.source().to_string();
+      ++counts[{creator, store.index()->number()}];
+      if (creator == "powers") {
         // Two products are produced by the "powers" transform.
         CHECK(store.size() == 2uz);
       }
-      if (node_name == "provide_number") {
-        // One product is produced by the "provide_number" explicit provider.
+      if (creator == "input") {
+        // One product is supplied by the "provide_number" explicit provider with creator "input".
         CHECK(store.size() == 1uz);
       }
     }
@@ -176,7 +177,7 @@ TEST_CASE("Multiple output products deliver each store once to each output", "[g
   for (auto const& counts : deliveries) {
     CHECK(counts.size() == 2uz * num_cells);
     for (std::size_t cell = 0; cell != num_cells; ++cell) {
-      CHECK(counts.at({"provide_number", cell}) == 1u);
+      CHECK(counts.at({"input", cell}) == 1u);
       CHECK(counts.at({"powers", cell}) == 1u);
     }
   }

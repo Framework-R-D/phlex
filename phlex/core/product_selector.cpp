@@ -13,28 +13,6 @@
 #include <tuple>
 
 namespace phlex {
-  // Check that all products selected by /other/ would satisfy this query
-  bool product_selector::match(product_selector const& other) const
-  {
-    if (creator && creator != other.creator) {
-      return false;
-    }
-    if (layer && layer != other.layer) {
-      return false;
-    }
-    if (suffix && suffix != other.suffix) {
-      return false;
-    }
-    if (stage && stage != other.stage) {
-      return false;
-    }
-    // Special case. If other has an unset type_id, ignore this in case it just hasn't been set yet
-    if (type.valid() && other.type.valid() && type != other.type) {
-      return false;
-    }
-    return true;
-  }
-
   // Check if a product_specification satisfies this query
   bool product_selector::match(experimental::product_specification const& spec) const
   {
@@ -75,8 +53,7 @@ namespace phlex {
     if (!creator) {
       return true; // empty creator matches everything
     }
-    experimental::identifier const& creator{*(this->creator)};
-    return alg.plugin() == creator || alg.algorithm() == creator;
+    return *creator == alg;
   }
 
   std::string product_selector::to_string() const
@@ -87,7 +64,7 @@ namespace phlex {
     std::string type_str = this->type.valid() ? fmt::format("<{}>", this->type)
                                               : "[UNSET TYPE]"; // will later be concept
     auto layer_str = std::string_view(layer);
-    std::string_view creator_str = creator ? std::string_view(*creator) : "[ANY]";
+    std::string const creator_str = creator ? creator->to_string() : "[ANY]";
     std::string_view stage_str =
       stage.transform(&identifier::operator std::string_view).value_or("[ANY]");
 

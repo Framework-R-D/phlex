@@ -82,8 +82,7 @@ namespace {
   template <typename T>
   product_selector selector(node_name const& creator)
   {
-    return {
-      .creator = creator.algorithm(), .layer = "job", .suffix = "", .type = make_type_id<T>()};
+    return {.creator = creator, .layer = "job", .suffix = "", .type = make_type_id<T>()};
   }
 
   template <typename T>
