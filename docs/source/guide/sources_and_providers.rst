@@ -95,13 +95,11 @@ the ``sources`` table.
 How ``create_providers`` is called
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-While building the graph, Phlex collects every algorithm input that no
-algorithm and no explicit provider creates.
-For each such input, it calls ``create_providers()`` on every source,
-passing that input's product selector regardless of what providers earlier
-inputs resolved to.
-A source returns a ``provider_bundle`` for each product it can supply that
-matches the selector, or an empty vector.
+While building the graph, Phlex collects every product selector that no
+algorithm and no explicit provider satisfies.
+For each such product selector, Phlex calls ``create_providers()`` on every source,
+obtaining a ``provider_bundle`` for each product that the source can supply that
+matches the selector.
 Phlex may share providers among inputs that select the same source, creator,
 suffix, layer, stage, and exact C++ type.
 Repeated queries must be safe and consistent: for the same product, the
