@@ -3,10 +3,10 @@
 
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/message.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_store.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
@@ -21,7 +21,7 @@ namespace phlex::detail {
   namespace internal {
     using output_function_t = std::function<void(phlex::experimental::product_store const&)>;
   }
-  class PHLEX_CORE_EXPORT declared_output {
+  class PHLEX_EXPORT_CORE declared_output {
   public:
     declared_output(phlex::experimental::node_name name,
                     std::size_t concurrency,

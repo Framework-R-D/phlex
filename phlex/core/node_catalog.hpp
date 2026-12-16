@@ -12,7 +12,7 @@
 #include "phlex/core/provider_node.hpp"
 #include "phlex/core/registrar.hpp"
 #include "phlex/core/source.hpp"
-#include "phlex/phlex_core_export.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <string>
@@ -44,7 +44,7 @@ namespace phlex::detail {
   // point via Boost.DLL, and invokes it to populate this node_catalog before
   // building the flow graph.
 
-  struct PHLEX_CORE_EXPORT node_catalog {
+  struct PHLEX_EXPORT_CORE node_catalog {
     // How nodes are added to the node_catalog
     // ---------------------------------------
     // The node_catalog is populated as a side effect of *registration*, i.e.

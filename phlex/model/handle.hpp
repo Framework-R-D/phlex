@@ -1,6 +1,8 @@
 #ifndef PHLEX_MODEL_HANDLE_HPP
 #define PHLEX_MODEL_HANDLE_HPP
 
+// IWYU pragma: private, include "phlex/handle.hpp"
+
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/product_specification.hpp"

@@ -5,10 +5,10 @@
 #include "phlex/core/message.hpp"
 #include "phlex/core/producer.hpp"
 #include "phlex/core/product_selector.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <gsl/pointers>
@@ -23,7 +23,7 @@ namespace phlex::detail {
   class products;
   struct unfold_flush;
 
-  class PHLEX_CORE_EXPORT generator {
+  class PHLEX_EXPORT_CORE generator {
   public:
     explicit generator(phlex::experimental::product_store_const_ptr const& parent,
                        gsl::not_null<phlex::experimental::node_name const*> node_name,
@@ -45,7 +45,7 @@ namespace phlex::detail {
     std::size_t child_count_ = 0;
   };
 
-  class PHLEX_CORE_EXPORT declared_unfold : public consumer, public producer {
+  class PHLEX_EXPORT_CORE declared_unfold : public consumer, public producer {
   public:
     declared_unfold(phlex::experimental::node_name const& name,
                     std::vector<std::string> predicates,

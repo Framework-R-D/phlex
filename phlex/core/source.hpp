@@ -1,19 +1,22 @@
 #ifndef PHLEX_CORE_SOURCE_HPP
 #define PHLEX_CORE_SOURCE_HPP
 
+// IWYU pragma: private, include "phlex/source.hpp"
+
 #include "phlex/core/product_selector.hpp"
-#include "phlex/core/provider_node.hpp"
+#include "phlex/core/provider_bundle.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/index_generator.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/model/type_id.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace phlex::detail {
 
@@ -22,7 +25,7 @@ namespace phlex::detail {
   /// Register a source with @c add_source<T>(name, args...) in a @c PHLEX_REGISTER_SOURCE
   /// entry point.  For each algorithm input that no algorithm or explicit provider creates,
   /// the framework asks every source for providers with @c create_providers().
-  class PHLEX_CORE_EXPORT source {
+  class PHLEX_EXPORT_CORE source {
   public:
     virtual ~source() = default;
 

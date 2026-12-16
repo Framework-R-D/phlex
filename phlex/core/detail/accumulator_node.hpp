@@ -3,8 +3,8 @@
 
 #include "phlex/core/fold/send.hpp"
 #include "phlex/core/message.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/signed_size.hpp"
 
 #include <gsl/pointers>
@@ -92,7 +92,7 @@ namespace phlex::detail::internal {
     std::tuple<index_message, indexed_end_token, index_message, std::size_t>;
 
   template <typename Result>
-  class PHLEX_CORE_EXPORT accumulator_node :
+  class PHLEX_EXPORT_CORE accumulator_node :
     public tbb::flow::composite_node<accumulator_node_input,
                                      std::tuple<message, accumulator_message<Result>>> {
 

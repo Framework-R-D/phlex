@@ -12,7 +12,6 @@
 #include "persistence/navigation_catalog.hpp"
 #include "persistence/navigation_naming.hpp"
 #include "persistence/navigation_rows.hpp"
-#include "persistence/persistence_reader.hpp"
 #include "root_storage/root_descriptor.hpp"
 #include "root_storage/root_tfile.hpp"
 #include "root_storage/root_ttree_write_container.hpp"

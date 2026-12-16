@@ -5,9 +5,9 @@
 #include "phlex/core/message.hpp"
 #include "phlex/core/producer.hpp"
 #include "phlex/core/product_selector.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
@@ -17,7 +17,7 @@
 #include <vector>
 
 namespace phlex::detail {
-  class PHLEX_CORE_EXPORT declared_fold : public consumer, public producer {
+  class PHLEX_EXPORT_CORE declared_fold : public consumer, public producer {
   public:
     declared_fold(phlex::experimental::node_name name,
                   std::vector<std::string> predicates,
