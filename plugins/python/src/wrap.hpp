@@ -96,6 +96,11 @@ namespace phlex::experimental {
   };
   using py_owned = std::unique_ptr<PyObject, py_decref>;
 
+  // Allowable concurrency constants for readability
+  int const py_concurrency_default = -1;
+  int const py_concurrency_unlimited = 0;
+  int const py_concurrency_serial = 1;
+
 } // namespace phlex::experimental
 
 #endif // PLUGINS_PYTHON_SRC_WRAP_HPP

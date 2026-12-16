@@ -1,8 +1,10 @@
 #include "phlex/app/plugin_loading.hpp"
 
+#include "phlex/app/plugin_resource.hpp"
 #include "phlex/configuration.hpp"
 #include "phlex/core/framework_graph.hpp"
 #include "phlex/core/graph_proxy.hpp"
+#include "phlex/core/resource/catalog.hpp" // only for registered GIL resource
 #include "phlex/driver.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/identifier.hpp"
@@ -165,6 +167,20 @@ namespace phlex::detail {
     auto& creator = create_module.emplace_back(module_plugin{.lib = std::move(lib), .fn = fn});
 
     configuration const config{adjusted_config};
+    if (adjusted_config.if_contains("py")) {
+      // Automatically add the gil_resource to be available for transform registration
+      // Note: this is probably not a long-time place for "framework-internal resources,"
+      // which more likely should be "always available." This place is simply chosen for
+      // now to keep this resource outside of C++-only workflows.
+      // Note: since there's currently no way of checking whether a resource is already
+      // registered, this code simply tries registration and ignores the exception if any.
+      try {
+        auto bundle = g.registration_bundle(config);
+        bundle.resources.add_serialized<phlex::detail::gil_resource>();
+      } catch (std::runtime_error const&) { // NOLINT(bugprone-empty-catch)
+        // ignored: resource already registered, not an error
+      }
+    }
     creator(g.module_proxy(config), config);
   }
 

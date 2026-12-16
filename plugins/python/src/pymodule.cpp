@@ -1,5 +1,6 @@
 #include "phlex/core/framework_graph.hpp"
 #include "phlex/module.hpp"
+#include "phlex/resource.hpp"
 #include "phlex/source.hpp"
 #include "wrap.hpp"
 
