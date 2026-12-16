@@ -1,4 +1,4 @@
-#include "phlex/core/declared_fold.hpp"
+#include "phlex/core/fold.hpp"
 
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/product_selector.hpp"
@@ -11,11 +11,11 @@
 #include <vector>
 
 namespace phlex::detail {
-  declared_fold::declared_fold(phlex::experimental::node_name name,
-                               std::vector<std::string> predicates,
-                               product_selectors input_products,
-                               tbb::flow::graph& graph,
-                               std::string partition_layer) :
+  fold::fold(phlex::experimental::node_name name,
+             std::vector<std::string> predicates,
+             product_selectors input_products,
+             tbb::flow::graph& graph,
+             std::string partition_layer) :
     consumer{std::move(name),
              std::move(predicates),
              std::move(input_products),
@@ -25,5 +25,5 @@ namespace phlex::detail {
   {
   }
 
-  declared_fold::~declared_fold() = default;
+  fold::~fold() = default;
 }

@@ -3,13 +3,13 @@
 
 #include "phlex/core/concepts.hpp"
 #include "phlex/core/consumer.hpp"
-#include "phlex/core/declared_observer.hpp"
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/input_arguments.hpp"
 #include "phlex/core/join_registration.hpp"
 #include "phlex/core/message.hpp"
 #include "phlex/core/multilayer_join_node.hpp"
 #include "phlex/core/node_builder.hpp"
+#include "phlex/core/observer.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource_api.hpp"
 #include "phlex/export/core.hpp"
@@ -38,7 +38,7 @@
 namespace phlex::detail {
 
   template <typename AlgorithmBits, typename... Resources>
-  class observer_node : public declared_observer {
+  class observer_node : public observer {
     using function_t = AlgorithmBits::algorithm_type;
     static constexpr auto num_resources = sizeof...(Resources);
     static constexpr auto num_products = AlgorithmBits::number_inputs - num_resources;
@@ -56,7 +56,7 @@ namespace phlex::detail {
                   AlgorithmBits alg,
                   product_selectors input_products,
                   resource_catalog& resources) :
-      declared_observer{std::move(algo_name), std::move(predicates), std::move(input_products), g},
+      observer{std::move(algo_name), std::move(predicates), std::move(input_products), g},
       join_{make_join_or_none<num_products>(g, name().to_string(), layers())},
       observer_{builder::make(
         g,

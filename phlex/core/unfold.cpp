@@ -1,4 +1,4 @@
-#include "phlex/core/declared_unfold.hpp"
+#include "phlex/core/unfold.hpp"
 
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/product_selector.hpp"
@@ -42,15 +42,15 @@ namespace phlex::detail {
       child_index, node_name_, stage_, std::move(new_products));
   }
 
-  declared_unfold::declared_unfold(phlex::experimental::node_name const& name,
-                                   std::vector<std::string> predicates,
-                                   product_selectors input_products,
-                                   tbb::flow::graph& graph,
-                                   std::string child_layer) :
+  unfold::unfold(phlex::experimental::node_name const& name,
+                 std::vector<std::string> predicates,
+                 product_selectors input_products,
+                 tbb::flow::graph& graph,
+                 std::string child_layer) :
     consumer{name, std::move(predicates), std::move(input_products), graph, require_layers::always},
     child_layer_{std::move(child_layer)}
   {
   }
 
-  declared_unfold::~declared_unfold() = default;
+  unfold::~unfold() = default;
 }

@@ -4,7 +4,7 @@
 #include "phlex/concurrency.hpp"
 #include "phlex/core/concepts.hpp"
 #include "phlex/core/consumer.hpp"
-#include "phlex/core/declared_fold.hpp"
+#include "phlex/core/fold.hpp"
 #include "phlex/core/fold/send.hpp"
 #include "phlex/core/fold_join_node.hpp"
 #include "phlex/core/fwd.hpp"
@@ -59,7 +59,7 @@ namespace phlex::detail {
   // =====================================================================================
 
   template <typename AlgorithmBits, typename InitTuple, typename... Resources>
-  class fold_node : public declared_fold {
+  class fold_node : public fold {
     using all_parameter_types = AlgorithmBits::input_parameter_types;
     using result_type = std::decay_t<std::tuple_element_t<0, all_parameter_types>>;
     using non_result_parameter_types = skip_first_type<all_parameter_types>;
@@ -88,11 +88,11 @@ namespace phlex::detail {
               std::vector<std::string> output,
               std::string partition_layer,
               resource_catalog& resources) :
-      declared_fold{std::move(algo_name),
-                    std::move(predicates),
-                    std::move(input_products),
-                    g,
-                    std::move(partition_layer)},
+      fold{std::move(algo_name),
+           std::move(predicates),
+           std::move(input_products),
+           g,
+           std::move(partition_layer)},
       output_{to_product_specifications(name(), std::move(output), make_type_ids<result_type>())},
       join_{g,
             name(),

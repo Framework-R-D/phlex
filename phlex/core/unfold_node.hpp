@@ -3,7 +3,6 @@
 
 #include "phlex/core/concepts.hpp"
 #include "phlex/core/consumer.hpp"
-#include "phlex/core/declared_unfold.hpp"
 #include "phlex/core/detail/unfold_adapters.hpp"
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/input_arguments.hpp"
@@ -12,6 +11,7 @@
 #include "phlex/core/multilayer_join_node.hpp"
 #include "phlex/core/node_builder.hpp"
 #include "phlex/core/resource_api.hpp"
+#include "phlex/core/unfold.hpp"
 #include "phlex/export/core.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/data_cell_index.hpp"
@@ -42,7 +42,7 @@
 namespace phlex::detail {
 
   template <typename Object, typename Predicate, typename Unfold, typename... Resources>
-  class unfold_node : public declared_unfold {
+  class unfold_node : public unfold {
     using all_input_args = constructor_parameter_types<Object>;
     static constexpr std::size_t num_inputs = std::tuple_size_v<all_input_args>;
     using input_args = all_input_args;
@@ -61,16 +61,16 @@ namespace phlex::detail {
                 std::vector<std::string> predicates,
                 tbb::flow::graph& g,
                 Predicate&& predicate,
-                Unfold&& unfold,
+                Unfold&& unfold_fn,
                 product_selectors input_products,
                 std::vector<std::string> output_product_suffixes,
                 std::string child_layer_name,
                 resource_catalog& resources) :
-      declared_unfold{algo_name,
-                      std::move(predicates),
-                      std::move(input_products),
-                      g,
-                      std::move(child_layer_name)},
+      unfold{algo_name,
+             std::move(predicates),
+             std::move(input_products),
+             g,
+             std::move(child_layer_name)},
       output_{to_product_specifications(
         name(), std::move(output_product_suffixes), make_type_ids<output_types>())},
       join_{make_join_or_none<num_inputs>(g, name().to_string(), layers())},
@@ -78,7 +78,7 @@ namespace phlex::detail {
         g,
         concurrency,
         resources,
-        std::move(unfold),
+        std::move(unfold_fn),
         [this, stage = std::move(stage), p = std::move(predicate)](
           function_t const& ufold,
           messages_t<num_inputs> const& messages,

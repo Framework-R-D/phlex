@@ -1,4 +1,4 @@
-#include "phlex/core/declared_transform.hpp"
+#include "phlex/core/predicate.hpp"
 
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/product_selector.hpp"
@@ -11,10 +11,10 @@
 #include <vector>
 
 namespace phlex::detail {
-  declared_transform::declared_transform(phlex::experimental::node_name name,
-                                         std::vector<std::string> predicates,
-                                         product_selectors input_products,
-                                         tbb::flow::graph& graph) :
+  predicate::predicate(phlex::experimental::node_name name,
+                       std::vector<std::string> predicates,
+                       product_selectors input_products,
+                       tbb::flow::graph& graph) :
     consumer{std::move(name),
              std::move(predicates),
              std::move(input_products),
@@ -23,5 +23,5 @@ namespace phlex::detail {
   {
   }
 
-  declared_transform::~declared_transform() = default;
+  predicate::~predicate() = default;
 }

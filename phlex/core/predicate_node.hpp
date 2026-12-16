@@ -3,7 +3,6 @@
 
 #include "phlex/core/concepts.hpp"
 #include "phlex/core/consumer.hpp"
-#include "phlex/core/declared_predicate.hpp"
 #include "phlex/core/detail/filter_impl.hpp"
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/input_arguments.hpp"
@@ -11,6 +10,7 @@
 #include "phlex/core/message.hpp"
 #include "phlex/core/multilayer_join_node.hpp"
 #include "phlex/core/node_builder.hpp"
+#include "phlex/core/predicate.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource_api.hpp"
 #include "phlex/export/core.hpp"
@@ -40,7 +40,7 @@
 namespace phlex::detail {
 
   template <typename AlgorithmBits, typename... Resources>
-  class predicate_node : public declared_predicate {
+  class predicate_node : public predicate {
     using function_t = AlgorithmBits::algorithm_type;
     static constexpr auto num_resources = sizeof...(Resources);
     static constexpr auto num_products = AlgorithmBits::number_inputs - num_resources;
@@ -60,7 +60,7 @@ namespace phlex::detail {
                    AlgorithmBits alg,
                    product_selectors input_products,
                    resource_catalog& resources) :
-      declared_predicate{std::move(algo_name), std::move(predicates), std::move(input_products), g},
+      predicate{std::move(algo_name), std::move(predicates), std::move(input_products), g},
       join_{make_join_or_none<num_products>(g, name().to_string(), layers())},
       predicate_{builder::make(
         g,
