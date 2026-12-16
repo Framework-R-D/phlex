@@ -58,34 +58,37 @@ namespace {
   // Vertices source for implicit provider test
   class vertices_source : public phlex::source {
   public:
+    vertices_source(std::string_view stage_name = "previous_process") : stage_(stage_name) {}
     provider_bundles create_providers(product_selector const& selector) override
     {
       using namespace experimental;
       provider_bundles bundles;
       identifier const layer{"spill"};
-      identifier const stage{"previous_process"};
       experimental::product_specification spec{
         "vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
 
-      if (selector.match(spec, layer, stage)) {
+      if (selector.match(spec, layer, stage_)) {
         bundles.push_back(provider_bundle{.provider_function = give_me_vertices_erased,
                                           .max_concurrency = concurrency::unlimited,
                                           .spec = std::move(spec),
                                           .layer = layer,
-                                          .stage = stage});
+                                          .stage = stage_});
       }
 
       experimental::product_specification int_spec{
         "vertices_maker", "num_happy_vertices", experimental::make_type_id<int>()};
-      if (selector.match(int_spec, layer, stage)) {
+      if (selector.match(int_spec, layer, stage_)) {
         bundles.push_back(provider_bundle{.provider_function = give_me_count_erased,
                                           .max_concurrency = concurrency::unlimited,
                                           .spec = std::move(int_spec),
                                           .layer = layer,
-                                          .stage = stage});
+                                          .stage = stage_});
       }
       return bundles;
     }
+
+  private:
+    experimental::identifier stage_;
   };
 
   class current_stage_source : public phlex::source {
@@ -521,10 +524,10 @@ TEST_CASE("An implicit source resolves CURRENT in the graph stage")
 {
   auto gen = experimental::layer_generator::make();
   gen->add_layer("spill", {.parent_layer = "job", .count = 1u});
-  auto g = phlex::detail::framework_graph::without_driver("previous_process");
+  auto g = phlex::detail::framework_graph::without_driver("this_process");
   g.add_driver(gen);
-  g.add_source<vertices_source>("source");
-  g.observe("observer", [](handle<vertex_collection> h) { CHECK(h.stage() == "previous_process"); })
+  g.add_source<vertices_source>("source", "this_process");
+  g.observe("observer", [](handle<vertex_collection> h) { CHECK(h.stage() == "this_process"); })
     .input_family({.creator = "vertices_maker", .layer = "spill", .stage = "CURRENT"_id});
   g.execute();
   CHECK(g.execution_count("observer") == 1);
