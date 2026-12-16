@@ -72,6 +72,7 @@ install(
     observer_node.hpp
     predicate_node.hpp
     product_selector.hpp
+    provider_bundle.hpp
     provider_node.hpp
     registrar.hpp
     registration_api.hpp

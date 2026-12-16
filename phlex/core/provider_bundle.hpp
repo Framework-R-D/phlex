@@ -1,0 +1,38 @@
+#ifndef PHLEX_CORE_PROVIDER_BUNDLE_HPP
+#define PHLEX_CORE_PROVIDER_BUNDLE_HPP
+
+#include "phlex/concurrency.hpp"
+#include "phlex/export/core.hpp"
+#include "phlex/model/data_cell_index.hpp"
+#include "phlex/model/identifier.hpp"
+#include "phlex/model/product_specification.hpp"
+#include "phlex/model/products.hpp"
+
+#include <functional>
+#include <vector>
+
+namespace phlex::experimental {
+  // This implicit-provider construction API is experimental and may change before promotion.
+  using provider_function = std::function<product_ptr(data_cell_index const&)>;
+}
+
+namespace phlex {
+  /// @brief Description of one implicit provider, returned by @c source::create_providers().
+  struct PHLEX_EXPORT_CORE provider_bundle {
+    /// Called once per data cell of @c layer; wrap the product with
+    /// @c experimental::product_for(value).
+    experimental::provider_function provider_function;
+    /// Maximum number of simultaneous calls of @c provider_function.
+    concurrency max_concurrency;
+    /// Creator, suffix and type of the product.
+    experimental::product_specification spec;
+    /// Data layer of the product.
+    experimental::identifier layer;
+    /// Stage of the product; must be a real stage name, not @c "CURRENT".
+    experimental::identifier stage;
+  };
+
+  using provider_bundles = std::vector<provider_bundle>;
+}
+
+#endif // PHLEX_CORE_PROVIDER_BUNDLE_HPP

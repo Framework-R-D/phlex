@@ -2,7 +2,7 @@
 #define PHLEX_CORE_SOURCE_HPP
 
 #include "phlex/core/product_selector.hpp"
-#include "phlex/core/provider_node.hpp"
+#include "phlex/core/provider_bundle.hpp"
 #include "phlex/export/core.hpp"
 #include "phlex/model/index_generator.hpp"
 #include "phlex/model/node_name.hpp"
@@ -14,6 +14,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace phlex::detail {
 
