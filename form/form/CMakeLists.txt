@@ -11,6 +11,7 @@ add_library(
   config.cpp
   form_source_type_registry.cpp
   cell_conversion.cpp
+  association_products.cpp
 )
 
 target_link_libraries(form PRIVATE persistence form_util PUBLIC phlex::model)

@@ -1,6 +1,7 @@
 #ifndef PHLEX_MODEL_PRODUCTS_HPP
 #define PHLEX_MODEL_PRODUCTS_HPP
 
+#include "phlex/model/fwd.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/phlex_model_export.hpp"
 
@@ -11,6 +12,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -22,6 +24,9 @@ namespace phlex::experimental {
     virtual ~product_base() = default;
     virtual void const* address() const = 0;
     virtual std::type_info const& type() const = 0;
+    // The columns of an association product, or null for any other product.  An output
+    // module holds only this base, so it cannot ask the product's static type.
+    virtual association_columns const* as_association() const noexcept { return nullptr; }
   };
   using product_ptr = std::unique_ptr<product_base>;
 
@@ -34,12 +39,20 @@ namespace phlex::experimental {
     // class template.
     explicit product(T&& prod) : obj{std::move(prod)} {}
 
-    // The following two final overrides of virtual member functions are not
+    // The following final overrides of virtual member functions are not
     // instantiated unless they are needed in some compilers (e.g. GCC and Clang), so unless
     // tested explicitly, compilation errors may hide until exposed by user code.
     // NOLINTBEGIN(portability-template-virtual-member-function)
     void const* address() const final { return &obj; }
     std::type_info const& type() const final { return typeid(T); }
+    association_columns const* as_association() const noexcept final
+    {
+      if constexpr (std::is_base_of_v<association_columns, std::remove_cvref_t<T>>) {
+        return &obj;
+      } else {
+        return nullptr;
+      }
+    }
     // NOLINTEND(portability-template-virtual-member-function)
 
     std::remove_cvref_t<T> obj;

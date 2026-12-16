@@ -467,6 +467,80 @@ target_link_libraries(passthrough_vector PRIVATE phlex::module)
 add_library(generate_waveform MODULE generate_waveform.cpp)
 target_link_libraries(generate_waveform PRIVATE phlex::module phlex::form form_test_data_products)
 
+# An association is written as plain containers and read back without the association type. The
+# job does not write the wires that the association refers to.
+if(FORM_USE_ROOT_STORAGE)
+  add_library(association_example MODULE association_example_module.cpp)
+  target_link_libraries(association_example PRIVATE phlex::module)
+
+  add_executable(form_association_check form_association_check.cpp)
+  target_link_libraries(form_association_check PRIVATE form phlex::model)
+  target_include_directories(
+    form_association_check
+    PRIVATE ${PROJECT_SOURCE_DIR}/form ${PROJECT_SOURCE_DIR}
+  )
+
+  cet_test(
+    job:form_association_write
+    HANDBUILT
+    TEST_EXEC
+    phlex::phlex
+    TEST_ARGS
+    -c
+    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_write.jsonnet
+    TEST_WORKDIR
+    form_association
+    TEST_PROPERTIES
+    ENVIRONMENT
+    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+  )
+  cet_test(
+    form_association_check
+    HANDBUILT
+    TEST_EXEC
+    form_association_check
+    TEST_ARGS
+    association_job.root
+    hit_finder:find_hits
+    test
+    DIRTY_WORKDIR
+    TEST_WORKDIR
+    form_association
+    REQUIRED_FIXTURES
+    job:form_association_write
+  )
+
+  # An association that the layout cannot represent is rejected when it is written.
+  cet_test(
+    job:form_association_write_whole_product
+    HANDBUILT
+    TEST_EXEC
+    phlex::phlex
+    TEST_ARGS
+    -c
+    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_write_whole_product.jsonnet
+    TEST_PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "Cannot write association .*wire_hits.*: its left side contains a whole-product reference"
+    ENVIRONMENT
+    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+  )
+
+  # The same association is not checked when the job does not write it.
+  cet_test(
+    job:form_association_not_written
+    HANDBUILT
+    TEST_EXEC
+    phlex::phlex
+    TEST_ARGS
+    -c
+    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_not_written.jsonnet
+    TEST_PROPERTIES
+    ENVIRONMENT
+    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+  )
+endif()
+
 cet_test(
   job:form_source_coverage_write_ttree
   HANDBUILT

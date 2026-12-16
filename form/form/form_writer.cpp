@@ -124,7 +124,8 @@ namespace form::experimental {
         continue; // already resolved on an earlier write
       }
 
-      auto const cfg_it = config_by_product_.find(pb.label);
+      auto const cfg_it =
+        config_by_product_.find(pb.configured_as.empty() ? pb.label : pb.configured_as);
       if (cfg_it == config_by_product_.end()) {
         // Phlex forwards every product in a store to the output module, including ones this writer
         // was never configured to persist. Leave the empty plan entry so we skip -- and log -- it

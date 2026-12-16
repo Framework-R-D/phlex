@@ -31,6 +31,7 @@ namespace phlex::detail {
 namespace phlex::experimental {
   template <typename L, typename R, typename D>
   class association;
+  class association_columns;
 
   class data_product_concept;
   class data_product_concept_registry;

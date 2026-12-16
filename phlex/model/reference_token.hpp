@@ -172,8 +172,13 @@ namespace phlex::experimental {
     bool is_bound() const noexcept { return std::holds_alternative<element_token>(state_); }
     bool is_local() const noexcept { return not is_bound(); }
 
-    element_token const& token() const { return std::get<element_token>(state_); }
-    local_reference const& local_target() const { return std::get<local_reference>(state_); }
+    element_token const& token() const& { return std::get<element_token>(state_); }
+    local_reference const& local_target() const& { return std::get<local_reference>(state_); }
+
+    // An association assembles its rows on request, so the reference in a row is often a
+    // temporary.  A temporary gives up its contents by value; a reference would dangle.
+    element_token token() && { return std::get<element_token>(std::move(state_)); }
+    local_reference local_target() && { return std::get<local_reference>(std::move(state_)); }
 
     // Invoked by the framework once the identity of the output product is known.
     void bind(cell_coordinate cell, product_locator product)

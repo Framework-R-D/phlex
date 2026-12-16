@@ -9,6 +9,9 @@ namespace form::experimental {
     std::string label;
     void const* data;
     std::type_info const* type;
+    // The configured product whose destinations this container uses, when it is one of
+    // several containers written for that product.  Empty means 'label'.
+    std::string configured_as{};
   };
 }
 

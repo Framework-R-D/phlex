@@ -141,6 +141,7 @@ cet_test(
 )
 cet_test(reference_token USE_CATCH2_MAIN SOURCE reference_token_test.cpp LIBRARIES phlex::core_internal)
 cet_test(reference_resolution USE_CATCH2_MAIN SOURCE reference_resolution_test.cpp LIBRARIES phlex::core_internal)
+cet_test(association_columns USE_CATCH2_MAIN SOURCE association_columns_test.cpp LIBRARIES phlex::model)
 cet_test(
   resolved_association
   USE_CATCH2_MAIN

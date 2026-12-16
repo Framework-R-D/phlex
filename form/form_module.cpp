@@ -1,5 +1,7 @@
+#include "form/association_products.hpp"
 #include "form/product_with_name.hpp"
 #include "phlex/configuration.hpp"
+#include "phlex/model/association_columns.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/module.hpp"
@@ -14,10 +16,12 @@
 
 #include <algorithm>
 #include <cassert>
+#include <deque>
 #include <exception>
 #include <format>
 #include <iostream>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -94,6 +98,9 @@ namespace {
   public:
     explicit form_output_module(form::experimental::config::item_config const& output_cfg)
     {
+      for (auto const& item : output_cfg.get_items()) {
+        configured_products_.insert(item.product_name);
+      }
       form::experimental::config::tech_setting_config const tech_cfg;
       form_interface_ =
         std::make_unique<form::experimental::form_writer_interface>(output_cfg, tech_cfg);
@@ -148,6 +155,10 @@ namespace {
       // Reserve space for efficiency - avoid reallocations
       products.reserve(store.size());
 
+      // An association is written as several containers, some of which exist only in its
+      // layout. The layouts must stay where they are until the write below has finished.
+      std::deque<phlex::experimental::association_layout> association_layouts;
+
       // Iterate through all products in the store
       for (auto const& [product_spec, product_ptr] : store) {
         // product_spec: "tracks" (from the map key)
@@ -155,6 +166,18 @@ namespace {
         assert(product_ptr && "store should not contain null product_ptr");
 
         std::cout << "  Product: " << product_spec.to_string() << "\n";
+
+        if (auto const* association = product_ptr->as_association()) {
+          // An association that is not written may hold references a file cannot represent.
+          auto const label = std::string{product_spec.suffix().text()};
+          if (configured_products_.contains(label)) {
+            auto const& layout =
+              association_layouts.emplace_back(phlex::experimental::layout_for_writing(
+                *association, *store.index(), product_spec.to_string()));
+            form::experimental::append_association_products(products, label, layout);
+          }
+          continue;
+        }
 
         // Create FORM product with metadata
         products.emplace_back(std::string{product_spec.suffix().text()}, // label, from map key
@@ -172,6 +195,7 @@ namespace {
 
   private:
     std::unique_ptr<form::experimental::form_writer_interface> form_interface_;
+    std::set<std::string> configured_products_;
   };
 
 }
