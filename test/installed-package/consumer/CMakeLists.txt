@@ -1,0 +1,55 @@
+cmake_minimum_required(VERSION 3.31)
+project(phlex_role_consumer LANGUAGES CXX)
+
+find_package(
+  phlex
+  REQUIRED
+  CONFIG
+  PATHS "${PHLEX_TEST_PREFIX}"
+  NO_DEFAULT_PATH
+  NO_CMAKE_FIND_ROOT_PATH
+)
+cmake_path(IS_PREFIX PHLEX_TEST_PREFIX "${phlex_CONFIG}" NORMALIZE staged_package)
+if(NOT staged_package)
+  message(FATAL_ERROR "Expected staged Phlex package, found ${phlex_CONFIG}")
+endif()
+
+# Each role must upgrade this baseline through its exported usage requirements.
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+# The loader must initialize the same sanitizer runtime as the installed libraries.
+if(ENABLE_ASAN)
+  add_compile_options(-fsanitize=address)
+  add_link_options(-fsanitize=address)
+endif()
+if(ENABLE_TSAN)
+  add_compile_options(-fsanitize=thread)
+  add_link_options(-fsanitize=thread)
+endif()
+enable_testing()
+add_executable(load_plugin load_plugin.cpp)
+target_link_libraries(load_plugin PRIVATE ${CMAKE_DL_LIBS})
+
+function(role_plugin name role entrypoint)
+  add_library(${name} MODULE ${name}.cpp)
+  target_link_libraries(${name} PRIVATE phlex::${role})
+  # Hidden-visibility entry-point exports are a separate contract.
+  set_target_properties(
+    ${name}
+    PROPERTIES CXX_VISIBILITY_PRESET default VISIBILITY_INLINES_HIDDEN OFF
+  )
+  # Clang sanitizer modules intentionally resolve runtime symbols from the loader.
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ENABLE_ASAN AND NOT ENABLE_TSAN)
+    target_link_options(${name} PRIVATE "LINKER:--no-undefined")
+  elseif(APPLE)
+    target_link_options(${name} PRIVATE "LINKER:-undefined,error")
+  endif()
+  add_test(NAME ${name} COMMAND load_plugin "$<TARGET_FILE:${name}>" ${entrypoint})
+endfunction()
+
+role_plugin(module module create_module)
+role_plugin(providers source create_source)
+role_plugin(source source create_source)
+role_plugin(resource resource create_resources)
+role_plugin(driver driver create_driver)

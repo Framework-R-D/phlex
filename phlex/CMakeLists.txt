@@ -6,47 +6,20 @@ add_subdirectory(utilities)
 add_subdirectory(model)
 add_subdirectory(core)
 
-cet_make_library(
-  LIBRARY_NAME
-  phlex_module
-  EXPORT_NAME
-  module
-  INTERFACE
-  NO_SOURCE
-  LIBRARIES
-  Boost::boost
-  Boost::json
-  phlex::core
-  phlex::configuration
-)
-
-cet_make_library(
-  LIBRARY_NAME
-  phlex_source
-  EXPORT_NAME
-  source
-  INTERFACE
-  NO_SOURCE
-  LIBRARIES
-  Boost::boost
-  Boost::json
-  phlex::core
-  phlex::configuration
-)
-
-cet_make_library(
-  LIBRARY_NAME
-  phlex_resource
-  EXPORT_NAME
-  resource
-  INTERFACE
-  NO_SOURCE
-  LIBRARIES
-  Boost::boost
-  Boost::json
-  phlex::core
-  phlex::configuration
-)
+# Each registration role supplies the complete framework usage requirements.
+# cetmodules exports phlex_<role> as phlex::<role>.
+foreach(role IN ITEMS module source resource driver)
+  cet_make_library(
+    LIBRARY_NAME
+    phlex_${role}
+    INTERFACE
+    NO_SOURCE
+    LIBRARIES
+    phlex::core
+    phlex::configuration
+  )
+  target_compile_features(phlex_${role} INTERFACE cxx_std_23)
+endforeach()
 
 cet_make_library(
   LIBRARY_NAME
