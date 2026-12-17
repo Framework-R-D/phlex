@@ -91,7 +91,7 @@ namespace phlex::detail {
                  FT f, // NOLINT(performance-unnecessary-value-param)
                  concurrency c)
     {
-      return make_registration<observer_node, declared_observer_ptr>(
+      return make_registration<observer_node, observer_ptr>(
         config_,
         name,
         stage_,
@@ -128,7 +128,7 @@ namespace phlex::detail {
                    FT f, // NOLINT(performance-unnecessary-value-param)
                    concurrency c)
     {
-      return make_registration<transform_node, declared_transform_ptr>(
+      return make_registration<transform_node, transform_ptr>(
         config_,
         name,
         stage_,
@@ -147,7 +147,7 @@ namespace phlex::detail {
                    FT f, // NOLINT(performance-unnecessary-value-param)
                    concurrency c)
     {
-      return make_registration<predicate_node, declared_predicate_ptr>(
+      return make_registration<predicate_node, predicate_ptr>(
         config_,
         name,
         stage_,

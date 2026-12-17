@@ -1,4 +1,4 @@
-#include "phlex/core/declared_observer.hpp"
+#include "phlex/core/observer.hpp"
 
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/product_selector.hpp"
@@ -11,10 +11,10 @@
 #include <vector>
 
 namespace phlex::detail {
-  declared_observer::declared_observer(phlex::experimental::node_name name,
-                                       std::vector<std::string> predicates,
-                                       product_selectors input_products,
-                                       tbb::flow::graph& graph) :
+  observer::observer(phlex::experimental::node_name name,
+                     std::vector<std::string> predicates,
+                     product_selectors input_products,
+                     tbb::flow::graph& graph) :
     consumer{std::move(name),
              std::move(predicates),
              std::move(input_products),
@@ -23,5 +23,5 @@ namespace phlex::detail {
   {
   }
 
-  declared_observer::~declared_observer() = default;
+  observer::~observer() = default;
 }

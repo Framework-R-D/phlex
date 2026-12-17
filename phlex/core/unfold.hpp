@@ -1,5 +1,5 @@
-#ifndef PHLEX_CORE_DECLARED_UNFOLD_HPP
-#define PHLEX_CORE_DECLARED_UNFOLD_HPP
+#ifndef PHLEX_CORE_UNFOLD_HPP
+#define PHLEX_CORE_UNFOLD_HPP
 
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/message.hpp"
@@ -36,7 +36,7 @@ namespace phlex::detail {
 
   private:
     phlex::experimental::product_store_ptr parent_;
-    // References declared_unfold data members, which outlive this short-lived object.
+    // References unfold data members, which outlive this short-lived object.
     gsl::not_null<phlex::experimental::node_name const*> node_name_;
     gsl::not_null<phlex::experimental::identifier const*> stage_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
@@ -45,14 +45,14 @@ namespace phlex::detail {
     std::size_t child_count_ = 0;
   };
 
-  class PHLEX_EXPORT_CORE declared_unfold : public consumer, public producer {
+  class PHLEX_EXPORT_CORE unfold : public consumer, public producer {
   public:
-    declared_unfold(phlex::experimental::node_name const& name,
-                    std::vector<std::string> predicates,
-                    product_selectors input_products,
-                    tbb::flow::graph& graph,
-                    std::string child_layer);
-    ~declared_unfold() override;
+    unfold(phlex::experimental::node_name const& name,
+           std::vector<std::string> predicates,
+           product_selectors input_products,
+           tbb::flow::graph& graph,
+           std::string child_layer);
+    ~unfold() override;
 
     phlex::experimental::node_name const& name() const noexcept override
     {
@@ -68,8 +68,8 @@ namespace phlex::detail {
     std::string child_layer_;
   };
 
-  using declared_unfold_ptr = std::unique_ptr<declared_unfold>;
-  using declared_unfolds = simple_ptr_map<declared_unfold_ptr>;
+  using unfold_ptr = std::unique_ptr<unfold>;
+  using unfold_map = simple_ptr_map<unfold_ptr>;
 }
 
-#endif // PHLEX_CORE_DECLARED_UNFOLD_HPP
+#endif // PHLEX_CORE_UNFOLD_HPP

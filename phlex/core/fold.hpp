@@ -1,5 +1,5 @@
-#ifndef PHLEX_CORE_DECLARED_FOLD_HPP
-#define PHLEX_CORE_DECLARED_FOLD_HPP
+#ifndef PHLEX_CORE_FOLD_HPP
+#define PHLEX_CORE_FOLD_HPP
 
 #include "phlex/core/consumer.hpp"
 #include "phlex/core/message.hpp"
@@ -17,14 +17,14 @@
 #include <vector>
 
 namespace phlex::detail {
-  class PHLEX_EXPORT_CORE declared_fold : public consumer, public producer {
+  class PHLEX_EXPORT_CORE fold : public consumer, public producer {
   public:
-    declared_fold(phlex::experimental::node_name name,
-                  std::vector<std::string> predicates,
-                  product_selectors input_products,
-                  tbb::flow::graph& graph,
-                  std::string partition_layer);
-    ~declared_fold() override;
+    fold(phlex::experimental::node_name name,
+         std::vector<std::string> predicates,
+         product_selectors input_products,
+         tbb::flow::graph& graph,
+         std::string partition_layer);
+    ~fold() override;
 
     phlex::experimental::node_name const& name() const noexcept override
     {
@@ -37,8 +37,8 @@ namespace phlex::detail {
     phlex::experimental::identifier partition_layer_;
   };
 
-  using declared_fold_ptr = std::unique_ptr<declared_fold>;
-  using declared_folds = simple_ptr_map<declared_fold_ptr>;
+  using fold_ptr = std::unique_ptr<fold>;
+  using fold_map = simple_ptr_map<fold_ptr>;
 }
 
-#endif // PHLEX_CORE_DECLARED_FOLD_HPP
+#endif // PHLEX_CORE_FOLD_HPP

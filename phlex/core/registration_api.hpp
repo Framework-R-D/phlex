@@ -297,7 +297,7 @@ namespace phlex::detail {
       graph_{g},
       partition_{std::move(partition)},
       init_{std::forward<InitArgs>(init_args)...},
-      registrar_{nodes.registrar_for<declared_fold_ptr>(errors)},
+      registrar_{nodes.registrar_for<fold_ptr>(errors)},
       resources_{resources}
     {
     }
@@ -335,7 +335,7 @@ namespace phlex::detail {
             std::move(partition_),
             resources_);
         });
-      return upstream_predicates<declared_fold_ptr, num_outputs>{std::move(registrar_), config_};
+      return upstream_predicates<fold_ptr, num_outputs>{std::move(registrar_), config_};
     }
 
     auto input_family(std::array<product_selector, num_inputs - 1> input_args)
@@ -373,7 +373,7 @@ namespace phlex::detail {
     tbb::flow::graph& graph_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
     std::string partition_;
     init_tuple init_;
-    registrar<declared_fold_ptr> registrar_;
+    registrar<fold_ptr> registrar_;
     resource_catalog& resources_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
   };
 
@@ -409,7 +409,7 @@ namespace phlex::detail {
                resource_catalog& resources,
                std::string destination_data_layer) :
       config_{config},
-      registrar_{nodes.registrar_for<declared_unfold_ptr>(errors)},
+      registrar_{nodes.registrar_for<unfold_ptr>(errors)},
       name_{phlex::experimental::internal::make_node_name(config, name)},
       stage_{stage},
       concurrency_{c.value},
@@ -452,7 +452,7 @@ namespace phlex::detail {
           std::move(destination_layer_),
           resources_);
       });
-      return upstream_predicates<declared_unfold_ptr, num_outputs>{std::move(registrar_), config_};
+      return upstream_predicates<unfold_ptr, num_outputs>{std::move(registrar_), config_};
     }
 
     auto input_family(std::array<product_selector, num_inputs> input_args)
@@ -482,7 +482,7 @@ namespace phlex::detail {
 
   private:
     configuration const* config_;
-    registrar<declared_unfold_ptr> registrar_;
+    registrar<unfold_ptr> registrar_;
     phlex::experimental::node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
     phlex::experimental::identifier const& stage_;

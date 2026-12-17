@@ -1,7 +1,7 @@
-#include "phlex/core/declared_transform.hpp"
 #include "phlex/core/message.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource/catalog.hpp"
+#include "phlex/core/transform.hpp"
 #include "phlex/core/transform_node.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
@@ -122,7 +122,7 @@ TEST_CASE("transform_node directly transforms one input product", "[transform_no
                                      {input_selector},
                                      {},
                                      resources};
-  declared_transform& transform = node;
+  phlex::detail::transform& transform = node;
 
   auto const& output_specs = transform.output();
   REQUIRE(output_specs.size() == 1u);
@@ -169,7 +169,7 @@ TEST_CASE("transform_node stores multiple output products", "[transform_node]")
                                      {input_selector},
                                      {"number", "label"},
                                      resources};
-  declared_transform& transform = node;
+  phlex::detail::transform& transform = node;
 
   oneapi::tbb::flow::queue_node<message> sink{graph};
   make_edge(transform.output_port(), sink);
@@ -220,7 +220,7 @@ TEST_CASE("transform_node receives a resource token", "[transform_node][resource
                                                          {input_selector},
                                                          {},
                                                          resources};
-  declared_transform& transform = node;
+  phlex::detail::transform& transform = node;
 
   oneapi::tbb::flow::queue_node<message> sink{graph};
   make_edge(transform.output_port(), sink);
@@ -257,7 +257,7 @@ TEST_CASE("transform_node receives an unlimited resource", "[transform_node][res
     {input_selector},
     {},
     resources};
-  declared_transform& transform = node;
+  phlex::detail::transform& transform = node;
 
   oneapi::tbb::flow::queue_node<message> sink{graph};
   make_edge(transform.output_port(), sink);

@@ -6,7 +6,6 @@
 
 #include "phlex/core/concepts.hpp"
 #include "phlex/core/consumer.hpp"
-#include "phlex/core/declared_transform.hpp"
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/input_arguments.hpp"
 #include "phlex/core/join_registration.hpp"
@@ -15,6 +14,7 @@
 #include "phlex/core/node_builder.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource_api.hpp"
+#include "phlex/core/transform.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
@@ -43,7 +43,7 @@
 namespace phlex::detail {
 
   template <typename AlgorithmBits, typename... Resources>
-  class transform_node : public declared_transform {
+  class transform_node : public transform {
     using function_t = AlgorithmBits::algorithm_type;
 
     static constexpr auto num_resources = sizeof...(Resources);
@@ -66,7 +66,7 @@ namespace phlex::detail {
                    product_selectors input_products,
                    std::vector<std::string> output,
                    resource_catalog& resources) :
-      declared_transform{std::move(algo_name), std::move(predicates), std::move(input_products), g},
+      transform{std::move(algo_name), std::move(predicates), std::move(input_products), g},
       output_{
         to_product_specifications(name(), std::move(output), make_output_type_ids<function_t>())},
       join_{make_join_or_none<num_products>(g, name().to_string(), layers())},
