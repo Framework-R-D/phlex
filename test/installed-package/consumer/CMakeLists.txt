@@ -14,6 +14,12 @@ if(NOT staged_package)
   message(FATAL_ERROR "Expected staged Phlex package, found ${phlex_CONFIG}")
 endif()
 
+get_target_property(gsl_target Microsoft.GSL::GSL ALIASED_TARGET)
+if(NOT gsl_target)
+  set(gsl_target Microsoft.GSL::GSL)
+endif()
+target_compile_definitions(${gsl_target} INTERFACE PHLEX_TEST_MODEL_USES_GSL=1)
+
 # Each role must upgrade this baseline through its exported usage requirements.
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -53,3 +59,9 @@ role_plugin(providers source create_source)
 role_plugin(source source create_source)
 role_plugin(resource resource create_resources)
 role_plugin(driver driver create_driver)
+
+# This consumer links only phlex::model and checks its GSL usage transitively.
+add_executable(phlex_model_only model_only.cpp)
+target_link_libraries(phlex_model_only PRIVATE phlex::model)
+target_compile_features(phlex_model_only PRIVATE cxx_std_23)
+add_test(NAME phlex_model_only COMMAND phlex_model_only)
