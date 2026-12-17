@@ -45,6 +45,9 @@ namespace form::experimental {
                                      std::string const& stage,
                                      std::string const& product_name);
 
+    /// List every product the input files hold; see i_persistence_reader::list_products().
+    form::detail::experimental::input_contents products();
+
   private:
     std::unique_ptr<form::detail::experimental::i_persistence_reader> pers_reader_;
   };

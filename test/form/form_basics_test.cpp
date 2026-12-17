@@ -805,6 +805,47 @@ TEST_CASE("navigation catalog: an unreadable dictionary is named when a product 
                     ContainsSubstring("added twice"));
 }
 
+TEST_CASE("navigation catalog: every recorded product is listed with all its locations", "[form]")
+{
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  product_identity const hits{.creator = "tracker", .stage = "stage1", .label = "hits"};
+  product_identity const later_hits{.creator = "tracker", .stage = "stage2", .label = "hits"};
+  product_identity const showers{.creator = "shower", .stage = "stage1", .label = "showers"};
+  cell_hierarchy const events{{"event"}};
+  cell_hierarchy const segments{{"event", "segment"}};
+
+  auto ttree = dictionary_of({showers, hits}, root_ttree, events);
+  add_row(ttree, hits, root_ttree, segments);
+  navigation_catalog catalog{"listing.root"};
+  catalog.add(root_ttree, ttree);
+  catalog.add(root_rntuple, dictionary_of({later_hits, hits}, root_rntuple, events));
+
+  // Ordered by identity, whatever order the dictionaries recorded them in.
+  auto const& products = catalog.products();
+  std::vector<product_identity> listed;
+  listed.reserve(products.size());
+  for (auto const& entry : products) {
+    listed.push_back(entry.first);
+  }
+  CHECK(listed == std::vector{showers, hits, later_hits});
+
+  // Each product keeps every location, not only the one a read would choose.
+  CHECK(products.at(hits) == catalog.locations(hits));
+  CHECK(products.at(hits).size() == 3);
+  CHECK(products.at(showers).size() == 1);
+  CHECK(catalog.unreadable().empty());
+
+  // An unreadable dictionary is reported rather than listed as holding nothing.
+  navigation_catalog partial{"partial.root"};
+  partial.add(root_rntuple, dictionary_of({hits}, root_rntuple, events));
+  partial.add_unreadable(root_ttree, "no such container");
+  CHECK(partial.products().size() == 1);
+  CHECK(partial.unreadable() ==
+        std::map<form::technology::id, std::string>{{root_ttree, "no such container"}});
+}
+
 TEST_CASE("navigation catalog: a malformed dictionary is refused", "[form]")
 {
   using Catch::Matchers::ContainsSubstring;
@@ -993,6 +1034,17 @@ TEST_CASE("persistence_reader: throws when no input file is configured", "[form]
   CHECK_THROWS_WITH(
     reader->read("creator", test_stage, "nonexistent", "[event:1]", &data, typeid(int)),
     ContainsSubstring("no input files are configured"));
+}
+
+TEST_CASE("persistence_reader: no input files hold no products", "[form]")
+{
+  using namespace form::experimental::config;
+
+  // Listing reports what is stored, so no files is an empty listing rather than an error.
+  form::experimental::form_reader_interface reader{{}, tech_setting_config{}};
+  auto const contents = reader.products();
+  CHECK(contents.products.empty());
+  CHECK(contents.unreadable.empty());
 }
 
 TEST_CASE("persistence_reader: rejects an input file listed more than once", "[form]")

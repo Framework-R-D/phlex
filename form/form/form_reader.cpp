@@ -51,4 +51,9 @@ namespace form::experimental {
   {
     return pers_reader_->list_indices(creator, stage, product_name);
   }
+
+  form::detail::experimental::input_contents form_reader_interface::products()
+  {
+    return pers_reader_->list_products();
+  }
 }

@@ -82,6 +82,12 @@ namespace form::detail::experimental {
     /// file holds no such product.
     std::vector<product_location> read_locations(product_identity const& key) const;
 
+    /// Products recorded in readable dictionaries, ordered by identity, with their locations.
+    std::map<product_identity, std::vector<product_location>> const& products() const;
+
+    /// Technologies whose dictionaries could not be read, with the reason for each.
+    std::map<form::technology::id, std::string> const& unreadable() const;
+
   private:
     [[noreturn]] void missing(product_identity const& key, std::string const& where) const;
 

@@ -14,6 +14,7 @@
 #include "storage/istorage.hpp"
 #include "util/error.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -121,6 +122,30 @@ std::vector<std::string> persistence_reader::list_indices(std::string const& cre
     return token{file_name, full_label, file_technology};
   }();
   return store_reader_->list_indices(index, tech_settings_);
+}
+
+input_contents persistence_reader::list_products()
+{
+  std::scoped_lock const lock{mutex_};
+  input_contents contents;
+  for (auto const& file_name : input_files_) {
+    auto const& catalog = catalog_of(file_name);
+    for (auto const& [identity, locations] : catalog.products()) {
+      stored_product product{.file_name = file_name, .identity = identity, .locations = {}};
+      product.locations.reserve(locations.size());
+      for (auto const& location : locations) {
+        product.locations.push_back(stored_location{.technology = location.technology,
+                                                    .hierarchy_key = location.hierarchy_key});
+      }
+      std::ranges::sort(product.locations);
+      contents.products.push_back(std::move(product));
+    }
+    for (auto const& [technology, reason] : catalog.unreadable()) {
+      contents.unreadable.push_back(
+        unreadable_dictionary{.file_name = file_name, .technology = technology, .reason = reason});
+    }
+  }
+  return contents;
 }
 
 std::unique_ptr<token> persistence_reader::get_token(std::string const& creator,

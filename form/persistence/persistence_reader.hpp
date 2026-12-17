@@ -57,6 +57,8 @@ namespace form::detail::experimental {
                                           std::string const& stage,
                                           std::string const& label) override;
 
+    input_contents list_products() override;
+
   private:
     std::unique_ptr<token> get_token(std::string const& creator,
                                      std::string const& stage,
