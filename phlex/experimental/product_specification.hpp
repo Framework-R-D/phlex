@@ -1,0 +1,6 @@
+#ifndef PHLEX_EXPERIMENTAL_PRODUCT_SPECIFICATION_HPP
+#define PHLEX_EXPERIMENTAL_PRODUCT_SPECIFICATION_HPP
+
+#include "phlex/model/product_specification.hpp" // IWYU pragma: export
+
+#endif // PHLEX_EXPERIMENTAL_PRODUCT_SPECIFICATION_HPP

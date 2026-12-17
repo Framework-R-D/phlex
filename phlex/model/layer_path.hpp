@@ -1,5 +1,7 @@
 #ifndef PHLEX_MODEL_LAYER_PATH_HPP
 #define PHLEX_MODEL_LAYER_PATH_HPP
+
+// IWYU pragma: private, include "phlex/experimental/layer_path.hpp"
 #include "phlex/export/model.hpp"
 #include "phlex/model/identifier.hpp"
 

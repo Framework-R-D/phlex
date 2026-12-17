@@ -1,7 +1,7 @@
-#include "phlex/model/data_cell_index.hpp"
-#include "phlex/model/fixed_hierarchy.hpp"
+#include "phlex/data_cell_index.hpp"
+#include "phlex/experimental/layer_path.hpp"
+#include "phlex/fixed_hierarchy.hpp"
 #include "phlex/model/fwd.hpp"
-#include "phlex/model/layer_path.hpp"
 // Completes framework_driver, which fwd.hpp aliases to a forward-declared template.
 #include "phlex/utilities/resumable_driver.hpp" // IWYU pragma: keep
 

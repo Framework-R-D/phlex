@@ -6,6 +6,7 @@
 #include "phlex/export/core.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
+#include "phlex/model/product_specification.hpp"
 #include "phlex/model/type_id.hpp"
 
 #include <oneapi/tbb/flow_graph.h>

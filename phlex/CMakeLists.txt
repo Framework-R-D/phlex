@@ -69,3 +69,14 @@ install(
   DESTINATION include/phlex
 )
 install(FILES detail/plugin_macros.hpp DESTINATION include/phlex/detail)
+install(
+  FILES
+    experimental/layer_path.hpp
+    experimental/product.hpp
+    experimental/product_specification.hpp
+    experimental/product_store.hpp
+    experimental/provider_function.hpp
+    experimental/send.hpp
+    experimental/type_id.hpp
+  DESTINATION include/phlex/experimental
+)

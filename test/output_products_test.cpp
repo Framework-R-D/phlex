@@ -7,14 +7,15 @@
 
 #include "phlex/concurrency.hpp"
 #include "phlex/core/framework_graph.hpp"
-#include "phlex/core/product_selector.hpp"
-#include "phlex/core/source.hpp"
-#include "phlex/model/data_cell_index.hpp"
-#include "phlex/model/identifier.hpp"
-#include "phlex/model/product_store.hpp"
-#include "phlex/model/products.hpp"
-#include "phlex/model/type_id.hpp"
+#include "phlex/data_cell_index.hpp"
+#include "phlex/experimental/product.hpp"
+#include "phlex/experimental/product_specification.hpp"
+#include "phlex/experimental/product_store.hpp"
+#include "phlex/experimental/type_id.hpp"
+#include "phlex/identifier.hpp"
+#include "phlex/product_selector.hpp"
 #include "phlex/provider_bundle.hpp"
+#include "phlex/source.hpp"
 #include "plugins/layer_generator.hpp"
 
 #include <catch2/catch_test_macros.hpp>

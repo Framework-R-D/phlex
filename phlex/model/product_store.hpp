@@ -1,12 +1,14 @@
 #ifndef PHLEX_MODEL_PRODUCT_STORE_HPP
 #define PHLEX_MODEL_PRODUCT_STORE_HPP
 
+// IWYU pragma: private, include "phlex/experimental/product_store.hpp"
+
 #include "phlex/export/model.hpp"
 #include "phlex/model/data_cell_index.hpp"
-#include "phlex/model/fwd.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
+#include "phlex/model/product_store_fwd.hpp" // IWYU pragma: export
 #include "phlex/model/products.hpp"
 
 #include <gsl/pointers>

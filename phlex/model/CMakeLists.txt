@@ -42,10 +42,13 @@ install(
     flush_gate.hpp
     data_layer_hierarchy.hpp
     data_cell_index.hpp
+    data_cell_index_fwd.hpp
     identifier.hpp
+    identifier_or_empty.hpp
     layer_path.hpp
     product_specification.hpp
     product_store.hpp
+    product_store_fwd.hpp
     products.hpp
     type_id.hpp
     data_product_concept.hpp
