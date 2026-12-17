@@ -26,11 +26,12 @@
 #include "phlex/core/framework_graph.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource_api.hpp"
-#include "phlex/model/data_cell_index.hpp"
 #include "phlex/utilities/sleep_for.hpp"
 #include "phlex/utilities/thread_counter.hpp"
 #include "plugins/layer_generator.hpp"
+#include "test/fold_test_algorithms.hpp"
 #include "test/ostream_logger.hpp"
+#include "test/resources_for_testing.hpp"
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -48,11 +49,10 @@
 #include <vector>
 
 using namespace phlex;
+using namespace phlex::test;
 using namespace std::chrono_literals;
 
 namespace {
-  void add(std::atomic<unsigned int>& counter, unsigned int number) { counter += number; }
-
   /// Accumulates the sum and count of `number` values into the two elements of `result`.
   /// `result` must remain valid for the duration of the call, and updates to both atomic
   /// counters are safe under concurrent fold execution.
@@ -76,15 +76,8 @@ namespace {
     CHECK(sum == 10u);
   }
 
-  // Provider algorithm
-  unsigned int provide_number(data_cell_index const& id) { return id.number(); }
-
-  struct fold_resource_1 {
-    using token_type = fold_resource_1 const*;
-  };
-
-  struct fold_resource_2 {
-    using token_type = fold_resource_2 const*;
+  struct second_pointer_token_resource {
+    using token_type = second_pointer_token_resource const*;
   };
 }
 
@@ -292,8 +285,8 @@ TEST_CASE("Fold receives a resource token", "[graph][fold][resource]")
 
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
-  g.add_serialized_resource<fold_resource_1>();
-  g.add_serialized_resource<fold_resource_2>();
+  g.add_serialized_resource<pointer_token_resource>();
+  g.add_serialized_resource<second_pointer_token_resource>();
 
   g.provide("provide_number", provide_number, concurrency::unlimited)
     .output_product("input", "number", "event");
@@ -301,8 +294,8 @@ TEST_CASE("Fold receives a resource token", "[graph][fold][resource]")
   auto counter = detail::thread_counter::counter_type{};
   auto add_with_resources = [&counter](std::atomic<unsigned int>& sum,
                                        unsigned int number,
-                                       fold_resource_1 const*,
-                                       fold_resource_2 const*) {
+                                       pointer_token_resource const*,
+                                       second_pointer_token_resource const*) {
     detail::thread_counter const throw_if_more_than_one_thread{counter};
     detail::spin_for(5ms);
     sum += number;
@@ -310,7 +303,8 @@ TEST_CASE("Fold receives a resource token", "[graph][fold][resource]")
 
   auto const input = product_selector{.creator = "input", .layer = "event", .suffix = "number"};
   g.fold("resource_add", add_with_resources, concurrency::unlimited, "run")
-    .input_family(input, resource<fold_resource_1>{}, resource<fold_resource_2>{});
+    .input_family(
+      input, resource<pointer_token_resource>{}, resource<second_pointer_token_resource>{});
   g.observe("verify_resource_sum", [](unsigned int actual) { CHECK(actual == 10u); })
     .input_family(product_selector{.creator = "resource_add", .layer = "run"});
 

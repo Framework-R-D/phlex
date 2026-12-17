@@ -11,6 +11,9 @@
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/type_id.hpp"
+#include "test/node_test_products.hpp"
+#include "test/product_store_helpers.hpp"
+#include "test/resources_for_testing.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <gsl/pointers>
@@ -26,45 +29,25 @@ using namespace phlex;
 using namespace phlex::detail;
 using namespace phlex::experimental;
 using namespace phlex::experimental::literals;
+using namespace phlex::test;
 
 namespace {
   constexpr auto message_id = 42u;
-
-  struct input_type_1 {
-    int value;
-    auto operator<=>(input_type_1 const&) const = default;
-  };
-
-  struct input_type_2 {
-    int value;
-    auto operator<=>(input_type_2 const&) const = default;
-  };
-
-  struct output_type_1 {
-    int value;
-    auto operator<=>(output_type_1 const&) const = default;
-  };
 
   struct output_type_2 {
     std::string value;
     auto operator<=>(output_type_2 const&) const = default;
   };
 
-  struct transform_resource {
-    using token_type = transform_resource const*;
-  };
-
-  struct unlimited_transform_resource {};
-
   output_type_1 double_value(input_type_1 const& input) { return {input.value * 2}; }
 
-  output_type_1 increment_with_resource(input_type_1 const& input, transform_resource const*)
+  output_type_1 increment_with_resource(input_type_1 const& input, pointer_token_resource const*)
   {
     return {input.value + 1};
   }
 
   output_type_1 increment_with_unlimited_resource(input_type_1 const& input,
-                                                  unlimited_transform_resource const*)
+                                                  unlimited_test_resource const*)
   {
     return {input.value + 1};
   }
@@ -74,25 +57,9 @@ namespace {
   }
 
   template <typename T>
-  product_specification spec(node_name const& creator)
-  {
-    return {creator, suffix_t{}, make_type_id<T>()};
-  }
-
-  template <typename T>
   product_selector selector(node_name const& creator)
   {
     return {.creator = creator, .layer = "job", .suffix = "", .type = make_type_id<T>()};
-  }
-
-  template <typename T>
-  product_store_ptr store_with_product(gsl::not_null<node_name const*> creator,
-                                       gsl::not_null<identifier const*> stage,
-                                       T value)
-  {
-    auto store = product_store::base(creator, stage);
-    store->add_product(spec<T>(*creator), std::move(value));
-    return store;
   }
 
   template <typename F>
@@ -209,17 +176,17 @@ TEST_CASE("transform_node receives a resource token", "[transform_node][resource
     gsl::not_null{&input_creator_name}, gsl::not_null{&stage_name}, input_type_1{21});
   auto alg = algorithm_bits_for(increment_with_resource);
   resource_catalog resources;
-  resources.add_serialized<transform_resource>();
+  resources.add_serialized<pointer_token_resource>();
 
-  transform_node<decltype(alg), transform_resource> node{node_name{"increment_with_resource"},
-                                                         "test_stage"_id,
-                                                         1u,
-                                                         {},
-                                                         graph,
-                                                         std::move(alg),
-                                                         {input_selector},
-                                                         {},
-                                                         resources};
+  transform_node<decltype(alg), pointer_token_resource> node{node_name{"increment_with_resource"},
+                                                             "test_stage"_id,
+                                                             1u,
+                                                             {},
+                                                             graph,
+                                                             std::move(alg),
+                                                             {input_selector},
+                                                             {},
+                                                             resources};
   phlex::detail::transform& transform = node;
 
   oneapi::tbb::flow::queue_node<message> sink{graph};
@@ -245,9 +212,9 @@ TEST_CASE("transform_node receives an unlimited resource", "[transform_node][res
     gsl::not_null{&input_creator_name}, gsl::not_null{&stage_name}, input_type_1{21});
   auto alg = algorithm_bits_for(increment_with_unlimited_resource);
   resource_catalog resources;
-  resources.add_unlimited<unlimited_transform_resource>();
+  resources.add_unlimited<unlimited_test_resource>();
 
-  transform_node<decltype(alg), unlimited_transform_resource> node{
+  transform_node<decltype(alg), unlimited_test_resource> node{
     node_name{"increment_with_unlimited_resource"},
     "test_stage"_id,
     1u,

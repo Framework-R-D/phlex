@@ -23,6 +23,7 @@
 #include "phlex/utilities/sleep_for.hpp"
 #include "phlex/utilities/thread_counter.hpp"
 #include "plugins/layer_generator.hpp"
+#include "test/fold_test_algorithms.hpp"
 #include "test/ostream_logger.hpp"
 #include "test/products_for_output.hpp"
 
@@ -32,7 +33,6 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
-#include <atomic>
 // Provides chrono literals used below but attributed to a transitive include by include-cleaner.
 #include <chrono> // IWYU pragma: keep
 #include <cstddef>
@@ -45,6 +45,7 @@
 #include <vector>
 
 using namespace phlex;
+using namespace phlex::test;
 using namespace std::chrono_literals;
 
 namespace {
@@ -80,9 +81,6 @@ namespace {
     numbers_t::const_iterator begin_;
     numbers_t::const_iterator end_;
   };
-
-  void add(std::atomic<unsigned int>& counter, unsigned number) { counter += number; }
-  void add_numbers(std::atomic<unsigned int>& counter, unsigned number) { counter += number; }
 
   using indexed_sums = std::vector<std::pair<unsigned int, unsigned int>>;
 
@@ -184,7 +182,7 @@ TEST_CASE("Splitting the processing", "[graph]")
                               "lower2")
       .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "ten_numbers"})
       .output_product_suffixes("each_number");
-    g.fold("add_numbers", add_numbers, concurrency::unlimited, "event")
+    g.fold("add_numbers", add, concurrency::unlimited, "event")
       .input_family(
         product_selector{.creator = "iterate_through", .layer = "lower2", .suffix = "each_number"})
       .output_product_suffixes("sum2");
