@@ -38,6 +38,7 @@
 #include <utility>
 #include <vector>
 
+using namespace phlex::literals;
 using namespace std::string_literals;
 
 namespace phlex::detail {

@@ -30,6 +30,7 @@
 #include <vector>
 
 using namespace phlex;
+using namespace phlex::literals;
 using Catch::Matchers::ContainsSubstring;
 
 namespace {

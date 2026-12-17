@@ -39,7 +39,6 @@ namespace phlex::experimental {
 
   void layer_path::validate() const
   {
-    using namespace literals;
     if (layer_path_.empty()) {
       throw std::runtime_error("Layer paths cannot be empty.");
     }

@@ -13,6 +13,7 @@
 #include <vector>
 
 using namespace phlex::detail;
+using namespace phlex::literals;
 
 TEST_CASE("Filter values", "[filtering]")
 {

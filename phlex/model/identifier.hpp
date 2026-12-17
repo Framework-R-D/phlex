@@ -108,7 +108,7 @@ namespace phlex {
     PHLEX_EXPORT_MODEL identifier operator""_id(char const* lit, std::size_t len);
     consteval PHLEX_EXPORT_MODEL identifier_query operator""_idq(char const* lit, std::size_t len)
     {
-      if (!phlex::detail::valid_identifier(std::string_view(lit, len))) {
+      if (!detail::valid_identifier(std::string_view(lit, len))) {
         throw "Invalid identifier query";
       }
       return {identifier::hash_string(std::string_view(lit, len))};

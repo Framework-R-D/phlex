@@ -23,6 +23,7 @@
 
 using namespace oneapi;
 using namespace phlex::detail;
+using namespace phlex::literals;
 using phlex::experimental::product_store;
 
 namespace {

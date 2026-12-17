@@ -15,6 +15,7 @@
 #include "phlex/export/core.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
+#include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
 
 #include <array>
@@ -212,12 +213,12 @@ namespace phlex::detail {
     auto output_product(node_name creator,
                         phlex::experimental::suffix_t suffix,
                         identifier output_layer,
-                        identifier stage = "CURRENT"_id)
+                        identifier stage = identifier{"CURRENT"})
     {
       using namespace phlex::experimental;
 
       // "CURRENT" is special and means "use the stage configured for this program execution."
-      if (stage == "CURRENT"_id) {
+      if (stage == identifier{"CURRENT"}) {
         stage = stage_;
       }
 

@@ -38,6 +38,7 @@ namespace Catch {
 
 using namespace oneapi;
 using namespace phlex::detail;
+using namespace phlex::literals;
 using phlex::experimental::product_specification;
 using phlex::experimental::product_specifications;
 

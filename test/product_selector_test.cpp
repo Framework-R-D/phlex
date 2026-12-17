@@ -11,6 +11,7 @@
 #include <string>
 
 using namespace phlex;
+using namespace phlex::literals;
 
 TEST_CASE("Empty creator name", "[data model]")
 {

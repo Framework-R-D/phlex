@@ -20,9 +20,6 @@
 #include <utility>
 #include <vector>
 
-// Used for the _id and _idq literals
-using namespace phlex::literals;
-
 namespace phlex {
   namespace detail {
     class layer_name {

@@ -21,6 +21,8 @@
 #include <vector>
 
 namespace {
+  using namespace phlex::literals;
+
   // Auxiliary functions to reduce complexity of find_producers
   using namespace phlex;
   using namespace phlex::experimental;

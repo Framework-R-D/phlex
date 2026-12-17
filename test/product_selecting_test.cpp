@@ -22,6 +22,7 @@
 #include <utility>
 
 using namespace phlex;
+using namespace phlex::literals;
 using namespace std::string_literals;
 
 namespace {
@@ -46,7 +47,6 @@ namespace {
   public:
     provider_bundles create_providers(product_selector const& selector) override
     {
-      using namespace literals;
       phlex::experimental::product_specification spec{
         "archived_input", "archived_count", phlex::experimental::make_type_id<int>()};
       if (!selector.match(spec, "event"_id, "previous_process"_id)) {

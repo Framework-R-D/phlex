@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 using namespace phlex;
+using namespace phlex::literals;
 
 PHLEX_REGISTER_ALGORITHMS(m)
 {
