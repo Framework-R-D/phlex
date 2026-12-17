@@ -51,9 +51,7 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
   // Force repeaters by passing distinct layer names.
   // The actual routing is performed by matching index hashes between data, index, and flush.
   auto join = multilayer_join_node<2>{
-    graph,
-    "multilayer_join_test",
-    std::vector<identifier>{identifier{"left_layer"}, identifier{"right_layer"}}};
+    graph, "multilayer_join_test", std::vector<identifier>{"left_layer", "right_layer"}};
 
   oneapi::tbb::flow::queue_node<message_tuple<2>> sink{graph};
   make_edge(output_port<0>(join), sink);
@@ -77,8 +75,8 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
   CHECK(registration.input_layers == std::vector<identifier>{"left_layer", "right_layer"});
   auto const& index_ports = registration.participants;
   REQUIRE(index_ports.size() == 2u);
-  CHECK(index_ports[0].layer == "left_layer"_id);
-  CHECK(index_ports[1].layer == "right_layer"_id);
+  CHECK(index_ports[0].layer == "left_layer");
+  CHECK(index_ports[1].layer == "right_layer");
   CHECK(index_ports[0].input_ordinal == 0u);
   CHECK(index_ports[1].input_ordinal == 1u);
   CHECK_FALSE(index_ports[0].accept_cells);
@@ -111,7 +109,7 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
 TEST_CASE("Same-layer join receiver lookup and input ordering", "[join]")
 {
   tbb::flow::graph graph;
-  multilayer_join_node<3> join{graph, "same_layer_join", {"event"_id, "event"_id, "event"_id}};
+  multilayer_join_node<3> join{graph, "same_layer_join", {"event", "event", "event"}};
   CHECK(join.index_ports().participants.empty());
 
   auto const left_creator = node_name{"left"};
@@ -162,7 +160,7 @@ TEST_CASE("Same-layer join receiver lookup and input ordering", "[join]")
 TEST_CASE("Same-layer joins match message IDs rather than arrival order", "[join]")
 {
   tbb::flow::graph graph;
-  multilayer_join_node<3> join{graph, "same_layer_id_join", {"event"_id, "event"_id, "event"_id}};
+  multilayer_join_node<3> join{graph, "same_layer_id_join", {"event", "event", "event"}};
   tbb::flow::queue_node<message_tuple<3>> sink{graph};
   make_edge(output_port<0>(join), sink);
 
@@ -209,9 +207,9 @@ TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
   auto const name = node_name{"fold_join_test"};
   fold_join_node<int, 2> join{graph,
                               name,
-                              "test_stage"_id,
-                              "job"_id,
-                              {"event"_id, "run"_id},
+                              "test_stage",
+                              "job",
+                              {"event", "run"},
                               product_specifications{spec<int>(name)},
                               [](data_cell_index const&) { return std::make_unique<int>(0); }};
   SECTION("data receivers exclude the partition port and reject invalid indices")
@@ -227,16 +225,16 @@ TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
   SECTION("registration identifies input layers and accumulator and product participants")
   {
     auto const registration = join.index_ports();
-    CHECK(registration.input_layers == std::vector<identifier>{"event"_id, "run"_id});
+    CHECK(registration.input_layers == std::vector<identifier>{"event", "run"});
     auto const& ports = registration.participants;
     REQUIRE(ports.size() == 3);
-    CHECK(ports[0].layer == "job"_id);
+    CHECK(ports[0].layer == "job");
     CHECK_FALSE(ports[0].input_ordinal.has_value());
     CHECK(ports[0].partition_port != nullptr);
-    CHECK(ports[1].layer == "event"_id);
+    CHECK(ports[1].layer == "event");
     CHECK(ports[1].input_ordinal == 0u);
     CHECK(ports[1].partition_port == nullptr);
-    CHECK(ports[2].layer == "run"_id);
+    CHECK(ports[2].layer == "run");
     CHECK(ports[2].input_ordinal == 1u);
     CHECK(ports[2].partition_port == nullptr);
   }

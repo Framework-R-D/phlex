@@ -2,7 +2,6 @@
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource_api.hpp"
 #include "phlex/model/data_cell_index.hpp"
-#include "phlex/model/identifier.hpp"
 #include "plugins/layer_generator.hpp"
 #include "test/resources_for_testing.hpp"
 
@@ -19,7 +18,6 @@
 
 using namespace phlex;
 using namespace phlex::detail;
-using namespace phlex::literals;
 using namespace phlex::test;
 
 namespace {
@@ -288,17 +286,15 @@ TEST_CASE("Two predicates in parallel (each with multiple arguments)", "[filteri
      "print_evens",
      [](unsigned int i, unsigned int j) { spdlog::debug("{} is EVEN, j is {}", i, j); },
      concurrency::unlimited)
-    .input_family(
-      product_selector{.creator = "input", .layer = "event"_id, .suffix = "num"_id},
-      product_selector{.creator = "input", .layer = "event"_id, .suffix = "other_num"_id})
+    .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "num"},
+                  product_selector{.creator = "input", .layer = "event", .suffix = "other_num"})
     .experimental_when("evens_only");
   g.observe(
      "print_odds",
      [](unsigned int i, unsigned int j) { spdlog::debug("{} is ODD. j is {}", i, j); },
      concurrency::unlimited)
-    .input_family(
-      product_selector{.creator = "input", .layer = "event"_id, .suffix = "num"_id},
-      product_selector{.creator = "input", .layer = "event"_id, .suffix = "other_num"_id})
+    .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "num"},
+                  product_selector{.creator = "input", .layer = "event", .suffix = "other_num"})
     .experimental_when("odds_only");
   g.execute();
 

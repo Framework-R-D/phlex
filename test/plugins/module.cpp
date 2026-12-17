@@ -2,14 +2,12 @@
 
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/handle.hpp"
-#include "phlex/model/identifier.hpp"
 #include "test/plugins/add.hpp"
 
 #include <cassert>
 #include <stdexcept>
 
 using namespace phlex;
-using namespace phlex::literals;
 
 PHLEX_REGISTER_ALGORITHMS(m)
 {
@@ -28,5 +26,5 @@ PHLEX_REGISTER_ALGORITHMS(m)
        }
      },
      concurrency::unlimited)
-    .input_family({.creator = "input", .layer = "event", .suffix = "i", .stage = "test"_id});
+    .input_family({.creator = "input", .layer = "event", .suffix = "i", .stage = "test"});
 }

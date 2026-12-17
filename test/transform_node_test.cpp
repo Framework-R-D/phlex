@@ -26,7 +26,6 @@
 using namespace phlex;
 using namespace phlex::detail;
 using namespace phlex::experimental;
-using namespace phlex::literals;
 using namespace phlex::test;
 
 namespace {
@@ -70,28 +69,21 @@ namespace {
 TEST_CASE("transform_node directly transforms one input product", "[transform_node]")
 {
   oneapi::tbb::flow::graph graph;
-  auto const input_creator_name = node_name{"input"};
-  identifier const stage_name = "test_stage"_id;
+  node_name const input_creator_name{"input"};
+  identifier const stage_name{"test_stage"};
   auto input_selector = selector<input_type_1>(input_creator_name);
   auto input_store = store_with_product(
     gsl::not_null{&input_creator_name}, gsl::not_null{&stage_name}, input_type_1{21});
   auto alg = algorithm_bits_for(double_value);
   resource_catalog resources;
 
-  transform_node<decltype(alg)> node{node_name{"double_value"},
-                                     "test_stage"_id,
-                                     1u,
-                                     {},
-                                     graph,
-                                     std::move(alg),
-                                     {input_selector},
-                                     {},
-                                     resources};
+  transform_node<decltype(alg)> node{
+    "double_value", stage_name, 1u, {}, graph, std::move(alg), {input_selector}, {}, resources};
   phlex::detail::transform& transform = node;
 
   auto const& output_specs = transform.output();
   REQUIRE(output_specs.size() == 1u);
-  CHECK(output_specs[0].creator() == node_name{"double_value"});
+  CHECK(output_specs[0].creator() == "double_value");
   CHECK(output_specs[0].suffix() == suffix_t{});
   CHECK(output_specs[0].type() == make_type_id<output_type_1>());
 
@@ -107,7 +99,7 @@ TEST_CASE("transform_node directly transforms one input product", "[transform_no
   CHECK(output.id == message_id);
   REQUIRE(output.store);
   CHECK(output.store->index() == input_store->index());
-  CHECK(output.store->source() == node_name{"double_value"});
+  CHECK(output.store->source() == "double_value");
   CHECK(output.store->get_product<output_type_1>(
           gsl::make_not_null(std::addressof(output_specs[0]))) == output_type_1{42});
 
@@ -117,7 +109,7 @@ TEST_CASE("transform_node directly transforms one input product", "[transform_no
 TEST_CASE("transform_node stores multiple output products", "[transform_node]")
 {
   oneapi::tbb::flow::graph graph;
-  auto const input_creator_name = node_name{"input"};
+  node_name const input_creator_name{"input"};
   identifier const stage{"test_stage"};
   auto input_selector = selector<input_type_1>(input_creator_name);
   auto input_store =
@@ -125,8 +117,8 @@ TEST_CASE("transform_node stores multiple output products", "[transform_node]")
   auto alg = algorithm_bits_for(number_and_label);
   resource_catalog resources;
 
-  transform_node<decltype(alg)> node{node_name{"number_and_label"},
-                                     "test_stage"_id,
+  transform_node<decltype(alg)> node{"number_and_label",
+                                     stage,
                                      1u,
                                      {},
                                      graph,
@@ -148,11 +140,11 @@ TEST_CASE("transform_node stores multiple output products", "[transform_node]")
 
   auto const& output_specs = transform.output();
   REQUIRE(output_specs.size() == 2u);
-  CHECK(output_specs[0].creator() == node_name{"number_and_label"});
-  CHECK(output_specs[0].suffix() == identifier{"number"});
+  CHECK(output_specs[0].creator() == "number_and_label");
+  CHECK(output_specs[0].suffix() == "number");
   CHECK(output_specs[0].type() == make_type_id<output_type_1>());
-  CHECK(output_specs[1].creator() == node_name{"number_and_label"});
-  CHECK(output_specs[1].suffix() == identifier{"label"});
+  CHECK(output_specs[1].creator() == "number_and_label");
+  CHECK(output_specs[1].suffix() == "label");
   CHECK(output_specs[1].type() == make_type_id<output_type_2>());
 
   REQUIRE(output.store);
@@ -167,8 +159,8 @@ TEST_CASE("transform_node stores multiple output products", "[transform_node]")
 TEST_CASE("transform_node receives a resource token", "[transform_node][resource]")
 {
   oneapi::tbb::flow::graph graph;
-  auto const input_creator_name = node_name{"input"};
-  identifier const stage_name = "test_stage"_id;
+  node_name const input_creator_name{"input"};
+  identifier const stage_name{"test_stage"};
   auto input_selector = selector<input_type_1>(input_creator_name);
   auto input_store = store_with_product(
     gsl::not_null{&input_creator_name}, gsl::not_null{&stage_name}, input_type_1{21});
@@ -176,8 +168,8 @@ TEST_CASE("transform_node receives a resource token", "[transform_node][resource
   resource_catalog resources;
   resources.add_serialized<pointer_token_resource>();
 
-  transform_node<decltype(alg), pointer_token_resource> node{node_name{"increment_with_resource"},
-                                                             "test_stage"_id,
+  transform_node<decltype(alg), pointer_token_resource> node{"increment_with_resource",
+                                                             stage_name,
                                                              1u,
                                                              {},
                                                              graph,
@@ -203,8 +195,8 @@ TEST_CASE("transform_node receives a resource token", "[transform_node][resource
 TEST_CASE("transform_node receives an unlimited resource", "[transform_node][resource]")
 {
   oneapi::tbb::flow::graph graph;
-  auto const input_creator_name = node_name{"input"};
-  identifier const stage_name = "test_stage"_id;
+  node_name const input_creator_name{"input"};
+  identifier const stage_name{"test_stage"};
   auto input_selector = selector<input_type_1>(input_creator_name);
   auto input_store = store_with_product(
     gsl::not_null{&input_creator_name}, gsl::not_null{&stage_name}, input_type_1{21});
@@ -212,16 +204,15 @@ TEST_CASE("transform_node receives an unlimited resource", "[transform_node][res
   resource_catalog resources;
   resources.add_unlimited<unlimited_test_resource>();
 
-  transform_node<decltype(alg), unlimited_test_resource> node{
-    node_name{"increment_with_unlimited_resource"},
-    "test_stage"_id,
-    1u,
-    {},
-    graph,
-    std::move(alg),
-    {input_selector},
-    {},
-    resources};
+  transform_node<decltype(alg), unlimited_test_resource> node{"increment_with_unlimited_resource",
+                                                              stage_name,
+                                                              1u,
+                                                              {},
+                                                              graph,
+                                                              std::move(alg),
+                                                              {input_selector},
+                                                              {},
+                                                              resources};
   phlex::detail::transform& transform = node;
 
   oneapi::tbb::flow::queue_node<message> sink{graph};

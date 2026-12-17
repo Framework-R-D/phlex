@@ -14,7 +14,7 @@ namespace {
     {
       using namespace phlex::experimental;
       product_specification spec{"input", "value", make_type_id<int>()};
-      if (!selector.match(spec, identifier{"event"}, identifier{"input_stage"})) {
+      if (!selector.match(spec, "event", "input_stage")) {
         return {};
       }
       return {{.provider_function =
