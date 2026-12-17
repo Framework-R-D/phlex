@@ -13,6 +13,9 @@ An algorithm states which data products it receives with one
 
 .. code-block:: cpp
 
+   #include "phlex/module.hpp"
+   #include "phlex/product_selector.hpp"
+
    m.transform("fit", fit, concurrency::unlimited)
      .input_family(product_selector{.creator = "finder:find_seeds", .layer = "event", .suffix = "seeds"},
                    product_selector{.creator = "geometry", .layer = "job"});
@@ -123,6 +126,9 @@ For example, this fold sums event-level values separately for each run:
 
 .. code-block:: cpp
 
+   #include "phlex/module.hpp"
+   #include "phlex/product_selector.hpp"
+
    m.fold("sum_events",
           [](unsigned int& sum, unsigned int value) { sum += value; },
           concurrency::serial,
@@ -184,6 +190,10 @@ an object with any of the keys ``creator``, ``layer``, ``suffix`` and
    }
 
 .. code-block:: cpp
+
+   #include "phlex/configuration.hpp"
+   #include "phlex/module.hpp"
+   #include "phlex/product_selector.hpp"
 
    PHLEX_REGISTER_ALGORITHMS(m, config)
    {

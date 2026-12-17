@@ -107,12 +107,17 @@ Using resources
 An algorithm declares the resources it uses by passing ``resource<T>{}``
 (from ``phlex/module.hpp``) to ``input_family(...)`` after all
 product selectors.
+This algorithm uses ``phlex::module``; it does not need the resource
+registration header or target unless it also registers resources.
 The algorithm receives one extra parameter per resource, after its product
 parameters and in the same order.
 Each resource type may appear only once in a node's ``input_family(...)``;
 use the non-const resource type for ``T``:
 
 .. code-block:: cpp
+
+   #include "phlex/module.hpp"
+   #include "phlex/product_selector.hpp"
 
    m.transform(
       "generate",
@@ -125,6 +130,9 @@ use the non-const resource type for ``T``:
 An algorithm using ``worker_slots`` receives an integer token:
 
 .. code-block:: cpp
+
+   #include "phlex/module.hpp"
+   #include "phlex/product_selector.hpp"
 
    m.observe("use_slot", [](int input, int slot) { /* ... */ }, concurrency::unlimited)
      .input_family(product_selector{.creator = "seeds", .layer = "event"},
