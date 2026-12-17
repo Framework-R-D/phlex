@@ -155,7 +155,6 @@ Experimental provider interfaces
 ``provider_bundle`` and ``provider_bundles`` are in the ``phlex`` namespace.
 The provider product-construction interfaces that use ``phlex::experimental``
 types (``product_specification``, ``make_type_id``, ``product_for``,
-``product_ptr`` and ``provider_function``) are experimental and may change
-before promotion.
+``product_ptr`` and ``provider_function``) are experimental and may change.
 Code written for Phlex v0.3 that spells them with ``phlex::detail`` must be
 updated.

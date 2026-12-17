@@ -2,17 +2,20 @@ Plugin authoring
 ================
 
 Phlex loads C++ plugins at runtime.
-Use the documented entry-point header and exported CMake target for the role
-the plugin performs.
+Phlex has four plugin roles.
+Algorithm plugins register nodes through the module role.
+Explicit providers and implicit sources use the source role.
+Resource plugins register job resources, and drivers supply data-cell indices.
+Plugins may implement more than one role.
 
-Supported authoring entry points
---------------------------------
+Headers to include
+------------------
 
 .. list-table::
    :header-rows: 1
 
    * - Authoring task
-     - Direct include
+     - Header
      - Exported target
    * - Register algorithms, including transforms, folds, unfolds, observers, predicates, and output callbacks
      - ``#include <phlex/module.hpp>``
@@ -42,18 +45,16 @@ Supported authoring entry points
      - ``#include <phlex/data_cell_index.hpp>``
      - Use ``phlex::source`` or ``phlex::driver`` for the plugin role.
 
-The role target supplies the framework's compile and link requirements.
-Link the target privately to the plugin that implements that role.
-If one plugin implements multiple registration roles, link the target for each role.
+Each role target supplies the framework's compile and link requirements.
+Link each role target privately to the plugin that implements that role.
 Code that uses ``resource<T>{}`` in a module depends on ``phlex::module`` and
 does not need ``phlex::resource`` unless it also registers resources.
 
-The documented direct includes are entry points, not a promise that every
-installed header is a supported direct include.
-Nested headers needed to implement these entry points are installed with Phlex,
-but installation alone does not establish a direct-include contract.
-Use the paths listed above rather than including headers under
-``phlex/core/``, ``phlex/model/``, or ``phlex/detail/`` directly.
+The headers listed above are intended for explicit inclusion.
+Some supporting implementation headers are installed with Phlex, but their
+installation is not a support contract for including them directly.
+Use documented entry points rather than headers under ``phlex/core/``,
+``phlex/model/``, or ``phlex/detail/``.
 
 Experimental and optional facilities
 -------------------------------------
@@ -62,24 +63,24 @@ The ``phlex::source`` target and ``phlex/source.hpp`` are the authoring entry
 points for explicit and implicit providers.
 Provider product-construction interfaces that use ``phlex::experimental``
 types, including product specifications, erased products, and implicit-provider
-callbacks, remain experimental and may change before promotion.
+callbacks, are experimental and may change.
 The ``output(...)`` algorithm callback is registered through
 ``phlex/module.hpp``, but its ``phlex::experimental::product_store`` interface
 is experimental as well.
-These classifications do not make nested implementation headers additional
-supported direct includes.
 
 FORM is an optional experimental integration, disabled by default with
 ``PHLEX_USE_FORM=OFF``.
-When enabled, its exported target is ``phlex::form`` and its installed header paths
-remain under ``include/phlex/form/``.
-FORM is not required for the core plugin roles above.
+Jobs with FORM enabled configure the built-in ``form_source`` and
+``form_module`` plugins for input and output; this built-in path does not
+require linking an additional plugin against ``phlex::form``.
 
 Writing a plugin target
 -----------------------
 
-Create a loadable plugin with CMake's ``MODULE`` library type and link its role
-target privately:
+Use CMake's ``MODULE`` library type for each runtime-loadable plugin.
+This CMake library type is distinct from Phlex's module registration role and
+the ``phlex::module`` target.
+Link each plugin privately to the Phlex target for its registration role:
 
 .. code-block:: cmake
 
@@ -96,10 +97,3 @@ a separate ``SHARED`` or ``STATIC`` helper library and link the plugin targets
 to the helper instead.
 A static helper linked into a plugin may need ``POSITION_INDEPENDENT_CODE``.
 Phlex exports role targets, not a public CMake function for creating plugins.
-
-For example, an algorithm plugin uses ``phlex::module``:
-
-.. code-block:: cmake
-
-   add_library(track_finder MODULE track_finder.cpp)
-   target_link_libraries(track_finder PRIVATE phlex::module)
