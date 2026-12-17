@@ -28,6 +28,57 @@ if(ENABLE_TSAN)
   add_link_options(-fsanitize=thread)
 endif()
 enable_testing()
+
+include("${CMAKE_CURRENT_LIST_DIR}/../include-path-guard.cmake")
+foreach(root_variable IN ITEMS PHLEX_SOURCE_TREE PHLEX_BUILD_TREE)
+  if(NOT DEFINED ${root_variable})
+    message(FATAL_ERROR "${root_variable} is required to reject checkout/build include paths")
+  endif()
+endforeach()
+get_property(imported_targets DIRECTORY PROPERTY IMPORTED_TARGETS)
+foreach(target IN LISTS imported_targets)
+  if(target MATCHES "^phlex::")
+    foreach(property IN ITEMS INTERFACE_INCLUDE_DIRECTORIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES)
+      get_target_property(include_directories "${target}" "${property}")
+      if(include_directories)
+        foreach(include_directory IN LISTS include_directories)
+          phlex_include_path_violation(
+            "${include_directory}"
+            "${PHLEX_SOURCE_TREE}"
+            "${PHLEX_BUILD_TREE}"
+            "${PHLEX_TEST_PREFIX}"
+            violation
+          )
+          if(violation)
+            message(FATAL_ERROR "${target} exports ${property}: ${violation}")
+          endif()
+        endforeach()
+      endif()
+    endforeach()
+  endif()
+endforeach()
+
+function(compile_entrypoint_header name role)
+  set(probe "${CMAKE_CURRENT_BINARY_DIR}/header_${name}.cpp")
+  # A prefix or unity include could hide missing dependencies in the header.
+  file(GENERATE OUTPUT "${probe}" CONTENT "#include <phlex/${name}.hpp>\n")
+  add_library(header_${name} OBJECT "${probe}")
+  target_link_libraries(header_${name} PRIVATE phlex::${role})
+endfunction()
+
+compile_entrypoint_header(concurrency module)
+compile_entrypoint_header(configuration resource)
+compile_entrypoint_header(data_cell_index source)
+compile_entrypoint_header(driver driver)
+compile_entrypoint_header(fixed_hierarchy driver)
+compile_entrypoint_header(handle module)
+compile_entrypoint_header(index_generator driver)
+compile_entrypoint_header(module module)
+compile_entrypoint_header(product_selector module)
+compile_entrypoint_header(provider_bundle source)
+compile_entrypoint_header(resource resource)
+compile_entrypoint_header(source source)
+
 add_executable(load_plugin load_plugin.cpp)
 target_link_libraries(load_plugin PRIVATE ${CMAKE_DL_LIBS})
 
