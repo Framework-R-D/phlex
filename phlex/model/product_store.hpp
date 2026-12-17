@@ -54,7 +54,7 @@ namespace phlex::experimental {
     void add_product(product_specification const& key, std::unique_ptr<product<T>>&& t);
 
     // default Source identifier
-    static experimental::node_name default_source();
+    static node_name default_source();
 
   private:
     phlex::detail::products products_;

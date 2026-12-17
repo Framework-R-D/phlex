@@ -25,10 +25,10 @@ namespace phlex {
     using hash_type = std::size_t;
     /// The child layer must have a valid, non-empty identifier as its name.
     data_cell_index_ptr make_child(std::string layer_name, std::size_t data_cell_number) const;
-    experimental::identifier const& layer_name() const noexcept;
+    identifier const& layer_name() const noexcept;
     experimental::layer_path layer_path() const;
     std::size_t depth() const noexcept;
-    data_cell_index_ptr parent(experimental::identifier const& layer_name) const;
+    data_cell_index_ptr parent(identifier const& layer_name) const;
     data_cell_index_ptr parent() const noexcept;
     bool has_parent() const noexcept;
     std::size_t number() const;
@@ -44,12 +44,10 @@ namespace phlex {
 
   private:
     data_cell_index();
-    explicit data_cell_index(data_cell_index_ptr parent,
-                             std::size_t i,
-                             experimental::identifier layer_name);
+    explicit data_cell_index(data_cell_index_ptr parent, std::size_t i, identifier layer_name);
     data_cell_index_ptr parent_{nullptr};
     std::size_t number_{-1ull};
-    experimental::identifier layer_name_;
+    identifier layer_name_;
     std::size_t layer_hash_;
     std::size_t depth_{};
     hash_type hash_{0};

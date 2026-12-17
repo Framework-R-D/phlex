@@ -63,7 +63,7 @@ namespace phlex::detail {
   public:
     registration_api(configuration const* config,
                      std::string_view name,
-                     phlex::experimental::identifier const& stage,
+                     identifier const& stage,
                      AlgorithmBits alg,
                      concurrency c,
                      tbb::flow::graph& g,
@@ -149,9 +149,9 @@ namespace phlex::detail {
 
   private:
     configuration const* config_;
-    phlex::experimental::node_name name_;
+    node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
-    phlex::experimental::identifier const& stage_;
+    identifier const& stage_;
     AlgorithmBits alg_;
     concurrency concurrency_;
     // Non-owning reference to the TBB graph; this class is a short-lived registration builder.
@@ -163,7 +163,7 @@ namespace phlex::detail {
   template <template <typename...> typename HOF, typename NodePtr, typename AlgorithmBits>
   auto make_registration(configuration const* config,
                          std::string_view name,
-                         phlex::experimental::identifier const& stage,
+                         identifier const& stage,
                          AlgorithmBits alg,
                          concurrency c,
                          tbb::flow::graph& g,
@@ -183,7 +183,7 @@ namespace phlex::detail {
   public:
     provider_api(configuration const* config,
                  std::string_view name,
-                 phlex::experimental::identifier const& stage,
+                 identifier const& stage,
                  AlgorithmBits alg,
                  concurrency c,
                  tbb::flow::graph& g,
@@ -209,10 +209,10 @@ namespace phlex::detail {
     /// @param output_layer  Data layer whose data cells this provider is called for.
     /// @param stage         Stage recorded for the product.  The default, @c "CURRENT",
     ///                      is replaced by the stage configured for the job.
-    auto output_product(phlex::experimental::node_name creator,
+    auto output_product(node_name creator,
                         phlex::experimental::suffix_t suffix,
-                        phlex::experimental::identifier output_layer,
-                        phlex::experimental::identifier stage = "CURRENT"_id)
+                        identifier output_layer,
+                        identifier stage = "CURRENT"_id)
     {
       using namespace phlex::experimental;
 
@@ -250,9 +250,9 @@ namespace phlex::detail {
 
   private:
     configuration const* config_;
-    phlex::experimental::node_name name_;
+    node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
-    phlex::experimental::identifier const& stage_;
+    identifier const& stage_;
     AlgorithmBits alg_;
     concurrency concurrency_;
     // Non-owning reference to the TBB graph; this class is a short-lived registration builder.
@@ -280,7 +280,7 @@ namespace phlex::detail {
   public:
     fold_api(configuration const* config,
              std::string_view name,
-             phlex::experimental::identifier const& stage,
+             identifier const& stage,
              AlgorithmBits alg,
              concurrency c,
              tbb::flow::graph& g,
@@ -364,9 +364,9 @@ namespace phlex::detail {
 
   private:
     configuration const* config_;
-    phlex::experimental::node_name name_;
+    node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
-    phlex::experimental::identifier const& stage_;
+    identifier const& stage_;
     AlgorithmBits alg_;
     concurrency concurrency_;
     // Non-owning reference to the TBB graph; this class is a short-lived registration builder.
@@ -399,7 +399,7 @@ namespace phlex::detail {
   public:
     unfold_api(configuration const* config,
                std::string_view name,
-               phlex::experimental::identifier const& stage,
+               identifier const& stage,
                Predicate predicate,
                Unfold unfold,
                concurrency c,
@@ -483,9 +483,9 @@ namespace phlex::detail {
   private:
     configuration const* config_;
     registrar<unfold_ptr> registrar_;
-    phlex::experimental::node_name name_;
+    node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
-    phlex::experimental::identifier const& stage_;
+    identifier const& stage_;
     std::size_t concurrency_;
     // Non-owning reference to the TBB graph; this class is a short-lived registration builder.
     tbb::flow::graph& graph_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
@@ -515,7 +515,7 @@ namespace phlex::detail {
     }
 
   private:
-    phlex::experimental::node_name name_;
+    node_name name_;
     // Non-owning reference to the TBB graph; this class is a short-lived registration builder.
     tbb::flow::graph& graph_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
     internal::output_function_t ft_;

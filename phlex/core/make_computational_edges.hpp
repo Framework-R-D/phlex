@@ -33,8 +33,7 @@ namespace phlex::detail {
   make_computational_edges(node_catalog& nodes,
                            std::map<std::string, filter>& filters,
                            tbb::flow::graph& g,
-                           phlex::experimental::identifier const& stage);
-
+                           identifier const& stage);
 }
 
 #endif // PHLEX_CORE_MAKE_COMPUTATIONAL_EDGES_HPP

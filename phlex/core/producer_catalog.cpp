@@ -124,8 +124,8 @@ namespace {
       spdlog::error("Selector matches multiple products with different creators.\n"
                     "Creator must be specified to disambiguate\n"
                     "Creators found: {}",
-                    creators | std::views::transform(
-                                 [](experimental::node_name const& p) { return p.to_string(); }));
+                    creators |
+                      std::views::transform([](node_name const& p) { return p.to_string(); }));
     }
     if (types.size() > 1) {
       spdlog::error("Selector matches multiple products with different types.\n"
@@ -153,9 +153,7 @@ namespace phlex::detail {
   }
 
   std::vector<producer_catalog::named_output_port const*> producer_catalog::find_producers(
-    product_selector const& query,
-    phlex::experimental::node_name const& consumer_name,
-    phlex::experimental::identifier const& stage) const
+    product_selector const& query, node_name const& consumer_name, identifier const& stage) const
   {
     if (providers_only(query, producers_, stage)) {
       return {};
@@ -176,7 +174,7 @@ namespace phlex::detail {
     if (query.suffix.has_value()) {
       suffixes.insert(*query.suffix);
     }
-    std::set<experimental::node_name> creators;
+    std::set<node_name> creators;
     std::set<experimental::type_id> types;
 
     for (auto const& [key, producer] : std::ranges::subrange{b, e}) {

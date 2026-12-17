@@ -45,7 +45,7 @@ namespace phlex::experimental {
     friend struct std::hash<product_specification>;
 
   private:
-    experimental::node_name creator_;
+    node_name creator_;
     experimental::suffix_t suffix_;
     type_id type_id_{};
   };
@@ -56,9 +56,7 @@ namespace phlex::experimental {
 
 namespace phlex::detail {
   PHLEX_EXPORT_MODEL experimental::product_specifications to_product_specifications(
-    experimental::node_name const& algo_name,
-    std::vector<std::string> output_suffixes,
-    type_ids output_types);
+    node_name const& algo_name, std::vector<std::string> output_suffixes, type_ids output_types);
 }
 
 template <>

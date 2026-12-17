@@ -34,15 +34,15 @@ namespace {
     }
 
     std::string name{"placeholder_fold_join"};
-    std::vector<experimental::identifier> input_layers;
+    std::vector<identifier> input_layers;
 
-    detail::join_participant& add_participant(experimental::identifier layer)
+    detail::join_participant& add_participant(identifier layer)
     {
       return add_participant(std::move(layer), placeholder_indices_, placeholder_tokens_);
     }
 
     detail::join_participant& add_participant(
-      experimental::identifier layer,
+      identifier layer,
       tbb::flow::receiver<detail::index_message>& indices,
       tbb::flow::receiver<detail::indexed_end_token>& completions)
     {
@@ -183,7 +183,7 @@ TEST_CASE("Index routing roots relative driver paths at the job layer", "[graph]
 
 TEST_CASE("Index routing accepts data cells from chained unfolds", "[graph][unfold]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
   tbb::flow::queue_node<detail::indexed_end_token> tokens{graph};
@@ -227,7 +227,7 @@ TEST_CASE("Index routing accepts data cells from chained unfolds", "[graph][unfo
 
 TEST_CASE("Join participants share partition-constrained invocation accounting", "[graph][fold]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   auto const count = GENERATE(0u, 3u);
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
@@ -306,9 +306,9 @@ TEST_CASE("Join participants share partition-constrained invocation accounting",
 
 TEST_CASE("Fold rejects partitions without strict descendant invocations", "[graph][fold]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   // The partition is on a sibling branch, absent, or equal to the invocation layer.
-  phlex::experimental::identifier const partition = GENERATE("run", "spill", "event");
+  identifier const partition = GENERATE("run", "spill", "event");
   CAPTURE(partition);
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
@@ -329,7 +329,7 @@ TEST_CASE("Fold rejects partitions without strict descendant invocations", "[gra
 
 TEST_CASE("Empty folds accept a partition shared with an ancestor input", "[graph][fold]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> indices{graph};
   tbb::flow::queue_node<detail::index_message> partition_indices{graph};
@@ -369,7 +369,7 @@ TEST_CASE("Empty folds accept a partition shared with an ancestor input", "[grap
 TEST_CASE("Cells outside a participant's storage paths get no completion or partition message",
           "[graph]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
   tbb::flow::queue_node<detail::index_message> cached_indices{graph};
@@ -425,7 +425,7 @@ TEST_CASE("Cells outside a participant's storage paths get no completion or part
 TEST_CASE("Join participants filter cells only when same-named paths exist elsewhere",
           "[graph][fold]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   auto const [foreign_path, filter_cached, filter_child] = GENERATE(
     Catch::Generators::table<char const*, bool, bool>({{"/placeholder/for/test", false, false},
                                                        {"/job/other/run", true, false},
@@ -466,7 +466,7 @@ TEST_CASE("Join participants filter cells only when same-named paths exist elsew
 
 TEST_CASE("Join rejects an ambiguous configuration", "[graph]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
   router_fixture router{graph};
@@ -485,7 +485,7 @@ TEST_CASE("Join rejects an ambiguous configuration", "[graph]")
 
 TEST_CASE("Join completion follows nearest repeated ancestor", "[graph]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
   tbb::flow::queue_node<detail::index_message> parent_indices{graph};
@@ -535,7 +535,7 @@ TEST_CASE("Join completion follows nearest repeated ancestor", "[graph]")
 
 TEST_CASE("Unfold hierarchy rejects cyclic layer production", "[graph][unfold]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
 
@@ -567,7 +567,7 @@ TEST_CASE("Unfold hierarchy rejects cyclic layer production", "[graph][unfold]")
 
 TEST_CASE("Unfold hierarchy rejects driver output layer collisions", "[graph][unfold]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   using experimental::layer_path;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
@@ -586,7 +586,7 @@ TEST_CASE("Unfold hierarchy rejects driver output layer collisions", "[graph][un
 
 TEST_CASE("Unfold hierarchy rejects duplicate output layers", "[graph][unfold]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   using experimental::layer_path;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
@@ -611,7 +611,7 @@ TEST_CASE("Unfold hierarchy rejects duplicate output layers", "[graph][unfold]")
 
 TEST_CASE("Counting layers on other branches do not produce end tokens", "[graph]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> indices{graph};
   tbb::flow::queue_node<detail::indexed_end_token> tokens{graph};
@@ -647,7 +647,7 @@ TEST_CASE("Counting layers on other branches do not produce end tokens", "[graph
 
 TEST_CASE("Duplicate counting paths deliver one combined end token", "[graph][issue955]")
 {
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   auto const [description, top_count, nested_count] =
     GENERATE(Catch::Generators::table<char const*, unsigned int, unsigned int>(
       {{"Both event paths populated", 2u, 3u},

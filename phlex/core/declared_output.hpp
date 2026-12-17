@@ -23,20 +23,20 @@ namespace phlex::detail {
   }
   class PHLEX_EXPORT_CORE declared_output {
   public:
-    declared_output(phlex::experimental::node_name name,
+    declared_output(node_name name,
                     std::size_t concurrency,
                     std::vector<std::string> predicates,
                     tbb::flow::graph& g,
                     internal::output_function_t&& ft);
 
-    phlex::experimental::node_name const& name() const noexcept;
+    node_name const& name() const noexcept;
     std::vector<std::string> const& when() const noexcept;
 
     tbb::flow::receiver<message>& port() noexcept;
     std::size_t num_calls() const { return calls_; }
 
   private:
-    phlex::experimental::node_name name_;
+    node_name name_;
     std::vector<std::string> predicates_;
     tbb::flow::function_node<message> node_;
     std::atomic<std::size_t> calls_;

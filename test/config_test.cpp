@@ -86,7 +86,7 @@ TEST_CASE("Retrieve product_selector", "[config]")
   CHECK_FALSE(unconstrained_query.creator);
   CHECK_FALSE(unconstrained_query.layer);
   auto qualified_query = config.get<product_selector>("qualified");
-  CHECK(qualified_query.creator == experimental::node_name{"reco:find_hits"});
+  CHECK(qualified_query.creator == node_name{"reco:find_hits"});
   CHECK_THROWS_WITH(config.get<product_selector>("malformed1"),
                     ContainsSubstring("Error retrieving parameter 'malformed1'") &&
                       ContainsSubstring("not a string"));

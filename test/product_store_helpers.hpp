@@ -14,16 +14,15 @@
 
 namespace phlex::test {
   template <typename T>
-  experimental::product_specification spec(experimental::node_name const& creator)
+  experimental::product_specification spec(node_name const& creator)
   {
     return {creator, experimental::suffix_t{}, experimental::make_type_id<T>()};
   }
 
   template <typename T>
-  experimental::product_store_ptr store_with_product(
-    gsl::not_null<experimental::node_name const*> creator,
-    gsl::not_null<experimental::identifier const*> stage,
-    T value)
+  experimental::product_store_ptr store_with_product(gsl::not_null<node_name const*> creator,
+                                                     gsl::not_null<identifier const*> stage,
+                                                     T value)
   {
     auto store = experimental::product_store::base(creator, stage);
     store->add_product(spec<T>(*creator), std::move(value));

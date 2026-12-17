@@ -16,6 +16,8 @@
 #include <vector>
 
 using namespace phlex::detail;
+using phlex::identifier;
+using phlex::node_name;
 using namespace phlex::experimental;
 
 namespace {

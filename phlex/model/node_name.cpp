@@ -22,12 +22,12 @@ namespace {
 
   // Constructing an identifier is the one place where character rules are checked. The
   // identifier's own message is replaced with one that says which part of the name is at fault.
-  phlex::experimental::identifier make_identifier(std::string_view name,
-                                                  std::string_view part,
-                                                  std::string_view text)
+  phlex::identifier make_identifier(std::string_view name,
+                                    std::string_view part,
+                                    std::string_view text)
   {
     try {
-      return phlex::experimental::identifier{text};
+      return phlex::identifier{text};
     } catch (std::invalid_argument const&) {
       throw_invalid(
         name,
@@ -37,7 +37,7 @@ namespace {
   }
 }
 
-namespace phlex::experimental {
+namespace phlex {
   namespace {
     // Splits `spec` into an optional plugin label and an algorithm, then validates them through
     // the component overload of `node_name::create`.

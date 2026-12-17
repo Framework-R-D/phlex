@@ -55,8 +55,8 @@ namespace phlex::detail {
     using node_t = builder::node_t;
 
   public:
-    unfold_node(phlex::experimental::node_name const& algo_name,
-                phlex::experimental::identifier stage,
+    unfold_node(node_name const& algo_name,
+                identifier stage,
                 std::size_t concurrency,
                 std::vector<std::string> predicates,
                 tbb::flow::graph& g,

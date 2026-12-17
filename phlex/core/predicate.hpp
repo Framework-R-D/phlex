@@ -18,7 +18,7 @@ namespace phlex::detail {
 
   class PHLEX_EXPORT_CORE predicate : public consumer {
   public:
-    predicate(phlex::experimental::node_name name,
+    predicate(node_name name,
               std::vector<std::string> predicates,
               product_selectors input_products,
               tbb::flow::graph& graph);

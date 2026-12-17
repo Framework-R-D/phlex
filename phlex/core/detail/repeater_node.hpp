@@ -21,9 +21,7 @@ namespace phlex::detail::internal {
   class PHLEX_EXPORT_CORE repeater_node :
     public tbb::flow::composite_node<repeater_node_input, message_tuple<1>> {
   public:
-    repeater_node(tbb::flow::graph& g,
-                  phlex::experimental::node_name node_name,
-                  phlex::experimental::identifier layer_name);
+    repeater_node(tbb::flow::graph& g, node_name node_name, identifier layer_name);
 
     tbb::flow::receiver<message>& data_port();
     tbb::flow::receiver<indexed_end_token>& flush_port();
@@ -68,8 +66,8 @@ namespace phlex::detail::internal {
     multifunction_node_t repeater_;
     cache_t cached_products_;
     std::atomic<cache_mode> index_cache_mode_{cache_mode::unset};
-    phlex::experimental::node_name node_name_;
-    phlex::experimental::identifier layer_;
+    node_name node_name_;
+    identifier layer_;
   };
 }
 

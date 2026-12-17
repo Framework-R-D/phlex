@@ -28,7 +28,7 @@
 using namespace phlex;
 using namespace phlex::detail;
 using namespace phlex::experimental;
-using namespace phlex::experimental::literals;
+using namespace phlex::literals;
 using namespace phlex::test;
 
 namespace {

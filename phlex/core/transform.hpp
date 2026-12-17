@@ -17,16 +17,13 @@
 namespace phlex::detail {
   class PHLEX_EXPORT_CORE transform : public consumer, public producer {
   public:
-    transform(phlex::experimental::node_name name,
+    transform(node_name name,
               std::vector<std::string> predicates,
               product_selectors input_products,
               tbb::flow::graph& graph);
     ~transform() override;
 
-    phlex::experimental::node_name const& name() const noexcept override
-    {
-      return consumer::name();
-    }
+    node_name const& name() const noexcept override { return consumer::name(); }
   };
 
   using transform_ptr = std::unique_ptr<transform>;

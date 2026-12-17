@@ -106,10 +106,8 @@ namespace phlex {
   PHLEX_EXPORT_CONFIGURATION_INTERNAL product_selector
   tag_invoke(boost::json::value_to_tag<product_selector> const&, boost::json::value const& jv);
 
-  namespace experimental {
-    PHLEX_EXPORT_CONFIGURATION_INTERNAL identifier
-    tag_invoke(boost::json::value_to_tag<identifier> const&, boost::json::value const& jv);
-  }
+  PHLEX_EXPORT_CONFIGURATION_INTERNAL identifier
+  tag_invoke(boost::json::value_to_tag<identifier> const&, boost::json::value const& jv);
 
   template <std::size_t N>
   std::array<product_selector, N> tag_invoke(

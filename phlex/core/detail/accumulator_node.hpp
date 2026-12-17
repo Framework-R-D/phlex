@@ -70,8 +70,8 @@ namespace phlex::detail::internal {
       return {.index = index, .partial_result = partial_result, .id = new_id};
     }
 
-    message release_as_message(gsl::not_null<phlex::experimental::node_name const*> node_name,
-                               gsl::not_null<phlex::experimental::identifier const*> stage,
+    message release_as_message(gsl::not_null<node_name const*> node_name,
+                               gsl::not_null<identifier const*> stage,
                                phlex::experimental::product_specifications const& output,
                                std::size_t original_id)
     {
@@ -100,9 +100,9 @@ namespace phlex::detail::internal {
 
   public:
     accumulator_node(tbb::flow::graph& g,
-                     phlex::experimental::node_name node_name,
-                     phlex::experimental::identifier stage,
-                     phlex::experimental::identifier partition_layer_name,
+                     node_name node_name,
+                     identifier stage,
+                     identifier partition_layer_name,
                      phlex::experimental::product_specifications output,
                      result_initializer_t initializer);
 
@@ -154,9 +154,9 @@ namespace phlex::detail::internal {
     tbb::flow::indexer_node<index_message, indexed_end_token, index_message, std::size_t> indexer_;
     multifunction_node_t repeater_;
     cache_t cached_results_;
-    phlex::experimental::node_name node_name_;
-    phlex::experimental::identifier stage_;
-    phlex::experimental::identifier partition_layer_;
+    node_name node_name_;
+    identifier stage_;
+    identifier partition_layer_;
     result_initializer_t initializer_;
     phlex::experimental::product_specifications output_;
     std::atomic<std::size_t> emitted_result_count_{0};
@@ -167,9 +167,9 @@ namespace phlex::detail::internal {
 
   template <typename Result>
   accumulator_node<Result>::accumulator_node(tbb::flow::graph& g,
-                                             phlex::experimental::node_name node_name,
-                                             phlex::experimental::identifier stage,
-                                             phlex::experimental::identifier partition_layer_name,
+                                             node_name node_name,
+                                             identifier stage,
+                                             identifier partition_layer_name,
                                              phlex::experimental::product_specifications output,
                                              result_initializer_t initializer) :
     base_t{g},

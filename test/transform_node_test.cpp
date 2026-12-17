@@ -5,11 +5,9 @@
 #include "phlex/core/transform_node.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
-#include "phlex/model/fwd.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
-#include "phlex/model/product_store.hpp"
 #include "phlex/model/type_id.hpp"
 #include "test/node_test_products.hpp"
 #include "test/product_store_helpers.hpp"
@@ -28,7 +26,7 @@
 using namespace phlex;
 using namespace phlex::detail;
 using namespace phlex::experimental;
-using namespace phlex::experimental::literals;
+using namespace phlex::literals;
 using namespace phlex::test;
 
 namespace {

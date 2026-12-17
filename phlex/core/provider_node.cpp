@@ -16,9 +16,7 @@
 #include <utility>
 
 namespace phlex::detail {
-  provider_node::provider_node(tbb::flow::graph& g,
-                               phlex::experimental::node_name algo_name,
-                               provider_bundle bundle) :
+  provider_node::provider_node(tbb::flow::graph& g, node_name algo_name, provider_bundle bundle) :
     provider_node{std::move(algo_name),
                   bundle.max_concurrency.value,
                   g,
@@ -29,13 +27,13 @@ namespace phlex::detail {
   {
   }
 
-  provider_node::provider_node(phlex::experimental::node_name algo_name,
+  provider_node::provider_node(node_name algo_name,
                                std::size_t concurrency,
                                tbb::flow::graph& g,
                                phlex::experimental::provider_function provider_func,
                                phlex::experimental::product_specification output_spec,
-                               phlex::experimental::identifier output_layer,
-                               phlex::experimental::identifier stage) :
+                               identifier output_layer,
+                               identifier stage) :
     name_{std::move(algo_name)},
     output_{std::move(output_spec)},
     layer_{std::move(output_layer)},
@@ -68,15 +66,14 @@ namespace phlex::detail {
                   layer_);
   }
 
-  phlex::experimental::node_name const& provider_node::name() const noexcept { return name_; }
+  node_name const& provider_node::name() const noexcept { return name_; }
 
   phlex::experimental::product_specification const& provider_node::output_product() const noexcept
   {
     return output_;
   }
 
-  phlex::experimental::identifier const& provider_node::layer() const noexcept { return layer_; }
+  identifier const& provider_node::layer() const noexcept { return layer_; }
 
-  phlex::experimental::identifier const& provider_node::stage() const noexcept { return stage_; }
-
+  identifier const& provider_node::stage() const noexcept { return stage_; }
 }

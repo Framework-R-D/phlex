@@ -10,7 +10,7 @@
 #include <string_view>
 #include <utility>
 
-namespace phlex::experimental {
+namespace phlex {
   namespace {
     void validate_identifier(std::string_view str)
     {

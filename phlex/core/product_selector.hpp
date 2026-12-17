@@ -21,25 +21,23 @@
 #include <vector>
 
 // Used for the _id and _idq literals
-using namespace phlex::experimental::literals;
+using namespace phlex::literals;
 
 namespace phlex {
   namespace detail {
     class layer_name {
     public:
       layer_name() = default;
-      layer_name(std::optional<experimental::identifier>&& content) : content_{std::move(content)}
-      {
-      }
+      layer_name(std::optional<identifier>&& content) : content_{std::move(content)} {}
       template <typename U>
-        requires std::constructible_from<experimental::identifier, U>
+        requires std::constructible_from<identifier, U>
       // NOLINTNEXTLINE(google-explicit-constructor) - Implicit conversion is intentional
       layer_name(U&& rhs) : content_(std::forward<U>(rhs))
       {
       }
 
       // NOLINTNEXTLINE(google-explicit-constructor) - Implicit conversion is intentional
-      operator experimental::identifier const&() const
+      operator identifier const&() const
       {
         if (!content_.has_value()) {
           throw std::logic_error("Cannot retrieve layer from product_selector with no layer");
@@ -47,19 +45,18 @@ namespace phlex {
         return *content_;
       }
 
-      experimental::identifier const& operator*() const noexcept { return content_.operator*(); }
+      identifier const& operator*() const noexcept { return content_.operator*(); }
       explicit operator std::string_view() const noexcept
       {
         using namespace std::string_view_literals;
-        return content_
-          .transform([](experimental::identifier const& id) { return std::string_view(id); })
+        return content_.transform([](identifier const& id) { return std::string_view(id); })
           .value_or("[ANY]"sv);
       }
       operator bool() const noexcept { return content_.has_value(); }
       auto operator<=>(layer_name const&) const noexcept = default;
 
     private:
-      std::optional<experimental::identifier> content_;
+      std::optional<identifier> content_;
     };
   }
 
@@ -71,14 +68,14 @@ namespace phlex {
   /// from a configuration object with @c config.get<product_selector>(key).
   struct PHLEX_EXPORT_CORE product_selector {
     /// Product creator (full node name), if constrained.
-    std::optional<experimental::node_name> creator;
+    std::optional<node_name> creator;
     /// Data layer of the product.  Required for every input of multi-input algorithms,
     /// folds and unfolds; products from other layers are not delivered.
     detail::layer_name layer;
     /// Product suffix, as given to @c output_product_suffixes(...).
     std::optional<experimental::suffix_t> suffix;
     /// Stage that created the product; @c "CURRENT" means the job's own stage.
-    std::optional<experimental::identifier> stage;
+    std::optional<identifier> stage;
     /// Product type; set by the framework from the algorithm's parameter type.
     experimental::type_id type;
 
@@ -87,11 +84,11 @@ namespace phlex {
 
     // Check if a product_specification, layer, and stage together satisfies this query
     bool match(experimental::product_specification const& spec,
-               experimental::identifier const& layer,
-               experimental::identifier const& stage) const;
+               identifier const& layer,
+               identifier const& stage) const;
 
     // Check if a product creator (node name) matches this query's creator
-    bool creator_match(experimental::node_name const& alg) const;
+    bool creator_match(node_name const& alg) const;
 
     std::string to_string() const;
 

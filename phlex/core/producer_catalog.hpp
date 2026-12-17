@@ -24,15 +24,14 @@ namespace phlex::detail {
     explicit producer_catalog(std::span<producer* const> producers);
 
     struct named_output_port {
-      phlex::experimental::node_name node;
+      node_name node;
       tbb::flow::sender<message>* output_port;
       phlex::experimental::type_id type;
     };
 
-    std::vector<named_output_port const*> find_producers(
-      product_selector const& query,
-      phlex::experimental::node_name const& consumer_name,
-      phlex::experimental::identifier const& stage) const;
+    std::vector<named_output_port const*> find_producers(product_selector const& query,
+                                                         node_name const& consumer_name,
+                                                         identifier const& stage) const;
     auto values() const { return producers_ | std::views::values; }
 
   private:

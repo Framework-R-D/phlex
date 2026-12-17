@@ -11,7 +11,7 @@
 #include <vector>
 
 namespace phlex::detail {
-  observer::observer(phlex::experimental::node_name name,
+  observer::observer(node_name name,
                      std::vector<std::string> predicates,
                      product_selectors input_products,
                      tbb::flow::graph& graph) :

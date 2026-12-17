@@ -58,8 +58,10 @@ install(
     driver.hpp
     fixed_hierarchy.hpp
     handle.hpp
+    identifier.hpp
     index_generator.hpp
     module.hpp
+    node_name.hpp
     product_selector.hpp
     provider_bundle.hpp
     resource.hpp

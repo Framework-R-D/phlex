@@ -60,12 +60,12 @@ namespace {
     CHECK(name == "John");
   }
 
-  auto make_product_selector(experimental::identifier suffix)
+  auto make_product_selector(identifier suffix)
   {
     return product_selector{.layer = "job", .suffix = std::move(suffix)};
   }
 
-  auto make_product_selector(experimental::node_name creator, experimental::identifier suffix)
+  auto make_product_selector(node_name creator, identifier suffix)
   {
     return product_selector{
       .creator = std::move(creator), .layer = "job", .suffix = std::move(suffix)};
@@ -198,8 +198,6 @@ TEST_CASE("Internal helper qualifies algorithm names with module proxy plugin la
   auto const proxy = g.module_proxy(config);
   auto const bound = proxy.make<test_struct>();
 
-  CHECK(phlex::detail::internal::make_node_name(proxy, "find_hits") ==
-        experimental::node_name{"reco:find_hits"});
-  CHECK(phlex::detail::internal::make_node_name(bound, "find_hits") ==
-        experimental::node_name{"reco:find_hits"});
+  CHECK(phlex::detail::internal::make_node_name(proxy, "find_hits") == node_name{"reco:find_hits"});
+  CHECK(phlex::detail::internal::make_node_name(bound, "find_hits") == node_name{"reco:find_hits"});
 }

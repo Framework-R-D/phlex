@@ -21,15 +21,14 @@
 namespace phlex::detail {
 
   generator::generator(phlex::experimental::product_store_const_ptr const& parent,
-                       gsl::not_null<phlex::experimental::node_name const*> node_name,
-                       gsl::not_null<phlex::experimental::identifier const*> stage,
+                       gsl::not_null<node_name const*> node_name,
+                       gsl::not_null<identifier const*> stage,
                        std::string const& child_layer_name) :
     parent_{std::const_pointer_cast<phlex::experimental::product_store>(parent)},
     node_name_{node_name},
     stage_{stage},
     child_layer_name_{child_layer_name},
-    child_layer_hash_{hash(parent->index()->layer_hash(),
-                           phlex::experimental::identifier{child_layer_name_}.hash())}
+    child_layer_hash_{hash(parent->index()->layer_hash(), identifier{child_layer_name_}.hash())}
   {
   }
 
@@ -42,7 +41,7 @@ namespace phlex::detail {
       child_index, node_name_, stage_, std::move(new_products));
   }
 
-  unfold::unfold(phlex::experimental::node_name const& name,
+  unfold::unfold(node_name const& name,
                  std::vector<std::string> predicates,
                  product_selectors input_products,
                  tbb::flow::graph& graph,

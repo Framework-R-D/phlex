@@ -90,7 +90,7 @@ namespace {
     }
 
   private:
-    experimental::identifier stage_;
+    identifier stage_;
   };
 
   class current_stage_source : public phlex::source {
@@ -203,9 +203,9 @@ namespace {
   unsigned pass_on(vertex_collection const& vertices) { return vertices.data; }
 
   struct recorded_store {
-    experimental::node_name creator;
-    experimental::identifier stage;
-    experimental::identifier layer;
+    node_name creator;
+    identifier stage;
+    identifier layer;
     std::vector<experimental::product_specification> specs;
   };
 
@@ -348,7 +348,7 @@ TEST_CASE("Provider nodes preserve the supplied execution name and advertised pr
                                .layer = "spill",
                                .stage = "previous_process"};
 
-  experimental::node_name const exec_name{"implicit_provider_0"};
+  node_name const exec_name{"implicit_provider_0"};
   detail::provider_node const node{graph, exec_name, bundle};
   CHECK(node.name() == exec_name);
   CHECK(node.output_product() == spec);
@@ -408,7 +408,7 @@ TEST_CASE("Specifying current stage does not match a provider from another stage
     .input_family(product_selector{.creator = "vertices_maker",
                                    .layer = "job",
                                    .suffix = "happy_vertices",
-                                   .stage = phlex::experimental::identifier{stage_name}});
+                                   .stage = identifier{stage_name}});
 
   CHECK_THROWS_WITH(g.execute(),
                     ContainsSubstring("No provider found for the following required products:"));

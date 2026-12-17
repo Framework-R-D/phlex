@@ -28,7 +28,7 @@ TEST_CASE("Empty layer name", "[data model]")
 TEST_CASE("Retrieving a non-existent layer name", "[data model]")
 {
   product_selector const selector;
-  CHECK_THROWS_WITH((static_cast<experimental::identifier const&>(selector.layer)),
+  CHECK_THROWS_WITH((static_cast<identifier const&>(selector.layer)),
                     Catch::Matchers::ContainsSubstring(
                       "Cannot retrieve layer from product_selector with no layer"));
 }
@@ -36,13 +36,13 @@ TEST_CASE("Retrieving a non-existent layer name", "[data model]")
 TEST_CASE("Product name with data layer", "[data model]")
 {
   product_selector label({.creator = "creator", .layer = "event", .suffix = "product"});
-  CHECK(*label.creator == experimental::node_name{"creator"});
+  CHECK(*label.creator == node_name{"creator"});
   CHECK(*label.layer == "event"_idq);
   CHECK(label.suffix == "product"_id);
   experimental::product_specification const spec{
     "one", "prod"_id, experimental::make_type_id<int>()};
-  experimental::identifier const event{"event"};
-  experimental::identifier const stage{"stage"};
+  identifier const event{"event"};
+  identifier const stage{"stage"};
   // Matching creator, layer, suffix, and stage
   CHECK(product_selector{.creator = "one", .layer = "event", .suffix = "prod", .stage = "stage"_id}
           .match(spec, event, stage));
@@ -72,10 +72,10 @@ TEST_CASE("Product name with data layer", "[data model]")
 // can't possibly nullify it" -- that is exactly the bug this guards against.
 TEST_CASE("Selectors do not move from lvalue arguments", "[data model]")
 {
-  experimental::node_name const expected_creator{"creator"};
-  experimental::identifier const expected_layer{"event"};
-  experimental::node_name creator{"creator"};
-  experimental::identifier layer{"event"};
+  node_name const expected_creator{"creator"};
+  identifier const expected_layer{"event"};
+  node_name creator{"creator"};
+  identifier layer{"event"};
   std::string layer_string{"event"};
 
   product_selector first{.creator = creator, .layer = layer, .suffix = "a"_id};
@@ -99,13 +99,10 @@ TEST_CASE("Selectors match product specifications by creator, suffix, and type",
   using experimental::suffix_t;
   using experimental::type_id;
 
-  product_specification const qualified{
-    experimental::node_name{"plugin:algo"}, "prod"_id, make_type_id<int>()};
-  product_specification const unqualified{
-    experimental::node_name{"algo"}, "prod"_id, make_type_id<int>()};
-  product_specification const overlapped{
-    experimental::node_name{"other:plugin"}, "prod"_id, make_type_id<int>()};
-  product_specification const empty_suffix{experimental::node_name{"algo"}, suffix_t{}, type_id{}};
+  product_specification const qualified{node_name{"plugin:algo"}, "prod"_id, make_type_id<int>()};
+  product_specification const unqualified{node_name{"algo"}, "prod"_id, make_type_id<int>()};
+  product_specification const overlapped{node_name{"other:plugin"}, "prod"_id, make_type_id<int>()};
+  product_specification const empty_suffix{node_name{"algo"}, suffix_t{}, type_id{}};
 
   SECTION("A creator selects only the full node name")
   {

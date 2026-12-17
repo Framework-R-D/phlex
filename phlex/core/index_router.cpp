@@ -31,7 +31,7 @@
 #include <utility>
 #include <vector>
 
-using phlex::experimental::identifier;
+using phlex::identifier;
 using phlex::experimental::layer_path;
 
 namespace phlex::detail {
@@ -206,7 +206,7 @@ namespace phlex::detail {
                               provider_input_ports_t provider_input_ports,
                               std::map<std::string, join_registration> const& multilayer_join_ports)
   {
-    using namespace phlex::experimental::literals;
+    using namespace phlex::literals;
     if (layer_paths_from_driver.empty()) {
       throw std::runtime_error("Cannot finalize index_router with an empty driver hierarchy.");
     }
