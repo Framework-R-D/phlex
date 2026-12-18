@@ -87,7 +87,7 @@ Link each plugin privately to the Phlex target for its registration role:
 
 .. code-block:: cmake
 
-   find_package(phlex CONFIG REQUIRED)
+   find_package(phlex REQUIRED)
 
    add_library(read_hits MODULE read_hits.cpp)
    target_link_libraries(read_hits PRIVATE phlex::source)
