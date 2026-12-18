@@ -1482,7 +1482,6 @@ namespace {
   struct provider_registration {
     PyObject* callable;
     PyObject* output;
-    std::string name;
     std::string output_type;
   };
 
@@ -1495,17 +1494,14 @@ namespace {
     // NOLINTBEGIN(modernize-avoid-c-arrays)
     static char kw0[] = "callable";
     static char kw1[] = "output_product";
-    static char kw2[] = "name";
-    static char* kwnames[] = {kw0, kw1, kw2, nullptr};
+    static char* kwnames[] = {kw0, kw1, nullptr};
     // NOLINTEND(modernize-avoid-c-arrays)
 #else
-    static std::array<char const*, 4> const kwnames{"callable", "output_product", "name", nullptr};
+    static std::array<char const*, 3> const kwnames{"callable", "output_product", nullptr};
 #endif
     PyObject* callable = nullptr;
     PyObject* output = nullptr;
-    PyObject* pyname = nullptr;
-    if (!PyArg_ParseTupleAndKeywords(
-          args, kwds, "OO|O", std::data(kwnames), &callable, &output, &pyname)) {
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "OO", std::data(kwnames), &callable, &output)) {
       // Error already set by argument parser.
       return std::nullopt;
     }
@@ -1513,24 +1509,6 @@ namespace {
       PyErr_SetString(PyExc_TypeError, "given provider is not callable");
       return std::nullopt;
     }
-    if (!pyname) {
-      pyname = PyObject_GetAttrString(callable, "__name__");
-      if (!pyname) {
-        // AttributeError already set.
-        return std::nullopt;
-      }
-    } else {
-      Py_INCREF(pyname);
-    }
-    Py_ssize_t name_size = 0;
-    char const* name_text = PyUnicode_AsUTF8AndSize(pyname, &name_size);
-    if (!name_text) {
-      Py_DECREF(pyname);
-      return std::nullopt;
-    }
-    std::string const name{name_text, static_cast<std::size_t>(name_size)};
-    Py_DECREF(pyname);
-
     std::vector<std::string> input_types;
     std::vector<std::string> output_types;
     if (!annotations_to_strings(callable, input_types, output_types)) {
@@ -1548,11 +1526,10 @@ namespace {
       return std::nullopt;
     }
     return provider_registration{
-      .callable = callable, .output = output, .name = name, .output_type = output_types[0]};
+      .callable = callable, .output = output, .output_type = output_types[0]};
   }
 
   bool register_provider(py_phlex_source* src,
-                         std::string const& name,
                          PyObject* callable,
                          node_name const& creator,
                          suffix_t const& suffix,
@@ -1560,7 +1537,7 @@ namespace {
                          std::string const& output_type)
   {
     auto provide = [&]<typename C>() {
-      src->ph_source->provide(name, typename C::provider{callable})
+      src->ph_source->provide(typename C::provider{callable})
         .output_product(creator, suffix, layer);
     };
     return dispatch_type(output_type, "output", provide, provide);
@@ -1600,7 +1577,6 @@ namespace {
     // cannot be used here because sources do not have a module for adding one.
     // TODO: callable cleanup is deferred until a Phlex shutdown procedure exists.
     bool const registered = register_provider(src,
-                                              registration->name,
                                               callable.get(),
                                               creator.value(),
                                               suffix.value_or(suffix_t{}),

@@ -98,8 +98,7 @@ namespace phlex::detail {
                    concurrency c = concurrency::serial) const;
 
     /// @brief Registers a provider node.
-    auto provide(std::string_view name,
-                 is_provider_like auto f, // NOLINT(performance-unnecessary-value-param)
+    auto provide(is_provider_like auto f, // NOLINT(performance-unnecessary-value-param)
                  concurrency c = concurrency::serial) const;
 
     /// @brief Registers a transform node.
@@ -238,9 +237,9 @@ namespace phlex::detail {
   }
 
   template <typename T>
-  auto graph_proxy<T>::provide(std::string_view name, is_provider_like auto f, concurrency c) const
+  auto graph_proxy<T>::provide(is_provider_like auto f, concurrency c) const
   {
-    return create_glue().provide(name, std::move(f), c);
+    return create_glue().provide(std::move(f), c);
   }
 
   template <typename T>

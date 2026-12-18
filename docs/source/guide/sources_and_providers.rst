@@ -30,15 +30,17 @@ A plugin with a ``PHLEX_REGISTER_PROVIDERS`` entry point (from
    {
      auto const layer = config.get<std::string>("layer");
 
-     m.provide("provide_i", [](phlex::data_cell_index const& id) -> int { return id.number(); })
+     m.provide([](phlex::data_cell_index const& id) -> int { return id.number(); })
        .output_product("input", "i", phlex::identifier{layer});
    }
 
-``output_product(creator, suffix, layer, stage)`` sets the identity of the
-delivered product (independent of the provider node's own name
-``"provide_i"``): algorithms select it with ``.creator = "input"`` and
-``.suffix = "i"`` in that layer.
+Providers have no execution name.
+``output_product(creator, suffix, layer, stage)`` declares the delivered product.
+Algorithms select this example's product with ``.creator = "input"`` and ``.suffix = "i"`` in that layer.
 ``stage`` defaults to the job's stage.
+
+If two providers produce indistinguishable data products, Phlex reports the product, both plugin labels when available, and the source locations of both declarations.
+For explicit providers the location points to the ``output_product`` call; for implicit providers it points to the construction of the ``provider_bundle``.
 
 Sources and implicit providers
 ------------------------------
@@ -70,7 +72,7 @@ It derives from ``phlex::source`` and is registered with
      phlex::provider_bundles create_providers(phlex::product_selector const& selector) override
      {
        using namespace phlex::experimental;
-       identifier const layer{"event"};
+       phlex::identifier const layer{"event"};
        product_specification spec{"reader", "tracks", make_type_id<std::vector<Track>>()};
        if (not selector.match(spec, layer, stage_)) {
          return {};

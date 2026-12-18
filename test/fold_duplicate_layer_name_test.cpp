@@ -93,8 +93,7 @@ TEST_CASE("Fold different layer paths with same trailing name", "[graph]")
     g.add_driver(gen);
 
     // Register provider
-    g.provide("provide_number", provide_number, concurrency::unlimited)
-      .output_product("input", "number", "event");
+    g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "event");
 
     g.fold("run_add", add, concurrency::unlimited, "run", 0u)
       .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "number"})
@@ -146,8 +145,8 @@ TEST_CASE("Empty run fold excludes foreign pass-through event products", "[graph
 
     auto g = phlex::detail::framework_graph::without_driver("test");
     g.add_driver(gen);
-    g.provide("provide_number", provide_number, concurrency::unlimited)
-      .output_product("input", "number", "event");
+    auto const provider =
+      g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "event");
     g.fold("run_add", add, concurrency::unlimited, "run", 0u)
       .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "number"})
       .output_product_suffixes("run_sum");
@@ -160,7 +159,7 @@ TEST_CASE("Empty run fold excludes foreign pass-through event products", "[graph
     CHECK(gen->emitted_cell_count("/job/run") == 1);
     CHECK(gen->emitted_cell_count("/job/run/event") == 0);
     CHECK(gen->emitted_cell_count("/job/event") == foreign_count);
-    CHECK(g.execution_count("provide_number") == foreign_count);
+    CHECK(provider.execution_count() == foreign_count);
     CHECK(g.execution_count("run_add") == 0);
     CHECK(g.execution_count("collect_sum") == 1);
     CHECK(sums == std::vector<unsigned int>{0u});
@@ -189,15 +188,9 @@ TEST_CASE("Fold duplicate event paths with empty unfolds", "[graph][issue955]")
     gen->add_layer("run", {.parent_layer = "job", .count = 2});
     auto g = phlex::detail::framework_graph::without_driver("test", 1);
     g.add_driver(gen);
-    g.provide(
-       "top_count",
-       [top_count](data_cell_index const&) { return top_count; },
-       concurrency::unlimited)
+    g.provide([top_count](data_cell_index const&) { return top_count; }, concurrency::unlimited)
       .output_product("input", "top_count", "top");
-    g.provide(
-       "run_count",
-       [run_count](data_cell_index const&) { return run_count; },
-       concurrency::unlimited)
+    g.provide([run_count](data_cell_index const&) { return run_count; }, concurrency::unlimited)
       .output_product("input", "run_count", "run");
     g.unfold<split>(
        "top_events", &split::predicate, &split::unfold, concurrency::unlimited, "event")
@@ -208,7 +201,6 @@ TEST_CASE("Fold duplicate event paths with empty unfolds", "[graph][issue955]")
       .input_family(product_selector{.creator = "input", .layer = "run", .suffix = "run_count"})
       .output_product_suffixes("nested_seed");
     g.provide(
-       "event_number",
        [](data_cell_index const& index) { return static_cast<unsigned int>(index.number() + 1); },
        concurrency::unlimited)
       .output_product("input", "number", "event");

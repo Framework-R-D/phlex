@@ -66,12 +66,10 @@ TEST_CASE("Call non-framework functions", "[programming model]")
   auto g = phlex::detail::framework_graph::with_default_driver("test");
 
   // Register providers
-  g.provide("provide_number", provide_number, concurrency::unlimited)
-    .output_product("input", "number", "job");
-  g.provide("provide_temperature", provide_temperature, concurrency::unlimited)
+  g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "job");
+  g.provide(provide_temperature, concurrency::unlimited)
     .output_product("input", "temperature", "job");
-  g.provide("provide_name", provide_name, concurrency::unlimited)
-    .output_product("input", "name", "job");
+  g.provide(provide_name, concurrency::unlimited).output_product("input", "name", "job");
 
   SECTION("No framework")
   {

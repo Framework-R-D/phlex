@@ -319,6 +319,7 @@ cet_test(
   LIBRARIES
   phlex::core_internal
   layer_generator_internal
+  Boost::json
 )
 cet_test(resource_concepts SOURCE resource_concepts_test.cpp LIBRARIES phlex::core_internal)
 cet_test(resource_dependencies SOURCE resource_dependencies_test.cpp LIBRARIES phlex::core_internal)

@@ -133,18 +133,17 @@ TEST_CASE("Make progress with one thread", "[graph]")
 
   auto g = phlex::detail::framework_graph::without_driver("test", 1);
   g.add_driver(gen);
-  g.provide(
-     "provide_number",
-     [](data_cell_index const& index) -> unsigned int { return index.number(); },
-     concurrency::unlimited)
-    .output_product("input", "number", "spill");
+  auto const provider =
+    g.provide([](data_cell_index const& index) -> unsigned int { return index.number(); },
+              concurrency::unlimited)
+      .output_product("input", "number", "spill");
   g.observe(
      "observe_number", [](unsigned int const /*number*/) {}, concurrency::unlimited)
     .input_family(product_selector{.creator = "input", .layer = "spill", .suffix = "number"});
   g.execute();
 
   CHECK(gen->emitted_cell_count("/job/spill") == 1000);
-  CHECK(g.execution_count("provide_number") == 1000);
+  CHECK(provider.execution_count() == 1000);
   CHECK(g.execution_count("observe_number") == 1000);
 }
 
@@ -155,13 +154,12 @@ TEST_CASE("Stop driver when workflow throws exception", "[graph]")
 
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
-  g.provide(
-     "throw_exception",
-     [](data_cell_index const&) -> unsigned int {
-       throw std::runtime_error("Error to stop driver");
-     },
-     concurrency::unlimited)
-    .output_product("input", "number", "spill");
+  auto const provider = g.provide(
+                           [](data_cell_index const&) -> unsigned int {
+                             throw std::runtime_error("Error to stop driver");
+                           },
+                           concurrency::unlimited)
+                          .output_product("input", "number", "spill");
 
   // Must have at least one downstream node that requires something of the
   // provider...otherwise provider will not be executed.
@@ -182,7 +180,7 @@ TEST_CASE("Stop driver when workflow throws exception", "[graph]")
   // A node has not "executed" until it has returned successfully.  For that reason,
   // neither the "throw_exception" provider nor the "downstream_of_exception" observer
   // will have executed.
-  CHECK(g.execution_count("throw_exception") == 0ull);
+  CHECK(provider.execution_count() == 0ull);
   CHECK(g.execution_count("downstream_of_exception") == 0ull);
 }
 
@@ -193,10 +191,8 @@ TEST_CASE("Throw when predicate specified by consumer does not exist", "[graph]"
 
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
-  g.provide(
-     "provide_num",
-     [](data_cell_index const& id) -> unsigned int { return id.number(); },
-     concurrency::unlimited)
+  g.provide([](data_cell_index const& id) -> unsigned int { return id.number(); },
+            concurrency::unlimited)
     .output_product("input", "num", "event");
 
   g.observe(
@@ -249,18 +245,16 @@ TEST_CASE("Use default driver", "[graph]")
 
   SECTION("Ensure default driver executes one job cell")
   {
-    g.provide(
-       "provide_number",
-       [](data_cell_index const&) -> unsigned int { return 42u; },
-       concurrency::unlimited)
-      .output_product("input", "number", "job");
+    auto const provider =
+      g.provide([](data_cell_index const&) -> unsigned int { return 42u; }, concurrency::unlimited)
+        .output_product("input", "number", "job");
     g.observe(
        "observe_number", [](unsigned int const) {}, concurrency::unlimited)
       .input_family(product_selector{.creator = "input", .layer = "job", .suffix = "number"});
 
     g.execute();
 
-    CHECK(g.execution_count("provide_number") == 1);
+    CHECK(provider.execution_count() == 1);
     CHECK(g.execution_count("observe_number") == 1);
   }
 }
@@ -288,11 +282,10 @@ TEST_CASE("Allow late driver configuration", "[graph]")
 
   auto g = phlex::detail::framework_graph::without_driver("test");
 
-  g.provide(
-     "provide_number",
-     [](data_cell_index const& index) -> unsigned int { return index.number(); },
-     concurrency::unlimited)
-    .output_product("input", "number", "spill");
+  auto const provider =
+    g.provide([](data_cell_index const& index) -> unsigned int { return index.number(); },
+              concurrency::unlimited)
+      .output_product("input", "number", "spill");
   g.observe(
      "observe_number", [](unsigned int const /*number*/) {}, concurrency::unlimited)
     .input_family(product_selector{.creator = "input", .layer = "spill", .suffix = "number"});
@@ -300,7 +293,7 @@ TEST_CASE("Allow late driver configuration", "[graph]")
   g.add_driver(gen);
   g.execute();
 
-  CHECK(g.execution_count("provide_number") == 3);
+  CHECK(provider.execution_count() == 3);
   CHECK(g.execution_count("observe_number") == 3);
 }
 
@@ -403,11 +396,9 @@ TEST_CASE("Leaf-only hierarchy joins ancestor products and completes folds", "[g
         }
       }
     }));
-    g.provide(
-       "run_number", [](data_cell_index const&) { return 2u; }, concurrency::unlimited)
+    g.provide([](data_cell_index const&) { return 2u; }, concurrency::unlimited)
       .output_product("input", "run_number", "run");
-    g.provide(
-       "spill_number", [](data_cell_index const&) { return 3u; }, concurrency::unlimited)
+    g.provide([](data_cell_index const&) { return 3u; }, concurrency::unlimited)
       .output_product("input", "spill_number", "spill");
 
     g.transform("join", [](unsigned int run, unsigned int spill) { return run + spill; })
@@ -462,11 +453,9 @@ TEST_CASE("Leaf-only hierarchy resolves dependent multilayer unfolds", "[graph][
         }
       }
     }));
-    g.provide(
-       "run_number", [](data_cell_index const&) { return 2u; }, concurrency::unlimited)
+    g.provide([](data_cell_index const&) { return 2u; }, concurrency::unlimited)
       .output_product("input", "run_number", "run");
-    g.provide(
-       "spill_number", [](data_cell_index const&) { return 3u; }, concurrency::unlimited)
+    g.provide([](data_cell_index const&) { return 3u; }, concurrency::unlimited)
       .output_product("input", "spill_number", "spill");
 
     // The dependent name sorts before its producer and consumes an implicit ancestor prefix.

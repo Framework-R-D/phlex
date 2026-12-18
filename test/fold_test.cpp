@@ -94,8 +94,7 @@ TEST_CASE("Different data layers of fold", "[graph]")
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
 
-  g.provide("provide_number", provide_number, concurrency::unlimited)
-    .output_product("input", "number", "event");
+  g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "event");
 
   g.fold("run_add", add, concurrency::unlimited, "run")
     .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "number"})
@@ -165,13 +164,12 @@ TEST_CASE("Multi-layer fold with parent and child inputs", "[graph][fold]")
 
     auto g = phlex::detail::framework_graph::without_driver("test");
     g.add_driver(gen);
-    g.provide(
-       "provide_parent_number",
-       [](data_cell_index const& id) -> unsigned int { return 10u * (id.number() + 1); },
-       concurrency::unlimited)
-      .output_product("input", "number", "event");
-    g.provide("provide_child_number", provide_number, concurrency::unlimited)
-      .output_product("input", "number", "subevent");
+    auto const provide_parent_number_handle =
+      g.provide([](data_cell_index const& id) -> unsigned int { return 10u * (id.number() + 1); },
+                concurrency::unlimited)
+        .output_product("input", "number", "event");
+    auto const provide_child_number_handle = g.provide(provide_number, concurrency::unlimited)
+                                               .output_product("input", "number", "subevent");
 
     // The accumulator is first. Bookkeeping must count subevents in either input order.
     g.fold(
@@ -189,8 +187,8 @@ TEST_CASE("Multi-layer fold with parent and child inputs", "[graph][fold]")
 
     g.execute();
 
-    CHECK(g.execution_count("provide_parent_number") == provided_events);
-    CHECK(g.execution_count("provide_child_number") ==
+    CHECK(provide_parent_number_handle.execution_count() == provided_events);
+    CHECK(provide_child_number_handle.execution_count() ==
           std::size_t{provided_events} * number_subevents);
     CHECK(g.execution_count("add_parent_and_child") ==
           std::size_t{number_events} * number_subevents);
@@ -213,12 +211,9 @@ TEST_CASE("Multi-layer fold with non-monotonic input depth order", "[graph][fold
 
     auto g = phlex::detail::framework_graph::without_driver("test");
     g.add_driver(gen);
-    g.provide("provide_run_number", provide_number, concurrency::unlimited)
-      .output_product("input", "number", "run");
-    g.provide("provide_event_number", provide_number, concurrency::unlimited)
-      .output_product("input", "number", "event");
-    g.provide("provide_subevent_number", provide_number, concurrency::unlimited)
-      .output_product("input", "number", "subevent");
+    g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "run");
+    g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "event");
+    g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "subevent");
 
     g.fold(
        "add_three_layers",
@@ -258,8 +253,7 @@ TEST_CASE("Fold output without send consumed downstream", "[graph]")
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
 
-  g.provide("provide_number", provide_number, concurrency::unlimited)
-    .output_product("input", "number", "event");
+  g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "event");
 
   g.fold("collect_numbers", collect, concurrency::serial, "run")
     .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "number"})
@@ -289,8 +283,7 @@ TEST_CASE("Fold receives a resource token", "[graph][fold][resource]")
   g.add_serialized_resource<pointer_token_resource>();
   g.add_serialized_resource<second_pointer_token_resource>();
 
-  g.provide("provide_number", provide_number, concurrency::unlimited)
-    .output_product("input", "number", "event");
+  g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "event");
 
   auto counter = detail::thread_counter::counter_type{};
   auto add_with_resources = [&counter](std::atomic<unsigned int>& sum,
@@ -327,8 +320,7 @@ TEST_CASE("Multi-output fold", "[graph][fold]")
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
 
-  g.provide("provide_number", provide_number, concurrency::unlimited)
-    .output_product("input", "number", "event");
+  g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "event");
 
   g.fold("run_add_and_count", add_and_count, concurrency::unlimited, "run")
     .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "number"})

@@ -3,6 +3,7 @@
 
 #include "phlex/concurrency.hpp"
 #include "phlex/core/concepts.hpp"
+#include "phlex/core/detail/make_node_name.hpp"
 #include "phlex/core/observer_node.hpp"
 #include "phlex/core/predicate_node.hpp"
 #include "phlex/core/registrar.hpp"
@@ -13,11 +14,13 @@
 #include "phlex/export/core.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
 #include "phlex/metaprogramming/make_fold_like.hpp"
+#include "phlex/model/identifier.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
 #include <cassert>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -106,19 +109,11 @@ namespace phlex::detail {
     // 'f' is a by-value sink: it is moved into algorithm_bits.  The clang-tidy
     // warning to take it by const reference is a false positive.
     template <typename FT>
-    auto provide(std::string_view name,
-                 FT f, // NOLINT(performance-unnecessary-value-param)
+    auto provide(FT f, // NOLINT(performance-unnecessary-value-param)
                  concurrency c)
     {
-      return provider_api{config_,
-                          name,
-                          stage_,
-                          algorithm_bits{bound_obj_, std::move(f)},
-                          c,
-                          graph_,
-                          nodes_,
-                          errors_,
-                          resources_};
+      return provider_api{
+        config_, stage_, algorithm_bits{bound_obj_, std::move(f)}, c, graph_, nodes_};
     }
 
     // 'f' is a by-value sink: it is moved into algorithm_bits.  The clang-tidy
@@ -193,8 +188,10 @@ namespace phlex::detail {
     template <std::derived_from<source> Source, typename... Args>
     void add_source(std::string_view name, Args&&... args)
     {
-      auto [_, inserted] = nodes_.sources.try_emplace(
-        std::string{name}, std::make_unique<Source>(std::forward<Args>(args)...));
+      auto [_, inserted] =
+        nodes_.sources.try_emplace(std::string{name},
+                                   std::make_unique<Source>(std::forward<Args>(args)...),
+                                   std::optional<identifier>{plugin_label(config_)});
       if (not inserted) {
         internal::add_to_error_messages(errors_, "Source", std::string{name}); // From registrar.hpp
       }
