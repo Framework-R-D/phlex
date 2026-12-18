@@ -98,8 +98,7 @@ namespace phlex::detail {
                    concurrency c = concurrency::serial) const;
 
     /// @brief Registers a provider node.
-    auto provide(std::string_view name,
-                 is_provider_like auto f, // NOLINT(performance-unnecessary-value-param)
+    auto provide(is_provider_like auto f, // NOLINT(performance-unnecessary-value-param)
                  concurrency c = concurrency::serial) const;
 
     /// @brief Registers a transform node.
@@ -148,7 +147,7 @@ namespace phlex::detail {
 
   protected:
     /// @brief Qualifies @p name with this proxy's configured plugin label, if any.
-    node_name make_node_name(std::string_view name) const;
+    node_name qualified_node_name(std::string_view name) const;
 
     template <template <typename> typename Proxy, typename U, typename... Args>
     Proxy<U> bind_to(Args&&... args) const
@@ -198,9 +197,9 @@ namespace phlex::detail {
   }
 
   template <typename T>
-  node_name graph_proxy<T>::make_node_name(std::string_view name) const
+  node_name graph_proxy<T>::qualified_node_name(std::string_view name) const
   {
-    return phlex::experimental::internal::make_node_name(config_, name);
+    return make_node_name(config_, name);
   }
 
   template <typename T>
@@ -238,9 +237,9 @@ namespace phlex::detail {
   }
 
   template <typename T>
-  auto graph_proxy<T>::provide(std::string_view name, is_provider_like auto f, concurrency c) const
+  auto graph_proxy<T>::provide(is_provider_like auto f, concurrency c) const
   {
-    return create_glue().provide(name, std::move(f), c);
+    return create_glue().provide(std::move(f), c);
   }
 
   template <typename T>

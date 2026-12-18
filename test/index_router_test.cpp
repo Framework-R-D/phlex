@@ -69,21 +69,16 @@ namespace {
 
     std::vector<experimental::layer_path> driver_paths;
     detail::index_router::unfold_data unfolds;
-    detail::index_router::provider_input_port_t provider;
     detail::index_router::provider_input_ports_t providers;
     join_fixture join;
 
     void finalize()
     {
-      auto provider_ports = providers;
-      if (provider.port != nullptr) {
-        provider_ports.emplace("placeholder_provider", provider);
-      }
       std::map<std::string, detail::join_registration> joins;
       if (!join.empty()) {
         joins.emplace(join.name, join.registration());
       }
-      router_.finalize(graph_, driver_paths, unfolds, std::move(provider_ports), joins);
+      router_.finalize(graph_, driver_paths, unfolds, providers, joins);
     }
 
     data_cell_index_ptr route(data_cell_index_ptr const& index,
@@ -110,9 +105,8 @@ TEST_CASE("Unresolved provider layers do not receive concrete indices", "[graph]
   tbb::flow::queue_node<detail::index_message> resolved{graph};
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/run"}};
-  router.providers = {{"first_unresolved", {.input_product = {}, .port = &first_unresolved}},
-                      {"second_unresolved", {.input_product = {}, .port = &second_unresolved}},
-                      {"resolved", {.input_product = {.layer = "run"}, .port = &resolved}}};
+  router.providers = {
+    {&first_unresolved, {}}, {&second_unresolved, {}}, {&resolved, {.layer = "run"}}};
   router.finalize();
 
   auto const job = data_cell_index::job();
@@ -150,7 +144,7 @@ TEST_CASE("Index routing rejects undeclared layer paths", "[graph]")
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/run/event"},
                          experimental::layer_path{"/job/spill"}};
-  router.provider = {.input_product = {.layer = "event"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "event"}}};
   router.finalize();
 
   auto job = data_cell_index::job();
@@ -193,7 +187,7 @@ TEST_CASE("Index routing accepts data cells from chained unfolds", "[graph][unfo
   // The dependent comes first both in this list and in lexical node-name order.
   router.unfolds = {{.name = "a_split_b", .input_layers = {"a", "spill"}, .output_layer = "b"},
                     {.name = "z_split_a", .input_layers = {"spill"}, .output_layer = "a"}};
-  router.provider = {.input_product = {.layer = "spill"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "spill"}}};
   router.join.input_layers = {"b"};
   router.join.add_participant("spill", placeholder_indices, tokens);
   router.join.add_participant("b", placeholder_indices, data_tokens);
@@ -238,7 +232,7 @@ TEST_CASE("Join participants share partition-constrained invocation accounting",
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/run/event/subevent"},
                          experimental::layer_path{"/job/event/subevent"}};
-  router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "job"}}};
   router.join.input_layers = {"event", "subevent"};
   router.join.add_participant("run", accumulator_indices, accumulator_tokens);
   router.join.add_participant("event", parent_indices, parent_tokens);
@@ -375,7 +369,7 @@ TEST_CASE("Cells outside a participant's storage paths get no completion or part
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/run/event"},
                          experimental::layer_path{"/job/other/run"}};
-  router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "job"}}};
   router.join.input_layers = {"event"};
   router.join.add_participant("run", cached_indices, cached_tokens).partition_port =
     &partition_indices;
@@ -434,7 +428,7 @@ TEST_CASE("Join participants filter cells only when same-named paths exist elsew
   if (filter_cached or filter_child) {
     router.driver_paths.emplace_back(foreign_path);
   }
-  router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "job"}}};
   router.join.input_layers = {"event"};
   router.join.add_participant("run").accept_cells =
     [&cached_accepted](std::unordered_set<std::size_t> cells) {
@@ -464,7 +458,7 @@ TEST_CASE("Join rejects an ambiguous configuration", "[graph]")
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/a/b"},
                          experimental::layer_path{"/job/b/a"}};
-  router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "job"}}};
   router.join.name = "join";
   router.join.input_layers = {"a", "b"};
   router.join.add_participant("a");
@@ -485,7 +479,7 @@ TEST_CASE("Join completion follows nearest repeated ancestor", "[graph]")
 
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/a/a/b"}};
-  router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "job"}}};
   router.join.name = "placeholder_join";
   router.join.input_layers = {"a", "b"};
   router.join.add_participant("a", parent_indices, parent_tokens);
@@ -531,7 +525,7 @@ TEST_CASE("Unfold hierarchy rejects cyclic layer production", "[graph][unfold]")
 
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/run"}};
-  router.provider = {.input_product = {.layer = "run"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "run"}}};
   std::string expected_error;
 
   SECTION("Self-cycle")
@@ -566,7 +560,7 @@ TEST_CASE("Unfold hierarchy rejects driver output layer collisions", "[graph][un
   router_fixture router{graph};
   router.driver_paths = {driver_path};
   router.unfolds = {{.name = "split", .input_layers = {"run"}, .output_layer = "spill"}};
-  router.provider = {.input_product = {.layer = "run"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "run"}}};
   CHECK_THROWS_WITH(
     router.finalize(),
     "Unfold 'split' specifies output layer '/job/run/spill' already declared by the driver.");
@@ -583,7 +577,7 @@ TEST_CASE("Unfold hierarchy rejects duplicate output layers", "[graph][unfold]")
 
   router_fixture router{graph};
   router.driver_paths = {driver_path};
-  router.provider = {.input_product = {.layer = "run"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "run"}}};
   router.unfolds = {{.name = "split_a", .input_layers = {"run"}, .output_layer = "spill"},
                     {.name = "split_b", .input_layers = {"run"}, .output_layer = "spill"}};
   if (driver_path == layer_path{"/job"}) {
@@ -648,7 +642,7 @@ TEST_CASE("Duplicate counting paths deliver one combined end token", "[graph][is
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/event"},
                          experimental::layer_path{"/job/run/event"}};
-  router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
+  router.providers = {{&placeholder_indices, {.layer = "job"}}};
   router.join.input_layers = {"event"};
   router.join.add_participant("job", placeholder_indices, tokens);
   router.join.add_participant("event", placeholder_indices, data_tokens);

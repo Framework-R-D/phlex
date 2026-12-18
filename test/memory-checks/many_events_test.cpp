@@ -23,8 +23,9 @@ try {
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
 
-  g.provide("provide_number", [](data_cell_index const& id) -> unsigned { return id.number(); })
-    .output_product("input", "number", "event");
+  g.provide([](data_cell_index const& id) -> unsigned { return id.number(); })
+    .index_family("event")
+    .output_product("input", "number");
   g.transform("pass_on", pass_on, concurrency::unlimited)
     .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "number"})
     .output_product_suffixes("different");

@@ -50,7 +50,8 @@ def PHLEX_REGISTER_PROVIDERS(s, config):
         return p
 
     for x, t, sf in specs:
-        f = Variant(new_p(x), {"di": "data_cell_index", "return": t}, "input_" + sf)
+        # Repeated callable names need not be valid graph identifiers.
+        f = Variant(new_p(x), {"di": "data_cell_index", "return": t}, "same name")
         s.provide(f, {"creator": "input_" + sf, "layer": "event", "suffix": sf})
 
     # add a bunch of failures to check error reporting
@@ -59,17 +60,6 @@ def PHLEX_REGISTER_PROVIDERS(s, config):
         assert not "supposed to be here"
     except TypeError as e:
         assert "missing required argument" in str(e)
-
-    try:
-
-        class C:
-            def __call__(self, di):
-                pass
-
-        s.provide(C(), {"creator": "a", "layer": "b", "suffix": "c"})
-        assert not "supposed to be here"
-    except AttributeError as e:
-        assert "__name__" in str(e)
 
     try:
         s.provide(42, {"creator": "a", "layer": "b", "suffix": "c"})
@@ -147,13 +137,11 @@ def PHLEX_REGISTER_PROVIDERS(s, config):
         except ValueError as e:
             assert f'Invalid product selector field "{field}"' in str(e)
 
-    # a malformed provider name is a ValueError that quotes the composed node name
-    bad_name = Variant(lambda di: 42, {"di": "data_cell_index", "return": int}, "bad name")
     try:
-        s.provide(bad_name, {"creator": "a", "layer": "b", "suffix": "c"})
+        s.provide(freq, {"creator": "a", "layer": "b", "suffix": "c"}, name="old_name")
         assert not "supposed to be here"
-    except ValueError as e:
-        assert 'Invalid node name "provider:bad name"' in str(e)
+    except TypeError:
+        pass
 
 
 def PHLEX_REGISTER_ALGORITHMS(m, config):

@@ -22,9 +22,9 @@ TEST_CASE("registering a pointer resource with the graph", "[graph][resource]")
   auto g = framework_graph::with_default_driver("test");
   g.add_serialized_resource<pointer_token_resource>();
 
-  g.provide(
-     "number_maker", [](data_cell_index const&) { return 42; }, concurrency::unlimited)
-    .output_product("number_maker", "", "job");
+  g.provide([](data_cell_index const&) { return 42; }, concurrency::unlimited)
+    .index_family("job")
+    .output_product("number_maker", "");
 
   auto counter = thread_counter::counter_type{};
   // Catch2 assertions are not thread-safe, so each observer records its

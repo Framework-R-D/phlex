@@ -42,12 +42,15 @@ TEST_CASE("Testing families", "[data model]")
   g.add_driver(gen);
 
   // Wire up providers for each level
-  g.provide("run_id_provider", provide_index, concurrency::unlimited)
-    .output_product("dummy", "id", "run");
-  g.provide("subrun_id_provider", provide_index, concurrency::unlimited)
-    .output_product("dummy", "id", "subrun");
-  g.provide("event_id_provider", provide_index, concurrency::unlimited)
-    .output_product("dummy", "id", "event");
+  auto const run_id_provider = g.provide(provide_index, concurrency::unlimited)
+                                 .index_family("run")
+                                 .output_product("dummy", "id");
+  auto const subrun_id_provider = g.provide(provide_index, concurrency::unlimited)
+                                    .index_family("subrun")
+                                    .output_product("dummy", "id");
+  auto const event_id_provider = g.provide(provide_index, concurrency::unlimited)
+                                   .index_family("event")
+                                   .output_product("dummy", "id");
 
   g.observe("se", check_two_ids)
     .input_family(product_selector{.creator = "dummy", .layer = "subrun", .suffix = "id"},
@@ -65,7 +68,7 @@ TEST_CASE("Testing families", "[data model]")
   CHECK(g.execution_count("rs") == 1ull);
   CHECK(g.execution_count("rse") == 1ull);
 
-  CHECK(g.execution_count("run_id_provider") == 1ull);
-  CHECK(g.execution_count("subrun_id_provider") == 1ull);
-  CHECK(g.execution_count("event_id_provider") == 1ull);
+  CHECK(run_id_provider.execution_count() == 1ull);
+  CHECK(subrun_id_provider.execution_count() == 1ull);
+  CHECK(event_id_provider.execution_count() == 1ull);
 }

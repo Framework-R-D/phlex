@@ -88,20 +88,20 @@ TEST_CASE("Hierarchical nodes", "[graph]")
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
 
-  g.provide("provide_time",
-            [](data_cell_index const& index) {
-              spdlog::info("Providing time for {}", index.to_string());
-              return std::chrono::system_clock::now();
-            })
-    .output_product("input", "time", "run");
+  g.provide([](data_cell_index const& index) {
+     spdlog::info("Providing time for {}", index.to_string());
+     return std::chrono::system_clock::now();
+   })
+    .index_family("run")
+    .output_product("input", "time");
 
-  g.provide("provide_number",
-            [](data_cell_index const& index) -> unsigned int {
-              auto const event_number = index.number();
-              auto const run_number = index.parent()->number();
-              return event_number + run_number;
-            })
-    .output_product("input", "number", "event");
+  g.provide([](data_cell_index const& index) -> unsigned int {
+     auto const event_number = index.number();
+     auto const run_number = index.parent()->number();
+     return event_number + run_number;
+   })
+    .index_family("event")
+    .output_product("input", "number");
 
   g.transform("get_the_time", strtime, concurrency::unlimited)
     .input_family(product_selector{.creator = "input", .layer = "run", .suffix = "time"})

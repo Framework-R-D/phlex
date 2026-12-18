@@ -50,10 +50,12 @@ TEST_CASE("Distinguish products with same name and different types", "[programmi
   g.add_driver(gen);
 
   // Register providers
-  g.provide("provide_numbers", provide_numbers, concurrency::unlimited)
-    .output_product("input", "numbers", "event");
-  g.provide("provide_length", provide_length, concurrency::unlimited)
-    .output_product("input", "length", "event");
+  g.provide(provide_numbers, concurrency::unlimited)
+    .index_family("event")
+    .output_product("input", "numbers");
+  g.provide(provide_length, concurrency::unlimited)
+    .index_family("event")
+    .output_product("input", "length");
 
   SECTION("Duplicate product name but differ in creator name")
   {

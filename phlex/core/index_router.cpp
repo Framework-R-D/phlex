@@ -305,9 +305,9 @@ namespace phlex::detail {
   }
 
   void index_router::wire_provider_index_sets(tbb::flow::graph& g,
-                                              provider_input_ports_t provider_input_ports)
+                                              provider_input_ports_t const& provider_input_ports)
   {
-    for (auto& [input_product, provider_port] : provider_input_ports | std::views::values) {
+    for (auto const& [provider_port, input_product] : provider_input_ports) {
       if (!input_product.layer) {
         if (!unresolved_index_set_node_) {
           unresolved_index_set_node_ = std::make_shared<internal::index_set_node>(g);

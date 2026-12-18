@@ -6,13 +6,17 @@
 #include <optional>
 #include <string_view>
 
-namespace phlex::experimental::internal {
+namespace phlex::detail {
+  std::optional<std::string_view> plugin_label(configuration const* config)
+  {
+    if (config) {
+      return config->get<std::string_view>("module_label");
+    }
+    return std::nullopt;
+  }
+
   node_name make_node_name(configuration const* config, std::string_view name)
   {
-    std::optional<std::string_view> plugin_label;
-    if (config) {
-      plugin_label = config->get<std::string_view>("module_label");
-    }
-    return node_name::create(plugin_label, name);
+    return node_name::create(plugin_label(config), name);
   }
 }
