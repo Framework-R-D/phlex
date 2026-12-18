@@ -15,10 +15,8 @@ namespace phlex::detail {
   template <typename T>
   class module_graph_proxy;
 
-  namespace internal {
-    template <typename T>
-    node_name make_node_name(module_graph_proxy<T> const& proxy, std::string_view name);
-  }
+  template <typename T>
+  node_name make_node_name(module_graph_proxy<T> const& proxy, std::string_view name);
 
   /// @brief Proxy for registering module algorithm nodes.
   ///
@@ -28,8 +26,8 @@ namespace phlex::detail {
   template <typename T>
   class module_graph_proxy : graph_proxy<T> {
     using base = graph_proxy<T>;
-    friend node_name internal::make_node_name<T>(module_graph_proxy<T> const& proxy,
-                                                 std::string_view name);
+    friend node_name phlex::detail::make_node_name<T>(module_graph_proxy<T> const& proxy,
+                                                      std::string_view name);
 
   public:
     using base::graph_proxy;
@@ -49,14 +47,14 @@ namespace phlex::detail {
     using base::unfold;
   };
 
+  template <typename T>
+  node_name make_node_name(module_graph_proxy<T> const& proxy, std::string_view name)
+  {
+    return proxy.qualified_node_name(name);
+  }
+
   namespace internal {
     using module_creator_t = void(module_graph_proxy<void_tag> const&, configuration const&);
-
-    template <typename T>
-    node_name make_node_name(module_graph_proxy<T> const& proxy, std::string_view name)
-    {
-      return proxy.make_node_name(name);
-    }
   }
 }
 

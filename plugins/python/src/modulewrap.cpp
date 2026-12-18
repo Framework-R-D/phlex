@@ -1195,8 +1195,8 @@ namespace {
                                             product_selector const& selector)
   {
     std::string const suffix = converted_suffix(selector);
-    return {.creator = phlex::detail::internal::make_node_name(*mod->ph_module,
-                                                               input_converter_name(name, index)),
+    return {.creator =
+              phlex::detail::make_node_name(*mod->ph_module, input_converter_name(name, index)),
             .layer = selector.layer,
             .suffix = suffix_t(suffix)};
   }
@@ -1236,7 +1236,7 @@ namespace {
     std::string const pyname = "py_" + name;
     std::string const pyoutput = output_suffix.empty() ? "py" : output_suffix + "_py";
     auto output_selector =
-      product_selector{.creator = phlex::detail::internal::make_node_name(*mod->ph_module, pyname),
+      product_selector{.creator = phlex::detail::make_node_name(*mod->ph_module, pyname),
                        .layer = std::move(output_layer),
                        .suffix = suffix_t(pyoutput)};
 

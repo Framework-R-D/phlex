@@ -148,7 +148,7 @@ namespace phlex::detail {
 
   protected:
     /// @brief Qualifies @p name with this proxy's configured plugin label, if any.
-    node_name make_node_name(std::string_view name) const;
+    node_name qualified_node_name(std::string_view name) const;
 
     template <template <typename> typename Proxy, typename U, typename... Args>
     Proxy<U> bind_to(Args&&... args) const
@@ -198,9 +198,9 @@ namespace phlex::detail {
   }
 
   template <typename T>
-  node_name graph_proxy<T>::make_node_name(std::string_view name) const
+  node_name graph_proxy<T>::qualified_node_name(std::string_view name) const
   {
-    return phlex::experimental::internal::make_node_name(config_, name);
+    return make_node_name(config_, name);
   }
 
   template <typename T>

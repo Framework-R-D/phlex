@@ -20,7 +20,7 @@ namespace phlex::detail {
                          tbb::flow::graph& g,
                          internal::output_function_t&& f,
                          concurrency c) :
-    name_{experimental::internal::make_node_name(config, name)},
+    name_{make_node_name(config, name)},
     graph_{g},
     ft_{std::move(f)},
     concurrency_{c},
