@@ -511,6 +511,24 @@ if(FORM_USE_ROOT_STORAGE)
     job:form_association_write
   )
 
+  # SZ-6 reads the payload as ordinary ROOT data, without loading FORM or Phlex.
+  find_package(ROOT REQUIRED COMPONENTS RIO Tree TreePlayer)
+  add_executable(root-association-payload root_association_payload.cpp)
+  target_link_libraries(root-association-payload PRIVATE ROOT::RIO ROOT::Tree ROOT::TreePlayer)
+  cet_test(
+    root-association-payload
+    HANDBUILT
+    TEST_EXEC
+    root-association-payload
+    TEST_ARGS
+    association_job.root
+    DIRTY_WORKDIR
+    TEST_WORKDIR
+    form_association
+    REQUIRED_FIXTURES
+    job:form_association_write
+  )
+
   # A fresh process reads the association from the file without the wires: the payload and the
   # identities of both sides are there although the wire links cannot be followed.
   cet_test(
