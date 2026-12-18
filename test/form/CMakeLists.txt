@@ -481,248 +481,174 @@ if(FORM_USE_ROOT_STORAGE)
     PRIVATE ${PROJECT_SOURCE_DIR}/form ${PROJECT_SOURCE_DIR}
   )
 
-  cet_test(
-    job:form_association_write
-    HANDBUILT
-    TEST_EXEC
-    phlex::phlex
-    TEST_ARGS
-    -c
-    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_write.jsonnet
-    TEST_WORKDIR
-    form_association
-    TEST_PROPERTIES
-    ENVIRONMENT
-    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
-  )
-  cet_test(
-    form_association_check
-    HANDBUILT
-    TEST_EXEC
-    form_association_check
-    TEST_ARGS
-    association_job.root
-    hit_finder:find_hits
-    test
-    DIRTY_WORKDIR
-    TEST_WORKDIR
-    form_association
-    REQUIRED_FIXTURES
-    job:form_association_write
-  )
-
   # SZ-6 reads the payload as ordinary ROOT data, without loading FORM or Phlex.
   find_package(ROOT REQUIRED COMPONENTS RIO Tree TreePlayer)
   add_executable(root-association-payload root_association_payload.cpp)
   target_link_libraries(root-association-payload PRIVATE ROOT::RIO ROOT::Tree ROOT::TreePlayer)
-  cet_test(
-    root-association-payload
-    HANDBUILT
-    TEST_EXEC
-    root-association-payload
-    TEST_ARGS
-    association_job.root
-    DIRTY_WORKDIR
-    TEST_WORKDIR
-    form_association
-    REQUIRED_FIXTURES
-    job:form_association_write
-  )
+  if(FORM_USE_RNTUPLE_STORAGE)
+    find_package(ROOT REQUIRED COMPONENTS ROOTNTuple)
+    target_compile_definitions(root-association-payload PRIVATE PHLEX_TEST_RNTUPLE)
+    target_link_libraries(root-association-payload PRIVATE ROOT::ROOTNTuple)
+  endif()
 
-  # A fresh process reads the association from the file without the wires: the payload and the
-  # identities of both sides are there although the wire links cannot be followed.
-  cet_test(
-    job:form_association_read_unresolved
-    HANDBUILT
-    TEST_EXEC
-    phlex::phlex
-    TEST_ARGS
-    -c
-    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_read_unresolved.jsonnet
-    DIRTY_WORKDIR
-    TEST_WORKDIR
-    form_association
-    REQUIRED_FIXTURES
-    job:form_association_write
-    TEST_PROPERTIES
-    PASS_REGULAR_EXPRESSION
-    "association_example: read payloads and identities in 4 spills, 7 pairs"
-    ENVIRONMENT
-    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
-  )
-
-  # With the wires written as well, a fresh process follows both sides of every pair. The
-  # reading job configures no creators: products keep the identity the file records.
-  cet_test(
-    job:form_association_write_all
-    HANDBUILT
-    TEST_EXEC
-    phlex::phlex
-    TEST_ARGS
-    -c
-    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_write_all.jsonnet
-    TEST_WORKDIR
-    form_association_all
-    TEST_PROPERTIES
-    ENVIRONMENT
-    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
-  )
-  cet_test(
-    job:form_association_read_all
-    HANDBUILT
-    TEST_EXEC
-    phlex::phlex
-    TEST_ARGS
-    -c
-    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_read_all.jsonnet
-    DIRTY_WORKDIR
-    TEST_WORKDIR
-    form_association_all
-    REQUIRED_FIXTURES
-    job:form_association_write_all
-    TEST_PROPERTIES
-    PASS_REGULAR_EXPRESSION
-    "association_example: followed both sides in 4 spills, 7 pairs"
-    ENVIRONMENT
-    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
-  )
-
-  # Resolve only hits, resolve both sides across files, and distinguish an unwritten target
-  # from one that exists on disk but is not configured as an input.
-  foreach(case IN ITEMS hits split missing_wires unconfigured_wires)
-    set(workdir form_association)
-    set(fixture job:form_association_write)
-    if(case STREQUAL hits)
-      set(expected "association_example: followed the hit side in 4 spills, 7 pairs")
-    elseif(case STREQUAL split)
-      set(expected "association_example: followed both sides in 4 spills, 7 pairs")
-    elseif(case STREQUAL missing_wires)
-      set(
-        expected
-        "Declared left association target: .*association_job[.]root' do not list a matching product for 'wires'"
-      )
-    else()
-      set(workdir form_association_all)
-      set(fixture job:form_association_write_all)
-      set(
-        expected
-        "Declared left association target: .*association_all[.]root' list a matching product for 'wires'"
-      )
-    endif()
-    cet_test(
-      job:form_association_read_${case}
-      HANDBUILT
-      TEST_EXEC
-      phlex::phlex
-      TEST_ARGS
-      -c
-      ${CMAKE_CURRENT_SOURCE_DIR}/form_association_read_${case}.jsonnet
-      DIRTY_WORKDIR
-      TEST_WORKDIR
-      ${workdir}
-      REQUIRED_FIXTURES
-      ${fixture}
-      TEST_PROPERTIES
-      PASS_REGULAR_EXPRESSION
-      "${expected}"
-      FAIL_REGULAR_EXPRESSION
-      "unexpectedly reached wire consumer"
-      ENVIRONMENT
+  function(form_association_cases tech suffix)
+    set(
+      plugins
       "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
     )
-  endforeach()
-
-  foreach(case IN ITEMS write_foreign copy_wires read_foreign read_copied)
-    set(fixture job:form_association_write)
-    set(expressions)
-    if(case STREQUAL write_foreign)
-      set(fixture)
-    elseif(case STREQUAL read_foreign)
-      list(APPEND fixture job:form_association_write_foreign)
-      set(
-        expressions
-        PASS_REGULAR_EXPRESSION
-        "left target .* has an origin mismatch"
-        FAIL_REGULAR_EXPRESSION
-        "followed both sides in [1-9]"
-      )
-    elseif(case STREQUAL read_copied)
-      list(APPEND fixture job:form_association_copy_wires)
-      set(expressions PASS_REGULAR_EXPRESSION "followed both sides in 4 spills, 7 pairs")
-    endif()
-    set(required_fixtures)
-    if(fixture)
-      set(required_fixtures REQUIRED_FIXTURES ${fixture})
-    endif()
-    cet_test(
-      job:form_association_${case}
-      HANDBUILT
-      TEST_EXEC
-      phlex::phlex
-      TEST_ARGS
-      -c
-      ${CMAKE_CURRENT_SOURCE_DIR}/form_association_${case}.jsonnet
-      DIRTY_WORKDIR
-      TEST_WORKDIR
-      form_association
-      ${required_fixtures}
-      TEST_PROPERTIES
-      ${expressions}
-      ENVIRONMENT
-      "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+    foreach(
+      case
+      IN
+      ITEMS
+        write
+        check
+        bare_root
+        write_all
+        read_all
+        read_unresolved
+        read_hits
+        read_split
+        read_missing_wires
+        read_unconfigured_wires
+        write_foreign
+        copy_wires
+        read_foreign
+        read_copied
+        read_untyped_targets
+        write_whole_product
+        not_written
     )
-  endforeach()
+      set(name job:form_association_${case}${suffix})
+      set(workdir form_association${suffix})
+      set(cleanup DIRTY_WORKDIR)
+      set(fixture write)
+      set(properties)
+      if(case MATCHES "^write_all$|^read_(all|unconfigured_wires|untyped_targets)$")
+        set(workdir form_association_all${suffix})
+        set(fixture write_all)
+      endif()
+      # The primary writer cleans this workdir, so the foreign writer must run after it.
+      if(case MATCHES "^write($|_all$|_whole_product$)|^not_written$")
+        unset(fixture)
+      endif()
+      if(
+        case STREQUAL write
+        OR case STREQUAL write_all
+        OR case STREQUAL write_whole_product
+        OR case STREQUAL not_written
+      )
+        unset(cleanup)
+      endif()
+      set(source_config "${CMAKE_CURRENT_SOURCE_DIR}/form_association_${case}.jsonnet")
+      set(job_config "${source_config}")
+      if(tech STREQUAL ROOT_RNTUPLE AND case MATCHES "^write|^copy_wires$|^not_written$")
+        set(job_config "${CMAKE_CURRENT_BINARY_DIR}/form_association_${case}${suffix}.jsonnet")
+        configure_file(form_association_rntuple.jsonnet.in "${job_config}" @ONLY)
+      endif()
+      set(executable phlex::phlex)
+      set(args -c "${job_config}")
 
-  # A target read from a file needs its type; the job says so instead of finding no provider.
-  cet_test(
-    job:form_association_read_untyped_targets
-    HANDBUILT
-    TEST_EXEC
-    phlex::phlex
-    TEST_ARGS
-    -c
-    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_read_untyped_targets.jsonnet
-    DIRTY_WORKDIR
-    TEST_WORKDIR
-    form_association_all
-    REQUIRED_FIXTURES
-    job:form_association_write_all
-    TEST_PROPERTIES
-    PASS_REGULAR_EXPRESSION
-    "cannot provide product '(wires|hits)' from 'association_all.root' because its selector does not state a C\\+\\+ type"
-    ENVIRONMENT
-    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
-  )
+      if(case STREQUAL check)
+        set(name form_association_check${suffix})
+        set(executable form_association_check)
+        set(args association_job.root hit_finder:find_hits test)
+      elseif(case STREQUAL bare_root)
+        set(name root-association-payload${suffix})
+        set(executable root-association-payload)
+        set(args association_job.root)
+        if(tech STREQUAL ROOT_RNTUPLE)
+          list(APPEND args rntuple)
+        endif()
+        set(properties ENVIRONMENT_MODIFICATION "PHLEX_PLUGIN_PATH=unset:")
+      elseif(case STREQUAL read_unresolved)
+        set(
+          properties
+          PASS_REGULAR_EXPRESSION
+          "association_example: read payloads and identities in 4 spills, 7 pairs"
+        )
+      elseif(case STREQUAL read_hits)
+        set(
+          properties
+          PASS_REGULAR_EXPRESSION
+          "association_example: followed the hit side in 4 spills, 7 pairs"
+        )
+      elseif(case MATCHES "^read_(all|split|copied)$")
+        if(case STREQUAL read_copied)
+          list(APPEND fixture copy_wires)
+        endif()
+        set(
+          properties
+          PASS_REGULAR_EXPRESSION
+          "association_example: followed both sides in 4 spills, 7 pairs"
+        )
+      elseif(case MATCHES "^read_(missing|unconfigured)_wires$")
+        if(case STREQUAL read_missing_wires)
+          set(expected "association_job[.]root' do not list")
+        else()
+          set(expected "association_all[.]root' list")
+        endif()
+        set(
+          properties
+          PASS_REGULAR_EXPRESSION
+          "Declared left association target: .*${expected} a matching product for 'wires'"
+          FAIL_REGULAR_EXPRESSION
+          "unexpectedly reached wire consumer"
+        )
+      elseif(case STREQUAL read_foreign)
+        list(APPEND fixture write_foreign)
+        set(
+          properties
+          PASS_REGULAR_EXPRESSION
+          "left target .* has an origin mismatch"
+          FAIL_REGULAR_EXPRESSION
+          "followed both sides in [1-9]"
+        )
+      elseif(case STREQUAL read_untyped_targets)
+        set(
+          properties
+          PASS_REGULAR_EXPRESSION
+          "cannot provide product '(wires|hits)' from 'association_all.root' because its selector does not state a C\\+\\+ type"
+        )
+      elseif(case STREQUAL write_whole_product)
+        set(
+          properties
+          PASS_REGULAR_EXPRESSION
+          "Cannot write association .*wire_hits.*: its left side contains a whole-product reference"
+        )
+      endif()
+      if(case MATCHES "^write_whole_product$|^not_written$")
+        set(workdir form_association_${case}${suffix})
+      endif()
+      set(required_fixtures)
+      foreach(setup IN LISTS fixture)
+        list(APPEND required_fixtures job:form_association_${setup}${suffix})
+      endforeach()
+      if(required_fixtures)
+        list(PREPEND required_fixtures REQUIRED_FIXTURES)
+      endif()
+      cet_test(
+        ${name}
+        HANDBUILT
+        TEST_EXEC
+        ${executable}
+        TEST_ARGS
+        ${args}
+        ${cleanup}
+        TEST_WORKDIR
+        ${workdir}
+        ${required_fixtures}
+        TEST_PROPERTIES
+        ${properties}
+        ENVIRONMENT
+        "${plugins}"
+      )
+    endforeach()
+  endfunction()
 
-  # An association that the layout cannot represent is rejected when it is written.
-  cet_test(
-    job:form_association_write_whole_product
-    HANDBUILT
-    TEST_EXEC
-    phlex::phlex
-    TEST_ARGS
-    -c
-    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_write_whole_product.jsonnet
-    TEST_PROPERTIES
-    PASS_REGULAR_EXPRESSION
-    "Cannot write association .*wire_hits.*: its left side contains a whole-product reference"
-    ENVIRONMENT
-    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
-  )
-
-  # The same association is not checked when the job does not write it.
-  cet_test(
-    job:form_association_not_written
-    HANDBUILT
-    TEST_EXEC
-    phlex::phlex
-    TEST_ARGS
-    -c
-    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_not_written.jsonnet
-    TEST_PROPERTIES
-    ENVIRONMENT
-    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
-  )
+  form_association_cases(ROOT_TTREE "")
+  if(FORM_USE_RNTUPLE_STORAGE)
+    form_association_cases(ROOT_RNTUPLE _rntuple)
+  endif()
 endif()
 
 cet_test(

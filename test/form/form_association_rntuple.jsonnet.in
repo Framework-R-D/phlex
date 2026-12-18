@@ -1,0 +1,12 @@
+local job = import '@source_config@';
+local output = job.modules.output;
+local rntuple(settings) = settings { technology: 'ROOT_RNTUPLE' };
+
+job {
+  modules+: {
+    output:
+      if std.objectHas(output, 'outputs') then
+        output { outputs: std.mapWithKey(function(_, settings) rntuple(settings), output.outputs) }
+      else rntuple(output),
+  },
+}
