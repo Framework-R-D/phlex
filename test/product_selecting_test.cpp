@@ -43,6 +43,11 @@ namespace {
 
   class archived_count_source : public source {
   public:
+    explicit archived_count_source(experimental::provider_function provide) :
+      provide_{std::move(provide)}
+    {
+    }
+
     provider_bundles create_providers(product_selector const& selector) override
     {
       phlex::experimental::product_specification spec{
@@ -50,12 +55,15 @@ namespace {
       if (!selector.match(spec, "event", "previous_process")) {
         return {};
       }
-      return {{.provider_function = provide_archived_count,
+      return {{.provider_function = provide_,
                .max_concurrency = concurrency::unlimited,
                .spec = std::move(spec),
                .layer = "event",
                .stage = "previous_process"}};
     }
+
+  private:
+    experimental::provider_function provide_;
   };
 
   class competing_source : public source {
@@ -93,23 +101,25 @@ namespace {
 TEST_CASE("Querying products in different ways", "[graph]")
 {
   constexpr int num_events = 25;
+  std::atomic<int> archived_calls{};
   auto gen = experimental::layer_generator::make();
   gen->add_layer("event", {.parent_layer = "job", .count = num_events});
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
-  g.add_source<archived_count_source>("archived_count_source");
+  g.add_source<archived_count_source>("archived_count_source",
+                                      [&archived_calls](data_cell_index const& dci) {
+                                        ++archived_calls;
+                                        return provide_archived_count(dci);
+                                      });
 
   // Register providers
-  g.provide("provide_number_in_job", provide_number, concurrency::unlimited)
-    .output_product("input", "number", "job");
-  g.provide("provide_number_in_event", provide_idx, concurrency::unlimited)
-    .output_product("input", "evt_number", "event");
-  g.provide("provide_temperature_in_event", provide_temperature, concurrency::unlimited)
+  g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "job");
+  g.provide(provide_idx, concurrency::unlimited).output_product("input", "evt_number", "event");
+  g.provide(provide_temperature, concurrency::unlimited)
     .output_product("input", "temperature", "event");
-  g.provide("provide_temperature_in_event_again", provide_temperature, concurrency::unlimited)
+  g.provide(provide_temperature, concurrency::unlimited)
     .output_product("thermometer", "temperature", "event");
-  g.provide("provide_name_in_event", provide_name, concurrency::unlimited)
-    .output_product("give_name", "name", "event");
+  g.provide(provide_name, concurrency::unlimited).output_product("give_name", "name", "event");
 
   // Duplicate with transform
   g.transform("duplicate_temperature", [](double const& t) { return t; })
@@ -231,7 +241,7 @@ TEST_CASE("Querying products in different ways", "[graph]")
        concurrency::unlimited)
       .input_family(archived_count);
     g.execute();
-    CHECK(g.execution_count("archived_input") == num_events);
+    CHECK(archived_calls.load() == num_events);
     CHECK(g.execution_count("copy_archived_count") == num_events);
     CHECK(g.execution_count("observe_archived_count") == num_events);
   }

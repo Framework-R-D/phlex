@@ -6,30 +6,35 @@
 #include "phlex/experimental/provider_function.hpp"
 #include "phlex/export/core.hpp"
 #include "phlex/model/identifier.hpp"
-#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
-#include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
 #include <atomic>
 #include <cstddef>
 #include <memory>
+#include <optional>
+#include <source_location>
+#include <string>
+#include <vector>
 
 namespace phlex::detail {
+  struct PHLEX_EXPORT_CORE provider_origin {
+    std::optional<identifier> plugin_label;
+    std::string source_name;
+    std::source_location location;
+
+    std::string to_string() const;
+  };
+
   class PHLEX_EXPORT_CORE provider_node {
   public:
-    provider_node(tbb::flow::graph& g, node_name algo_name, provider_bundle bundle);
+    provider_node(tbb::flow::graph& g,
+                  provider_bundle bundle,
+                  std::optional<identifier> plugin_label,
+                  std::string source_name = {});
 
-    provider_node(node_name algo_name,
-                  std::size_t concurrency,
-                  tbb::flow::graph& g,
-                  phlex::experimental::provider_function provider_func,
-                  phlex::experimental::product_specification output_spec,
-                  identifier output_layer,
-                  identifier stage);
-
-    node_name const& name() const noexcept;
+    std::string origin() const;
     phlex::experimental::product_specification const& output_product() const noexcept;
     identifier const& layer() const noexcept;
     identifier const& stage() const noexcept;
@@ -39,7 +44,7 @@ namespace phlex::detail {
     std::size_t num_calls() const { return calls_.load(); }
 
   private:
-    node_name name_;
+    provider_origin origin_;
     phlex::experimental::product_specification output_;
     identifier layer_;
     identifier stage_;
@@ -48,7 +53,7 @@ namespace phlex::detail {
   };
 
   using provider_node_ptr = std::unique_ptr<provider_node>;
-  using provider_nodes = simple_ptr_map<provider_node_ptr>;
+  using provider_nodes = std::vector<provider_node_ptr>;
 }
 
 #endif // PHLEX_CORE_PROVIDER_NODE_HPP

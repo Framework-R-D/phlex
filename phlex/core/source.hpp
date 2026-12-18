@@ -6,15 +6,17 @@
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/provider_bundle.hpp"
 #include "phlex/export/core.hpp"
+#include "phlex/model/identifier.hpp"
 #include "phlex/model/index_generator.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/model/type_id.hpp"
-#include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <functional>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,7 +54,12 @@ namespace phlex::detail {
   };
 
   using source_ptr = std::unique_ptr<source>;
-  using source_map = simple_ptr_map<source_ptr>;
+
+  struct registered_source {
+    source_ptr instance;
+    std::optional<identifier> plugin_label;
+  };
+  using source_map = std::map<std::string, registered_source>;
   using source_vector = std::vector<source const*>;
 }
 

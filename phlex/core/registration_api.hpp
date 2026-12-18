@@ -8,6 +8,8 @@
 #include "phlex/core/node_catalog.hpp"
 #include "phlex/core/observer_node.hpp"
 #include "phlex/core/predicate_node.hpp"
+#include "phlex/core/provider_bundle.hpp"
+#include "phlex/core/provider_node.hpp"
 #include "phlex/core/resource_api.hpp"
 #include "phlex/core/transform_node.hpp"
 #include "phlex/core/unfold_node.hpp"
@@ -24,6 +26,9 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <source_location>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
@@ -180,26 +185,30 @@ namespace phlex::detail {
   // ====================================================================================
   // Provider API
 
+  class provider_handle {
+  public:
+    explicit provider_handle(provider_node const& node) : node_{&node} {}
+    std::size_t execution_count() const { return node_->num_calls(); }
+
+  private:
+    provider_node const* node_;
+  };
+
   template <typename AlgorithmBits>
   class provider_api {
   public:
     provider_api(configuration const* config,
-                 std::string_view name,
                  identifier const& stage,
                  AlgorithmBits alg,
                  concurrency c,
                  tbb::flow::graph& g,
-                 node_catalog& nodes,
-                 std::vector<std::string>& errors,
-                 resource_catalog& resources) :
+                 node_catalog& nodes) :
       config_{config},
-      name_{make_node_name(config, name)},
       stage_{stage},
       alg_{std::move(alg)},
       concurrency_{c},
       graph_{g},
-      registrar_{nodes.registrar_for<provider_node_ptr>(errors)},
-      resources_{resources}
+      providers_{nodes.providers}
     {
     }
 
@@ -211,10 +220,14 @@ namespace phlex::detail {
     /// @param output_layer  Data layer whose data cells this provider is called for.
     /// @param stage         Stage recorded for the product.  The default, @c "CURRENT",
     ///                      is replaced by the stage configured for the job.
+    /// @param location      Automatically captures the call site for diagnostics;
+    ///                      users need not specify this argument.
+    /// @return A non-owning handle for execution counts, valid while the graph exists.
     auto output_product(node_name creator,
                         phlex::experimental::suffix_t suffix,
                         identifier output_layer,
-                        identifier stage = identifier{"CURRENT"})
+                        identifier stage = identifier{"CURRENT"},
+                        std::source_location location = std::source_location::current())
     {
       using namespace phlex::experimental;
 
@@ -227,40 +240,33 @@ namespace phlex::detail {
       product_specification output_spec(
         std::move(creator), std::move(suffix), make_type_id<return_type_t>());
 
-      // Clang 22/libc++ loses track of std::function ownership through nested aggregate returns.
-      // The capture owns the callable and transfers it to the registrar below.
+      // Clang's analyzer loses track of libc++'s heap-backed std::function here.
+      // The capture owns the callable and moves with the lambda into the provider node.
       // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
       auto type_erased_alg = [alg = alg_.release_algorithm()](data_cell_index const& index) {
         return product_for(std::invoke(alg, index));
       };
 
-      registrar_.set_creator([this,
-                              alg = std::move(type_erased_alg),
-                              output_spec = std::move(output_spec),
-                              output_layer = std::move(output_layer),
-                              stage = std::move(stage)](auto const& /* predicates */,
-                                                        auto const& /* output_product_suffixes */) {
-        return std::make_unique<provider_node>(std::move(name_),
-                                               concurrency_.value,
-                                               graph_,
-                                               std::move(alg),
-                                               std::move(output_spec),
-                                               std::move(output_layer),
-                                               std::move(stage));
-      });
+      provider_bundle bundle{.provider_function = std::move(type_erased_alg),
+                             .max_concurrency = concurrency_,
+                             .spec = std::move(output_spec),
+                             .layer = std::move(output_layer),
+                             .stage = std::move(stage),
+                             .location = location};
+      providers_.push_back(std::make_unique<provider_node>(
+        graph_, std::move(bundle), std::optional<identifier>{plugin_label(config_)}));
+      return provider_handle{*providers_.back()};
     }
 
   private:
     configuration const* config_;
-    node_name name_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
     identifier const& stage_;
     AlgorithmBits alg_;
     concurrency concurrency_;
     // Non-owning reference to the TBB graph; this class is a short-lived registration builder.
-    tbb::flow::graph& graph_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
-    registrar<provider_node_ptr> registrar_;
-    resource_catalog& resources_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+    tbb::flow::graph& graph_;   // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+    provider_nodes& providers_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
   };
 
   // ====================================================================================

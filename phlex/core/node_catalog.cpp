@@ -50,9 +50,6 @@ namespace phlex::detail {
     if (auto* node = transforms.get(node_name)) {
       return node->num_calls();
     }
-    if (auto* node = providers.get(node_name)) {
-      return node->num_calls();
-    }
     if (auto* node = outputs.get(node_name)) {
       return node->num_calls();
     }
@@ -78,8 +75,8 @@ namespace phlex::detail {
     source_vector result;
     result.reserve(keys.size());
     for (auto const& key : keys) {
-      if (auto* src = sources.get(key)) {
-        result.push_back(src);
+      if (auto const it = sources.find(key); it != sources.end()) {
+        result.push_back(it->second.instance.get());
       } else {
         throw std::runtime_error(fmt::format("Unknown source with name: {}", key));
       }
