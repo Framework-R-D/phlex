@@ -19,7 +19,12 @@ A plugin with a ``PHLEX_REGISTER_PROVIDERS`` entry point (from
 .. code-block:: cpp
 
    #include "phlex/configuration.hpp"
+   #include "phlex/data_cell_index.hpp"
+   #include "phlex/product_selector.hpp"
    #include "phlex/source.hpp"
+
+   #include <string>
+   #include <utility>
 
    PHLEX_REGISTER_PROVIDERS(m, config)
    {
@@ -47,7 +52,15 @@ It derives from ``phlex::source`` and is registered with
 .. code-block:: cpp
 
    #include "phlex/configuration.hpp"
+   #include "phlex/data_cell_index.hpp"
+   #include "phlex/product_selector.hpp"
+   #include "phlex/provider_bundle.hpp"
    #include "phlex/source.hpp"
+
+   #include <cstddef>
+   #include <string>
+   #include <utility>
+   #include <vector>
 
    class tracks_source : public phlex::source {
    public:
@@ -136,12 +149,12 @@ A driver that lists the source in its ``uses_sources`` configuration can
 call it to learn which data cells the source holds.
 Overriding it is optional.
 
-Provisional types
-~~~~~~~~~~~~~~~~~
+Experimental provider interfaces
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ``provider_bundle`` and ``provider_bundles`` are in the ``phlex`` namespace.
-The types used to fill a bundle (``product_specification``,
-``make_type_id``, ``product_for``, ``product_ptr`` and ``provider_function``)
-are in ``phlex::experimental`` and may change before they are promoted.
+The provider product-construction interfaces that use ``phlex::experimental``
+types (``product_specification``, ``make_type_id``, ``product_for``,
+``product_ptr`` and ``provider_function``) are experimental and may change.
 Code written for Phlex v0.3 that spells them with ``phlex::detail`` must be
 updated.

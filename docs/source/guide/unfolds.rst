@@ -24,6 +24,14 @@ which creates it:
 
 .. code-block:: cpp
 
+   #include "phlex/module.hpp"
+   #include "phlex/product_selector.hpp"
+
+   #include <cstddef>
+   #include <tuple>
+   #include <utility>
+   #include <vector>
+
    class VectorSplitter {
    public:
      explicit VectorSplitter(std::vector<int> const& values) : values_{values} {}
@@ -162,6 +170,9 @@ For example, this unfolder receives spill-level hits followed by job-level
 geometry and generates seeds beneath each eligible spill:
 
 .. code-block:: cpp
+
+   #include "phlex/module.hpp"
+   #include "phlex/product_selector.hpp"
 
    m.unfold<SeedFinder>("seeds", &SeedFinder::more, &SeedFinder::next, "seed")
      .input_family(product_selector{.creator = "hits", .layer = "spill"},

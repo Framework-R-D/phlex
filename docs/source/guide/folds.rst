@@ -17,6 +17,7 @@ Both folds use the same inputs, but they publish results at different layers:
 .. code-block:: cpp
 
    #include "phlex/module.hpp"
+   #include "phlex/product_selector.hpp"
 
    PHLEX_REGISTER_ALGORITHMS(m)
    {
@@ -60,6 +61,8 @@ creator, the partition layer, and the output suffix. For example, select
 the per-run result with:
 
 .. code-block:: cpp
+
+   #include "phlex/product_selector.hpp"
 
    product_selector{.creator = "<plugin label>:run_add", .layer = "run", .suffix = "run_sum"}
 
