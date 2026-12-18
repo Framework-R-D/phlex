@@ -42,12 +42,15 @@ TEST_CASE("Testing families", "[data model]")
   g.add_driver(gen);
 
   // Wire up providers for each level
-  auto const run_id_provider =
-    g.provide(provide_index, concurrency::unlimited).output_product("dummy", "id", "run");
-  auto const subrun_id_provider =
-    g.provide(provide_index, concurrency::unlimited).output_product("dummy", "id", "subrun");
-  auto const event_id_provider =
-    g.provide(provide_index, concurrency::unlimited).output_product("dummy", "id", "event");
+  auto const run_id_provider = g.provide(provide_index, concurrency::unlimited)
+                                 .index_family("run")
+                                 .output_product("dummy", "id");
+  auto const subrun_id_provider = g.provide(provide_index, concurrency::unlimited)
+                                    .index_family("subrun")
+                                    .output_product("dummy", "id");
+  auto const event_id_provider = g.provide(provide_index, concurrency::unlimited)
+                                   .index_family("event")
+                                   .output_product("dummy", "id");
 
   g.observe("se", check_two_ids)
     .input_family(product_selector{.creator = "dummy", .layer = "subrun", .suffix = "id"},

@@ -51,7 +51,8 @@ PHLEX_REGISTER_PROVIDERS(graph, config)
 
   graph.make<gaussian_generator>(n_time_ticks, seed, mean, stddev)
     .provide(&gaussian_generator::operator())
-    .output_product(creator, identifier{creator}, "event");
+    .index_family("event")
+    .output_product(creator, identifier{creator});
 }
 
 PHLEX_REGISTER_ALGORITHMS(graph, config)

@@ -48,7 +48,8 @@ TEST_CASE("Test vector of abstract types")
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
   auto const provider = g.provide([](data_cell_index const&) { return make_derived_as_abstract(); })
-                          .output_product("dummy", "thing", "event");
+                          .index_family("event")
+                          .output_product("dummy", "thing");
   g.transform("read_thing", read_abstract)
     .input_family(product_selector{.creator = "dummy", .layer = "event", .suffix = "thing"})
     .output_product_suffixes("sum");

@@ -157,9 +157,11 @@ TEST_CASE("Splitting the processing", "[graph]")
     g.add_driver(gen);
 
     g.provide(provide_max_number, concurrency::unlimited)
-      .output_product("input", "max_number", "event");
+      .index_family("event")
+      .output_product("input", "max_number");
     g.provide(provide_ten_numbers, concurrency::unlimited)
-      .output_product("input", "ten_numbers", "event");
+      .index_family("event")
+      .output_product("input", "ten_numbers");
 
     g.unfold<iota>("iota", &iota::predicate, &iota::unfold, concurrency::unlimited, "lower1")
       .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "max_number"})
@@ -240,7 +242,8 @@ TEST_CASE("Multi-layer transform with one input from an unfold", "[graph]")
   g.add_driver(gen);
 
   auto const provider = g.provide(provide_max_number, concurrency::unlimited)
-                          .output_product("input", "max_number", "event");
+                          .index_family("event")
+                          .output_product("input", "max_number");
 
   g.unfold<iota>("iota", &iota::predicate, &iota::unfold, concurrency::unlimited, "subevent")
     .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "max_number"})
@@ -271,7 +274,8 @@ TEST_CASE("Unfold stores each return slot after the cursor as a product", "[grap
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
   g.provide(provide_max_number, concurrency::unlimited)
-    .output_product("input", "max_number", "event");
+    .index_family("event")
+    .output_product("input", "max_number");
 
   auto const register_unfold = [&g](auto generate) {
     g.unfold<iota>("split", &iota::predicate, generate, concurrency::unlimited, "subevent")
@@ -337,7 +341,8 @@ TEST_CASE("Unfold products are independently selectable by suffix", "[graph][unf
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
   g.provide(provide_max_number, concurrency::unlimited)
-    .output_product("input", "max_number", "event");
+    .index_family("event")
+    .output_product("input", "max_number");
 
   auto const register_unfold = [&g](auto generate) {
     g.unfold<iota>("split", &iota::predicate, generate, concurrency::unlimited, "subevent")
@@ -401,9 +406,11 @@ TEST_CASE("Unfold deduplicates same-layer inputs for bookkeeping", "[graph]")
     g.add_driver(gen);
 
     g.provide(provide_max_number, concurrency::unlimited)
-      .output_product("input", "max_number", "event");
+      .index_family("event")
+      .output_product("input", "max_number");
     g.provide(provide_ten_numbers, concurrency::unlimited)
-      .output_product("input", "ten_numbers", "event");
+      .index_family("event")
+      .output_product("input", "ten_numbers");
 
     g.unfold<iota_two_inputs>("iota_two_inputs",
                               &iota_two_inputs::predicate,
@@ -451,7 +458,8 @@ TEST_CASE("Unfold receives a resource token", "[graph][unfold][resource]")
   g.add_serialized_resource<unfold_resource>();
 
   g.provide([](data_cell_index const&) { return 10u; }, concurrency::unlimited)
-    .output_product("input", "max_number", "event");
+    .index_family("event")
+    .output_product("input", "max_number");
 
   g.unfold<resource_iota>("resource_iota",
                           &resource_iota::predicate,
@@ -500,7 +508,8 @@ TEST_CASE("Nested unfold with a higher-layer input flushes the outer layer", "[g
     auto g = phlex::detail::framework_graph::without_driver("test");
     g.add_driver(gen);
     g.provide([](data_cell_index const&) { return 2u; }, concurrency::unlimited)
-      .output_product("src", "n", "spill");
+      .index_family("spill")
+      .output_product("src", "n");
 
     product_selector const spill_n{.creator = "src", .layer = "spill", .suffix = "n"};
     product_selector const a_n{.creator = "split_a", .layer = "a", .suffix = "n"};
@@ -600,9 +609,11 @@ TEST_CASE("Unfold flush expectations distinguish repeated layer names", "[graph]
     g.add_driver(gen);
     g.provide([](data_cell_index const& index) { return index.depth() == 1 ? 2u : 3u; },
               concurrency::unlimited)
-      .output_product("src", "n", "spill");
+      .index_family("spill")
+      .output_product("src", "n");
     g.provide([](data_cell_index const&) { return 7u; }, concurrency::unlimited)
-      .output_product("src", "n", "run");
+      .index_family("run")
+      .output_product("src", "n");
 
     product_selector const spill_n{.creator = "src", .layer = "spill", .suffix = "n"};
     g.unfold<iota>("split_a", &iota::predicate, &iota::unfold, concurrency::unlimited, "a")

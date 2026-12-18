@@ -81,12 +81,15 @@ namespace {
   void register_input_providers(auto& graph)
   {
     graph.provide([](data_cell_index const&) { return 3; }, concurrency::unlimited)
-      .output_product("input", "number", "job");
+      .index_family("job")
+      .output_product("input", "number");
     graph.provide([](data_cell_index const&) { return 98.5; }, concurrency::unlimited)
-      .output_product("input", "temperature", "job");
+      .index_family("job")
+      .output_product("input", "temperature");
     graph
       .provide([](data_cell_index const&) { return std::string{"John"}; }, concurrency::unlimited)
-      .output_product("input", "name", "job");
+      .index_family("job")
+      .output_product("input", "name");
   }
 
   auto transformed_product_suffixes()

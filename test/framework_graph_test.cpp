@@ -136,7 +136,8 @@ TEST_CASE("Make progress with one thread", "[graph]")
   auto const provider =
     g.provide([](data_cell_index const& index) -> unsigned int { return index.number(); },
               concurrency::unlimited)
-      .output_product("input", "number", "spill");
+      .index_family("spill")
+      .output_product("input", "number");
   g.observe(
      "observe_number", [](unsigned int const /*number*/) {}, concurrency::unlimited)
     .input_family(product_selector{.creator = "input", .layer = "spill", .suffix = "number"});
@@ -159,7 +160,8 @@ TEST_CASE("Stop driver when workflow throws exception", "[graph]")
                              throw std::runtime_error("Error to stop driver");
                            },
                            concurrency::unlimited)
-                          .output_product("input", "number", "spill");
+                          .index_family("spill")
+                          .output_product("input", "number");
 
   // Must have at least one downstream node that requires something of the
   // provider...otherwise provider will not be executed.
@@ -193,7 +195,8 @@ TEST_CASE("Throw when predicate specified by consumer does not exist", "[graph]"
   g.add_driver(gen);
   g.provide([](data_cell_index const& id) -> unsigned int { return id.number(); },
             concurrency::unlimited)
-    .output_product("input", "num", "event");
+    .index_family("event")
+    .output_product("input", "num");
 
   g.observe(
      "observe_num", [](unsigned int const) {}, concurrency::unlimited)
@@ -247,7 +250,8 @@ TEST_CASE("Use default driver", "[graph]")
   {
     auto const provider =
       g.provide([](data_cell_index const&) -> unsigned int { return 42u; }, concurrency::unlimited)
-        .output_product("input", "number", "job");
+        .index_family("job")
+        .output_product("input", "number");
     g.observe(
        "observe_number", [](unsigned int const) {}, concurrency::unlimited)
       .input_family(product_selector{.creator = "input", .layer = "job", .suffix = "number"});
@@ -285,7 +289,8 @@ TEST_CASE("Allow late driver configuration", "[graph]")
   auto const provider =
     g.provide([](data_cell_index const& index) -> unsigned int { return index.number(); },
               concurrency::unlimited)
-      .output_product("input", "number", "spill");
+      .index_family("spill")
+      .output_product("input", "number");
   g.observe(
      "observe_number", [](unsigned int const /*number*/) {}, concurrency::unlimited)
     .input_family(product_selector{.creator = "input", .layer = "spill", .suffix = "number"});
@@ -397,9 +402,11 @@ TEST_CASE("Leaf-only hierarchy joins ancestor products and completes folds", "[g
       }
     }));
     g.provide([](data_cell_index const&) { return 2u; }, concurrency::unlimited)
-      .output_product("input", "run_number", "run");
+      .index_family("run")
+      .output_product("input", "run_number");
     g.provide([](data_cell_index const&) { return 3u; }, concurrency::unlimited)
-      .output_product("input", "spill_number", "spill");
+      .index_family("spill")
+      .output_product("input", "spill_number");
 
     g.transform("join", [](unsigned int run, unsigned int spill) { return run + spill; })
       .input_family(
@@ -454,9 +461,11 @@ TEST_CASE("Leaf-only hierarchy resolves dependent multilayer unfolds", "[graph][
       }
     }));
     g.provide([](data_cell_index const&) { return 2u; }, concurrency::unlimited)
-      .output_product("input", "run_number", "run");
+      .index_family("run")
+      .output_product("input", "run_number");
     g.provide([](data_cell_index const&) { return 3u; }, concurrency::unlimited)
-      .output_product("input", "spill_number", "spill");
+      .index_family("spill")
+      .output_product("input", "spill_number");
 
     // The dependent name sorts before its producer and consumes an implicit ancestor prefix.
     g.unfold<split_with_run>("a_split",

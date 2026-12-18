@@ -36,6 +36,11 @@ using namespace phlex;
 using Catch::Matchers::ContainsSubstring;
 
 namespace {
+  template <typename Registration>
+  concept accepts_output_product = requires(Registration registration) {
+    registration.output_product("vertices_maker", "happy_vertices", "previous_process");
+  };
+
   struct vertex_collection {
     std::size_t data;
     static auto make(std::size_t i) { return vertex_collection{i}; }
@@ -373,8 +378,12 @@ TEST_CASE("Explicit providers")
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
 
-  auto const provider = g.provide(give_me_vertices, concurrency::unlimited)
-                          .output_product("vertices_maker", "happy_vertices", "spill");
+  auto registration = g.provide(give_me_vertices, concurrency::unlimited);
+  // A legacy layer argument must not silently become the product stage.
+  static_assert(!accepts_output_product<decltype(registration)>);
+  auto output = registration.index_family("spill");
+  static_assert(accepts_output_product<decltype(output)>);
+  auto const provider = output.output_product("vertices_maker", "happy_vertices");
 
   g.transform("passer", pass_on, concurrency::unlimited)
     .input_family(
@@ -403,7 +412,8 @@ TEST_CASE("Specifying current stage does not match a provider from another stage
 {
   auto g = phlex::detail::framework_graph::with_default_driver("test");
   g.provide(give_me_vertices, concurrency::unlimited)
-    .output_product("vertices_maker", "happy_vertices", "job", "previous_process");
+    .index_family("job")
+    .output_product("vertices_maker", "happy_vertices", "previous_process");
 
   std::string_view stage_name;
   SECTION("Specify named current stage") { stage_name = "test"; }
@@ -427,9 +437,11 @@ TEST_CASE("Explicit Provider Ambiguity")
 
   // Distinct products can still match a selector that omits the stage.
   g.provide(give_me_vertices, concurrency::unlimited)
-    .output_product("vertices_maker", "happy_vertices", "job", "previous_process");
+    .index_family("job")
+    .output_product("vertices_maker", "happy_vertices", "previous_process");
   g.provide(give_me_vertices, concurrency::unlimited)
-    .output_product("vertices_maker", "happy_vertices", "job");
+    .index_family("job")
+    .output_product("vertices_maker", "happy_vertices");
 
   g.transform("passer", pass_on, concurrency::unlimited)
     .input_family(
@@ -707,7 +719,8 @@ TEST_CASE("An unused explicit provider stays idle alongside an implicit provider
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(std::move(gen));
   auto const unused = g.provide(give_me_vertices, concurrency::unlimited)
-                        .output_product("other_creator", "other_vertices", "job");
+                        .index_family("job")
+                        .output_product("other_creator", "other_vertices");
   g.add_source<vertices_source>("vertices_source");
   g.transform("passer", pass_on, concurrency::unlimited)
     .input_family(
@@ -838,7 +851,9 @@ TEST_CASE("Providers with indistinguishable output products are rejected")
     for (auto const* label : {"first_reader", "second_reader"}) {
       configuration const config{{{"module_label", label}}};
       detail::providers_graph_proxy<detail::void_tag> const proxy{g.registration_bundle(config)};
-      proxy.provide(give_me_vertices).output_product("vertices_maker", "happy_vertices", "job");
+      proxy.provide(give_me_vertices)
+        .index_family("job")
+        .output_product("vertices_maker", "happy_vertices");
     }
     g.observe("observer", [](vertex_collection const&) {}).input_family({.layer = "job"});
     CHECK_THROWS_WITH(g.execute(),
@@ -852,9 +867,11 @@ TEST_CASE("Providers with indistinguishable output products are rejected")
   {
     auto g = phlex::detail::framework_graph::with_default_driver("test");
     g.provide(give_me_vertices, concurrency::unlimited)
-      .output_product("vertices_maker", "happy_vertices", "job");
+      .index_family("job")
+      .output_product("vertices_maker", "happy_vertices");
     g.provide(give_me_vertices, concurrency::unlimited)
-      .output_product("vertices_maker", "happy_vertices", "job");
+      .index_family("job")
+      .output_product("vertices_maker", "happy_vertices");
 
     CHECK_THROWS_WITH(g.execute(),
                       ContainsSubstring("indistinguishable") &&
@@ -865,11 +882,14 @@ TEST_CASE("Providers with indistinguishable output products are rejected")
   {
     auto g = phlex::detail::framework_graph::with_default_driver("test");
     g.provide(give_me_vertices, concurrency::unlimited)
-      .output_product("vertices_maker", "happy_vertices", "job");
+      .index_family("job")
+      .output_product("vertices_maker", "happy_vertices");
     g.provide(give_me_vertices, concurrency::unlimited)
-      .output_product("vertices_maker", "happy_vertices", "job");
+      .index_family("job")
+      .output_product("vertices_maker", "happy_vertices");
     g.provide(give_me_vertices, concurrency::unlimited)
-      .output_product("other_maker", "other_vertices", "job");
+      .index_family("job")
+      .output_product("other_maker", "other_vertices");
     g.observe(
        "observer", [](vertex_collection const&) {}, concurrency::unlimited)
       .input_family(
@@ -931,13 +951,15 @@ TEST_CASE("Providers for same-creator products with distinct non-aggregate C++ t
   {
     g.provide([](data_cell_index const& id) { return non_aggregate_tracks{id.number() + 3u}; },
               concurrency::unlimited)
-      .output_product("vertices_maker", "", "spill", "previous_process");
+      .index_family("spill")
+      .output_product("vertices_maker", "", "previous_process");
     g.provide(
        [](data_cell_index const& id) {
          return non_aggregate_clusters{static_cast<double>(id.number()) + 1.5};
        },
        concurrency::unlimited)
-      .output_product("vertices_maker", "", "spill", "previous_process");
+      .index_family("spill")
+      .output_product("vertices_maker", "", "previous_process");
   }
 
   SECTION("Implicit providers") { g.add_source<non_aggregate_products_source>("products_source"); }

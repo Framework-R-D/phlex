@@ -92,14 +92,16 @@ TEST_CASE("Hierarchical nodes", "[graph]")
      spdlog::info("Providing time for {}", index.to_string());
      return std::chrono::system_clock::now();
    })
-    .output_product("input", "time", "run");
+    .index_family("run")
+    .output_product("input", "time");
 
   g.provide([](data_cell_index const& index) -> unsigned int {
      auto const event_number = index.number();
      auto const run_number = index.parent()->number();
      return event_number + run_number;
    })
-    .output_product("input", "number", "event");
+    .index_family("event")
+    .output_product("input", "number");
 
   g.transform("get_the_time", strtime, concurrency::unlimited)
     .input_family(product_selector{.creator = "input", .layer = "run", .suffix = "time"})

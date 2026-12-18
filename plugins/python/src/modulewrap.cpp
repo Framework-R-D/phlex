@@ -1538,7 +1538,8 @@ namespace {
   {
     auto provide = [&]<typename C>() {
       src->ph_source->provide(typename C::provider{callable})
-        .output_product(creator, suffix, layer);
+        .index_family(layer)
+        .output_product(creator, suffix);
     };
     return dispatch_type(output_type, "output", provide, provide);
   }

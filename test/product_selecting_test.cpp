@@ -113,13 +113,21 @@ TEST_CASE("Querying products in different ways", "[graph]")
                                       });
 
   // Register providers
-  g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "job");
-  g.provide(provide_idx, concurrency::unlimited).output_product("input", "evt_number", "event");
+  g.provide(provide_number, concurrency::unlimited)
+    .index_family("job")
+    .output_product("input", "number");
+  g.provide(provide_idx, concurrency::unlimited)
+    .index_family("event")
+    .output_product("input", "evt_number");
   auto const input_temperature = g.provide(provide_temperature, concurrency::unlimited)
-                                   .output_product("input", "temperature", "event");
+                                   .index_family("event")
+                                   .output_product("input", "temperature");
   auto const thermometer = g.provide(provide_temperature, concurrency::unlimited)
-                             .output_product("thermometer", "temperature", "event");
-  g.provide(provide_name, concurrency::unlimited).output_product("give_name", "name", "event");
+                             .index_family("event")
+                             .output_product("thermometer", "temperature");
+  g.provide(provide_name, concurrency::unlimited)
+    .index_family("event")
+    .output_product("give_name", "name");
 
   // Duplicate with transform
   g.transform("duplicate_temperature", [](double const& t) { return t; })

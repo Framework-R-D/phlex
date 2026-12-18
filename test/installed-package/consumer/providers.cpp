@@ -20,7 +20,9 @@ PHLEX_REGISTER_PROVIDERS(s, config)
 {
   s.make<value_provider>(config.get<int>("offset", 1))
     .provide(&value_provider::value)
-    .output_product("input", "value", "event");
+    .index_family("event")
+    .output_product("input", "value");
   s.provide([](phlex::data_cell_index const& index) { return index.number(); })
-    .output_product("input", "number", "event");
+    .index_family("event")
+    .output_product("input", "number");
 }

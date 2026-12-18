@@ -211,50 +211,12 @@ namespace phlex::detail {
     {
     }
 
-    /// @brief Declares the data product delivered by this provider.
-    ///
-    /// @param creator       Product creator recorded for the product, as matched by
-    ///                      @c product_selector::creator.
-    /// @param suffix        Suffix recorded for the product.
-    /// @param output_layer  Data layer whose data cells this provider is called for.
-    /// @param stage         Stage recorded for the product.  The default, @c "CURRENT",
-    ///                      is replaced by the stage configured for the job.
-    /// @param location      Automatically captures the call site for diagnostics;
-    ///                      users need not specify this argument.
-    /// @return A non-owning handle for execution counts, valid while the graph exists.
-    auto output_product(node_name creator,
-                        phlex::experimental::suffix_t suffix,
-                        identifier output_layer,
-                        identifier stage = identifier{"CURRENT"},
-                        std::source_location location = std::source_location::current())
+    /// @brief Selects the data layer whose indices are passed to the provider.
+    template <typename T>
+      requires std::constructible_from<identifier, T>
+    [[nodiscard]] auto index_family(T&& layer)
     {
-      using namespace phlex::experimental;
-
-      // "CURRENT" is special and means "use the stage configured for this program execution."
-      if (stage == identifier{"CURRENT"}) {
-        stage = stage_;
-      }
-
-      using return_type_t = return_type<typename AlgorithmBits::algorithm_type>;
-      product_specification output_spec(
-        std::move(creator), std::move(suffix), make_type_id<return_type_t>());
-
-      // Clang's analyzer loses track of libc++'s heap-backed std::function here.
-      // The capture owns the callable and moves with the lambda into the provider node.
-      // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
-      auto type_erased_alg = [alg = alg_.release_algorithm()](data_cell_index const& index) {
-        return product_for(std::invoke(alg, index));
-      };
-
-      provider_bundle bundle{.provider_function = std::move(type_erased_alg),
-                             .max_concurrency = concurrency_,
-                             .spec = std::move(output_spec),
-                             .layer = std::move(output_layer),
-                             .stage = std::move(stage),
-                             .location = location};
-      providers_.push_back(std::make_unique<provider_node>(
-        graph_, std::move(bundle), std::optional<identifier>{plugin_label(config_)}));
-      return provider_handle{*providers_.back()};
+      return output_api{std::move(*this), identifier{std::forward<T>(layer)}};
     }
 
   private:
@@ -266,6 +228,65 @@ namespace phlex::detail {
     // Non-owning reference to the TBB graph; this class is a short-lived registration builder.
     tbb::flow::graph& graph_;   // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
     provider_nodes& providers_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+
+    class output_api {
+    public:
+      output_api(provider_api&& provider, identifier layer) :
+        provider_{std::move(provider)}, layer_{std::move(layer)}
+      {
+      }
+
+      /// @brief Declares the data product delivered by this provider.
+      ///
+      /// @param creator       Product creator recorded for the product, as matched by
+      ///                      @c product_selector::creator.
+      /// @param suffix        Suffix recorded for the product.
+      /// @param stage         Stage recorded for the product.  The default, @c "CURRENT",
+      ///                      is replaced by the stage configured for the job.
+      /// @param location      Automatically captures the call site for diagnostics;
+      ///                      users need not specify this argument.
+      /// @return A non-owning handle for execution counts, valid while the graph exists.
+      auto output_product(node_name creator,
+                          phlex::experimental::suffix_t suffix,
+                          identifier stage = identifier{"CURRENT"},
+                          std::source_location location = std::source_location::current())
+      {
+        using namespace phlex::experimental;
+
+        // "CURRENT" is special and means "use the stage configured for this program execution."
+        if (stage == identifier{"CURRENT"}) {
+          stage = provider_.stage_;
+        }
+
+        using return_type_t = return_type<typename AlgorithmBits::algorithm_type>;
+        product_specification output_spec(
+          std::move(creator), std::move(suffix), make_type_id<return_type_t>());
+
+        // Clang's analyzer loses track of libc++'s heap-backed std::function here.
+        // The capture owns the callable and moves with the lambda into the provider node.
+        // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
+        auto type_erased_alg =
+          [alg = provider_.alg_.release_algorithm()](data_cell_index const& index) {
+            return product_for(std::invoke(alg, index));
+          };
+
+        provider_bundle bundle{.provider_function = std::move(type_erased_alg),
+                               .max_concurrency = provider_.concurrency_,
+                               .spec = std::move(output_spec),
+                               .layer = std::move(layer_),
+                               .stage = std::move(stage),
+                               .location = location};
+        provider_.providers_.push_back(std::make_unique<provider_node>(
+          provider_.graph_,
+          std::move(bundle),
+          std::optional<identifier>{plugin_label(provider_.config_)}));
+        return provider_handle{*provider_.providers_.back()};
+      }
+
+    private:
+      provider_api provider_;
+      identifier layer_;
+    };
   };
 
   // ====================================================================================
