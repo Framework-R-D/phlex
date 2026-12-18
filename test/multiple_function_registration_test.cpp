@@ -47,9 +47,11 @@ TEST_CASE("Call multiple functions", "[programming model]")
   auto g = phlex::detail::framework_graph::with_default_driver("test");
 
   g.provide([](data_cell_index const&) -> std::vector<unsigned> { return {0, 1, 2, 3, 4}; })
-    .output_product("input", "numbers", "job");
+    .index_set("job")
+    .output_product("input", "numbers");
   g.provide([](data_cell_index const&) -> unsigned { return 6u; })
-    .output_product("input", "offset", "job");
+    .index_set("job")
+    .output_product("input", "offset");
 
   SECTION("All free functions")
   {

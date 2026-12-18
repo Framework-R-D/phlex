@@ -86,7 +86,8 @@ TEST_CASE("Output data products", "[graph]")
   g.add_source<test_source>("test_source");
 
   auto const provider = g.provide([](data_cell_index const&) -> int { return 17; })
-                          .output_product("input", "number_from_provider", "spill");
+                          .index_set("spill")
+                          .output_product("input", "number_from_provider");
 
   g.transform(
      "square_number",
@@ -129,7 +130,8 @@ TEST_CASE("Multiple output products deliver each store once to each output", "[g
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
   auto const provider = g.provide([](data_cell_index const&) -> int { return 17; })
-                          .output_product("input", "number", "spill");
+                          .index_set("spill")
+                          .output_product("input", "number");
   g.transform(
      "powers",
      [](int const number) { return std::tuple{number * number, number * number * number}; },

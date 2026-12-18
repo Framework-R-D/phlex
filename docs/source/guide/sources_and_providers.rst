@@ -30,11 +30,13 @@ A plugin with a ``PHLEX_REGISTER_PROVIDERS`` entry point (from
      auto const layer = config.get<std::string>("layer");
 
      m.provide([](phlex::data_cell_index const& id) -> int { return id.number(); })
-       .output_product("input", "i", phlex::identifier{layer});
+       .index_set(layer)
+       .output_product("input", "i");
    }
 
 Providers have no execution name.
-``output_product(creator, suffix, layer, stage)`` declares the delivered product.
+``index_set(layer)`` selects the data layer whose indices Phlex passes to the provider.
+``output_product(creator, suffix, stage)`` declares the delivered product.
 Algorithms select this example's product with ``.creator = "input"`` and ``.suffix = "i"`` in that layer.
 ``stage`` defaults to the job's stage.
 

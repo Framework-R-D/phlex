@@ -62,7 +62,8 @@ TEST_CASE("Unfold-transform-fold pipeline", "[concurrency][unfold][fold]")
                       spill_index.parent()->number(),
                       spill_index.number());
    })
-    .output_product("input", "wgen", "spill");
+    .index_set("spill")
+    .output_product("input", "wgen");
 
   g.unfold<demo::waveform_generator>(
      "WaveformGenerator",

@@ -14,7 +14,9 @@ PHLEX_REGISTER_PROVIDERS(s)
   // Explicitly test s.make<T> syntax for provider registration, in addition to the lambda syntax.
   s.make<signed_value_provider>()
     .provide(&signed_value_provider::provide_i)
-    .output_product("input", "i", "event");
+    .index_set("event")
+    .output_product("input", "i");
   s.provide([](data_cell_index const& id) { return -static_cast<int>(id.number()); })
-    .output_product("input", "j", "event");
+    .index_set("event")
+    .output_product("input", "j");
 }

@@ -36,7 +36,8 @@ PHLEX_REGISTER_PROVIDERS(graph, config)
 
       return waveforms;
     })
-    .output_product("test_waveforms", "test_waveforms", "apa");
+    .index_set("apa")
+    .output_product("test_waveforms", "test_waveforms");
 }
 
 PHLEX_REGISTER_ALGORITHMS(graph)
