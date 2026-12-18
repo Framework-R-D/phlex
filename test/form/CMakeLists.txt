@@ -614,6 +614,47 @@ if(FORM_USE_ROOT_STORAGE)
     )
   endforeach()
 
+  foreach(case IN ITEMS write_foreign copy_wires read_foreign read_copied)
+    set(fixture job:form_association_write)
+    set(expressions)
+    if(case STREQUAL write_foreign)
+      set(fixture)
+    elseif(case STREQUAL read_foreign)
+      list(APPEND fixture job:form_association_write_foreign)
+      set(
+        expressions
+        PASS_REGULAR_EXPRESSION
+        "left target .* has an origin mismatch"
+        FAIL_REGULAR_EXPRESSION
+        "followed both sides in [1-9]"
+      )
+    elseif(case STREQUAL read_copied)
+      list(APPEND fixture job:form_association_copy_wires)
+      set(expressions PASS_REGULAR_EXPRESSION "followed both sides in 4 spills, 7 pairs")
+    endif()
+    set(required_fixtures)
+    if(fixture)
+      set(required_fixtures REQUIRED_FIXTURES ${fixture})
+    endif()
+    cet_test(
+      job:form_association_${case}
+      HANDBUILT
+      TEST_EXEC
+      phlex::phlex
+      TEST_ARGS
+      -c
+      ${CMAKE_CURRENT_SOURCE_DIR}/form_association_${case}.jsonnet
+      DIRTY_WORKDIR
+      TEST_WORKDIR
+      form_association
+      ${required_fixtures}
+      TEST_PROPERTIES
+      ${expressions}
+      ENVIRONMENT
+      "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+    )
+  endforeach()
+
   # A target read from a file needs its type; the job says so instead of finding no provider.
   cet_test(
     job:form_association_read_untyped_targets

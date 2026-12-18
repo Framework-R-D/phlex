@@ -80,8 +80,13 @@ namespace form::detail::experimental {
   /// existed lack it; a reader then takes the creator column's value.
   inline constexpr std::string_view dictionary_declared_creator_column = "declared_creator";
 
+  /// The producing job's stamp. Empty string means the origin is unknown.
+  /// This column is optional; files written before it existed are still readable (origin is
+  /// unknown for all products in those files).
+  inline constexpr std::string_view dictionary_product_origin_column = "product_origin";
+
   /// Every product-dictionary column, in the order the writer creates them.
-  inline constexpr std::array<std::string_view, 8> product_dictionary_columns{
+  inline constexpr std::array<std::string_view, 9> product_dictionary_columns{
     dictionary_product_name_column,
     dictionary_creator_column,
     dictionary_stage_column,
@@ -89,7 +94,8 @@ namespace form::detail::experimental {
     dictionary_hierarchy_key_column,
     dictionary_navigation_container_column,
     dictionary_navigation_column_column,
-    dictionary_declared_creator_column};
+    dictionary_declared_creator_column,
+    dictionary_product_origin_column};
 
   /// Return the product-dictionary name for a technology.
   inline std::string navigation_dictionary_name(form::technology::id tech)

@@ -106,6 +106,12 @@ namespace form::detail::experimental {
             "' has columns of different lengths");
     }
 
+    auto const& origin = dictionary.product_origin;
+    if (origin && origin->size() != rows) {
+      error("the product dictionary for '" + token + "' in file '" + file_name_ +
+            "' has columns of different lengths");
+    }
+
     for (std::size_t row = 0; row != rows; ++row) {
       product_identity const key{.creator = dictionary.creator[row],
                                  .stage = dictionary.stage[row],
@@ -113,6 +119,12 @@ namespace form::detail::experimental {
       if (declared && (*declared)[row] != key.creator) {
         // Technologies holding the same product agree, since one writer recorded both.
         declared_creators_.insert_or_assign(key, (*declared)[row]);
+      }
+      if (origin) {
+        auto const [it, inserted] = origin_.try_emplace(key, (*origin)[row]);
+        if (not inserted and it->second != (*origin)[row]) {
+          error("conflicting origins for product '" + key.label + "' in file '" + file_name_ + "'");
+        }
       }
       auto& found = locations_[key];
       // One technology may hold a product for several hierarchies, but only once per hierarchy.
@@ -140,9 +152,11 @@ namespace form::detail::experimental {
     for (auto const& key : locations_ | std::views::keys) {
       if (key.stage == stage && key.label == label) {
         auto const declared = declared_creators_.find(key);
+        auto const origin_it = origin_.find(key);
         result.push_back(
           {.written = key.creator,
-           .declared = declared == declared_creators_.end() ? key.creator : declared->second});
+           .declared = declared == declared_creators_.end() ? key.creator : declared->second,
+           .origin = origin_it == origin_.end() ? std::string{} : origin_it->second});
       }
     }
     return result;
@@ -249,6 +263,11 @@ namespace form::detail::experimental {
       } catch (column_not_found const&) {
         // The file predates the column, so each product is identified by the creator it was
         // written under.
+      }
+      try {
+        dictionary.product_origin = column(dictionary_product_origin_column);
+      } catch (column_not_found const&) {
+        // The file predates the column, so each product has unknown origin.
       }
     } catch (std::exception const& e) {
       error("file '" + file_name + "' lists '" +

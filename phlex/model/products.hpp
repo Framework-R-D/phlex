@@ -10,6 +10,7 @@
 #include <cassert>
 #include <concepts>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -27,6 +28,9 @@ namespace phlex::experimental {
     // The columns of an association product, or null for any other product.  An output
     // module holds only this base, so it cannot ask the product's static type.
     virtual association_columns const* as_association() const noexcept { return nullptr; }
+    // An empty imported value means that the source does not know the producing job.
+    // A disengaged value instead identifies a product made by the current job.
+    std::optional<std::string> imported_origin{};
   };
   using product_ptr = std::unique_ptr<product_base>;
 
@@ -125,11 +129,12 @@ namespace phlex::detail {
     size_type size() const noexcept;
     bool empty() const noexcept;
 
-  private:
     // Throws if no product matches the specification; the returned pointer is therefore
     // never null.
     gsl::not_null<phlex::experimental::product_base const*> find_product(
       phlex::experimental::product_specification const& spec) const;
+
+  private:
     static void throw_mismatched_type
       [[noreturn]] (phlex::experimental::product_specification const& spec,
                     char const* requested_type,

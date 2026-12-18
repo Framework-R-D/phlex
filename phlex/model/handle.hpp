@@ -62,8 +62,9 @@ namespace phlex {
     explicit handle(gsl::not_null<const_pointer> const product,
                     gsl::not_null<data_cell_index const*> const index,
                     gsl::not_null<experimental::product_specification const*> const spec,
-                    gsl::not_null<experimental::identifier const*> const stage) :
-      product_{product}, index_{index}, stage_{stage}, spec_{spec}
+                    gsl::not_null<experimental::identifier const*> const stage,
+                    std::string_view origin = {}) :
+      product_{product}, index_{index}, stage_{stage}, spec_{spec}, origin_{origin}
     {
     }
 
@@ -101,6 +102,7 @@ namespace phlex {
     ///
     /// This is the job's configured stage for products created by transforms, folds, and unfolds.
     std::string_view stage() const noexcept { return std::string_view(*stage_); }
+    std::string_view origin() const noexcept { return origin_; }
     std::string layer_path() const { return index_->layer_path().to_string(); }
 
     template <typename U>
@@ -116,6 +118,7 @@ namespace phlex {
     gsl::not_null<class data_cell_index const*> index_;
     gsl::not_null<experimental::identifier const*> stage_;
     gsl::not_null<experimental::product_specification const*> spec_;
+    std::string_view origin_;
   };
 
   // Deduction guide
@@ -123,7 +126,8 @@ namespace phlex {
   handle(gsl::not_null<T const*>,
          gsl::not_null<data_cell_index const*>,
          gsl::not_null<experimental::product_specification const*>,
-         gsl::not_null<experimental::identifier const*>) -> handle<T>;
+         gsl::not_null<experimental::identifier const*>,
+         std::string_view = {}) -> handle<T>;
 }
 
 #endif // PHLEX_MODEL_HANDLE_HPP

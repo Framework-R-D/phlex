@@ -95,6 +95,17 @@ namespace phlex::experimental {
   // position of that product in the algorithm's return tuple.  An unset slot means "the
   // unique output product whose element type matches"; the framework reports an error when
   // that is ambiguous.
+  struct reference_guard {
+    std::string origin;
+    std::uint64_t size;
+    bool operator==(reference_guard const&) const = default;
+  };
+
+  struct guarded_reference {
+    element_token token;
+    std::optional<reference_guard> guard;
+  };
+
   struct PHLEX_MODEL_EXPORT local_reference {
     std::optional<std::size_t> slot;
     std::optional<std::uint64_t> element;
@@ -145,8 +156,12 @@ namespace phlex::experimental {
       // Checked here because the collection may already be released when the reference is
       // written or followed.
       auto token = detail::element_token_for(h, index);
-      if (auto const size = std::ranges::size(*h); index >= size) {
+      auto const size = std::ranges::size(*h);
+      if (index >= size) {
         detail::throw_element_out_of_range(token, size);
+      }
+      if (not h.origin().empty()) {
+        return forward(std::move(token), reference_guard{std::string{h.origin()}, size});
       }
       return ref{std::move(token)};
     }
@@ -170,13 +185,19 @@ namespace phlex::experimental {
       return ref{local_reference{slot, std::nullopt}};
     }
 
-    // Forward an already-bound token unchanged (ref_in -> ref_out).
-    static ref forward(element_token token) { return ref{std::move(token)}; }
+    // Forward a token with its original guard when one is available. A bare token has no
+    // provenance and cannot be written as a guarded endpoint.
+    static ref forward(element_token token, std::optional<reference_guard> guard = {})
+    {
+      return ref{std::move(token), std::move(guard)};
+    }
 
     bool is_bound() const noexcept { return std::holds_alternative<element_token>(state_); }
     bool is_local() const noexcept { return not is_bound(); }
 
     element_token const& token() const& { return std::get<element_token>(state_); }
+    std::optional<reference_guard> const& guard() const& noexcept { return guard_; }
+    std::optional<reference_guard> guard() && noexcept { return std::move(guard_); }
     local_reference const& local_target() const& { return std::get<local_reference>(state_); }
 
     // An association assembles its rows on request, so the reference in a row is often a
@@ -194,10 +215,14 @@ namespace phlex::experimental {
     bool operator==(ref const&) const = default;
 
   private:
-    explicit ref(element_token t) : state_{std::move(t)} {}
+    explicit ref(element_token t, std::optional<reference_guard> guard = {}) :
+      state_{std::move(t)}, guard_{std::move(guard)}
+    {
+    }
     explicit ref(local_reference l) : state_{std::move(l)} {}
 
     std::variant<element_token, local_reference> state_;
+    std::optional<reference_guard> guard_;
   };
 
   // Minting functions: the only reference-related framework calls an algorithm author

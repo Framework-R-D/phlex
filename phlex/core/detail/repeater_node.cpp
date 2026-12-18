@@ -135,7 +135,9 @@ namespace phlex::detail::internal {
 
   std::size_t repeater_node::handle_index_message(index_message const& msg)
   {
-    auto const& [index, msg_id, cache] = msg;
+    auto const& index = msg.index;
+    auto const msg_id = msg.msg_id;
+    auto const cache = msg.cache;
     auto const key = index->hash();
 
     // index_router wires each repeater to one static slot, which sends only cache=true or only

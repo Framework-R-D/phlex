@@ -107,6 +107,7 @@ namespace phlex::detail {
     }
 
   private:
+    job_origin_ptr const job_origin_;
     data_cell_index_ptr route(data_cell_index_ptr const& index,
                               bool is_lowest_layer,
                               std::size_t message_id);

@@ -51,6 +51,12 @@ namespace form::detail::experimental {
                                          std::string const& /*declared_creator*/)
     {
     }
+    // Record the origin of a product, if it was imported. Empty string means imported with
+    // unknown origin. Not recorded for locally produced products. The default ignores it.
+    virtual void record_product_origin(product_identity const& /*product*/,
+                                       std::string const& /*origin*/)
+    {
+    }
     // Commit product destination's current row and record the cell in its navigation container.
     // Persistence owns the navigation container.
     virtual void commit_place(placement const& plcmnt, cell_index const& cell) = 0;

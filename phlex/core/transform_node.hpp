@@ -94,13 +94,18 @@ namespace phlex::detail {
 
           auto result =
             call(ft, messages, std::make_index_sequence<num_products>{}, resource_tokens...);
-          bind_local_references<output_product_types>(result, {*store->index(), stage, output_});
+          bind_local_references<output_product_types>(
+            result, {*store->index(), stage, output_, store->job_origin()});
           ++calls_;
 
           products new_products{num_outputs};
           new_products.add_all(output_, std::move(result));
-          auto new_store = std::make_shared<phlex::experimental::product_store>(
-            store->index(), gsl::not_null{&name()}, gsl::not_null{&stage}, std::move(new_products));
+          auto new_store =
+            std::make_shared<phlex::experimental::product_store>(store->index(),
+                                                                 gsl::not_null{&name()},
+                                                                 gsl::not_null{&stage},
+                                                                 std::move(new_products),
+                                                                 store->job_origin());
 
           return {.store = std::move(new_store), .id = message_id};
         })}

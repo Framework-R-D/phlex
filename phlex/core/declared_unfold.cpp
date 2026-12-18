@@ -39,7 +39,7 @@ namespace phlex::detail {
     auto child_index = parent_->index()->make_child(child_layer_name_, i);
     ++child_count_;
     return std::make_shared<phlex::experimental::product_store>(
-      child_index, node_name_, stage_, std::move(new_products));
+      child_index, node_name_, stage_, std::move(new_products), parent_->job_origin());
   }
 
   declared_unfold::declared_unfold(phlex::experimental::node_name const& name,

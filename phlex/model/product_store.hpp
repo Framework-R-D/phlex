@@ -15,6 +15,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 
@@ -24,7 +25,8 @@ namespace phlex::experimental {
     explicit product_store(data_cell_index_ptr id,
                            gsl::not_null<node_name const*> source,
                            gsl::not_null<identifier const*> stage,
-                           phlex::detail::products new_products = {});
+                           phlex::detail::products new_products = {},
+                           phlex::detail::job_origin_ptr job_origin = {});
     ~product_store();
     static product_store_ptr base(gsl::not_null<node_name const*> creator,
                                   gsl::not_null<identifier const*> stage);
@@ -38,6 +40,9 @@ namespace phlex::experimental {
     node_name const& source() const noexcept;
     identifier const& stage() const noexcept;
     data_cell_index_ptr const& index() const noexcept;
+    phlex::detail::job_origin_ptr const& job_origin() const noexcept { return job_origin_; }
+    std::string_view origin_of(product_base const& product) const noexcept;
+    std::string_view origin_of(product_specification const& spec) const;
 
     // Product interface; a specification used for get_handle must outlive the returned handle.
     template <typename T>
@@ -61,6 +66,7 @@ namespace phlex::experimental {
     data_cell_index_ptr id_;
     gsl::not_null<node_name const*> source_;
     gsl::not_null<identifier const*> stage_;
+    phlex::detail::job_origin_ptr job_origin_;
   };
 
   namespace detail {
@@ -117,8 +123,11 @@ namespace phlex::experimental {
   [[nodiscard]] handle<T> product_store::get_handle(
     gsl::not_null<product_specification const*> spec) const
   {
-    return handle<T>{
-      gsl::make_not_null(&get_product<T>(spec)), gsl::make_not_null(id_.get()), spec, stage_};
+    return handle<T>{gsl::make_not_null(&get_product<T>(spec)),
+                     gsl::make_not_null(id_.get()),
+                     spec,
+                     stage_,
+                     origin_of(*spec)};
   }
 
   template <typename T>

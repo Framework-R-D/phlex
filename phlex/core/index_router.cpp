@@ -11,6 +11,8 @@
 #include "phlex/utilities/bulleted_list.hpp"
 #include "phlex/utilities/signed_size.hpp"
 
+#include <boost/uuid/random_generator.hpp>
+#include <boost/uuid/uuid_io.hpp>
 #include <fmt/format.h>
 #include <fmt/ranges.h>
 #include <gsl/assert>
@@ -95,7 +97,7 @@ namespace phlex::detail {
     public:
       multilayer_slot(tbb::flow::graph& g, join_participant const& participant);
 
-      void put_message(data_cell_index_ptr const& index, std::size_t message_id);
+      void put_message(index_message msg);
 
       tbb::flow::receiver<indexed_end_token>* completion_port() const { return completion_port_; }
       tbb::flow::receiver<index_message>* partition_port() const { return partition_port_; }
@@ -123,14 +125,14 @@ namespace phlex::detail {
       make_edge(broadcaster_, *participant.index_port);
     }
 
-    void multilayer_slot::put_message(data_cell_index_ptr const& index, std::size_t message_id)
+    void multilayer_slot::put_message(index_message msg)
     {
-      if (layer_ == index->layer_name()) {
-        broadcaster_.try_put({.index = index, .msg_id = message_id, .cache = false});
-        return;
+      if (layer_ == msg.index->layer_name()) {
+        msg.cache = false;
+      } else {
+        msg.index = msg.index->parent(layer_);
       }
-
-      broadcaster_.try_put({.index = index->parent(layer_), .msg_id = message_id});
+      broadcaster_.try_put(msg);
     }
 
     void multilayer_slot::add_storage_path(std::size_t const storage_hash,
@@ -183,12 +185,13 @@ namespace phlex::detail {
   //========================================================================================
   // index_router implementation
   index_router::index_router(tbb::flow::graph& g) :
+    job_origin_{std::make_shared<std::string const>(
+      boost::uuids::to_string(boost::uuids::random_generator{}()))},
     unfold_index_receiver_{g,
                            tbb::flow::unlimited,
                            [this](index_message const& msg) -> data_cell_index_ptr {
-                             auto const& [index, message_id, _] = msg;
-                             assert(index);
-                             return route(index, index_is_lowest_layer(index), message_id);
+                             assert(msg.index);
+                             return route(msg.index, index_is_lowest_layer(msg.index), msg.msg_id);
                            }},
     unfold_flush_receiver_{
       g, tbb::flow::unlimited, [this](unfold_flush const& input) -> tbb::flow::continue_msg {
@@ -408,18 +411,19 @@ namespace phlex::detail {
                                           bool const is_lowest_layer,
                                           std::size_t const message_id)
   {
+    index_message const msg{.index = index, .msg_id = message_id, .origin = job_origin_};
     if (auto index_set_node = index_set_node_for(index)) {
-      index_set_node->try_put({.index = index, .msg_id = message_id});
+      index_set_node->try_put(msg);
     }
 
     auto [message_slots, end_token_entries] = multilayer_slots_for(index);
     for (auto const& entry : *end_token_entries) {
       if (entry.partition_port) {
-        entry.partition_port->try_put({.index = index, .msg_id = message_id});
+        entry.partition_port->try_put(msg);
       }
     }
     for (auto const& slot : *message_slots) {
-      slot->put_message(index, message_id);
+      slot->put_message(msg);
     }
 
     // Lowest-layer indices have no flush gate.

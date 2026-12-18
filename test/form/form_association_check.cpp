@@ -79,6 +79,11 @@ int main(int const argc, char const* const* const argv)
                      .stage = argv[3]};
     checker checks;
     using indices_t = std::vector<unsigned long long>;
+    auto const hit_creators = file.reader.creators(file.stage, "hits");
+    if (hit_creators.size() != 1 || hit_creators.front().origin.empty()) {
+      throw std::runtime_error("expected a single named producing job for hits");
+    }
+    auto const& origin = hit_creators.front().origin;
 
     for (std::size_t n = 0; n != form::test::association_example_spills; ++n) {
       auto const spill = phlex::data_cell_index::job()->make_child("spill", n);
@@ -111,10 +116,14 @@ int main(int const argc, char const* const* const argv)
                                  "wires",
                                  file.stage,
                                  target_cell,
+                                 origin,
+                                 std::to_string(expected.wires.size()),
                                  file.creator,
                                  "hits",
                                  file.stage,
-                                 target_cell});
+                                 target_cell,
+                                 origin,
+                                 std::to_string(expected.hits.size())});
       }
       auto const targets = file.read<std::vector<std::string>>(
         cell, association_label("wire_hits", association_part::targets));

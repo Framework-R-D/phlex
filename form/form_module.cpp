@@ -192,6 +192,7 @@ namespace {
 
         for (auto& product : products | std::views::drop(first_new)) {
           product.declared_creator = product_spec.creator().to_string();
+          product.product_origin = std::string{store.origin_of(*product_ptr)};
         }
       }
 

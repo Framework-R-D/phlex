@@ -266,6 +266,16 @@ void persistence_writer::record_declared_creator(product_identity const& product
   declared_creators_.insert_or_assign(product, declared_creator);
 }
 
+void persistence_writer::record_product_origin(product_identity const& product,
+                                               std::string const& origin)
+{
+  auto const [it, inserted] = product_origins_.try_emplace(product, origin);
+  if (not inserted and it->second != origin) {
+    error("cannot write different origins under one product dictionary identity: '" +
+          product.creator + "/" + product.label + "@" + product.stage + "'");
+  }
+}
+
 void persistence_writer::record_dictionary_entries(place_key const& place,
                                                    std::vector<pending_write> const& pending,
                                                    cell_hierarchy const& hierarchy,
@@ -546,6 +556,8 @@ void persistence_writer::write_product_dictionaries()
       auto const declared = declared_creators_.find(dict_key.first);
       auto const& declared_creator =
         declared == declared_creators_.end() ? entry.creator : declared->second;
+      auto const origin_it = product_origins_.find(dict_key.first);
+      auto const& origin = origin_it == product_origins_.end() ? std::string{} : origin_it->second;
       std::array<std::string const*, product_dictionary_columns.size()> const values{
         &entry.product_name,
         &entry.creator,
@@ -554,7 +566,8 @@ void persistence_writer::write_product_dictionaries()
         &entry.hierarchy_key,
         &entry.navigation_container,
         &entry.navigation_column,
-        &declared_creator};
+        &declared_creator,
+        &origin};
       for (std::size_t column = 0; column < values.size(); ++column) {
         store_writer_->fill_container(places.at(column), values.at(column), typeid(std::string));
       }

@@ -277,7 +277,8 @@ namespace phlex {
     T const* resolve_token(experimental::element_token const& token,
                            resolution_target const& target,
                            std::string_view side,
-                           product_selector const& association_query)
+                           product_selector const& association_query,
+                           std::optional<experimental::reference_guard> const& guard = {})
     {
       if (not target.identifies(token)) {
         throw std::runtime_error(fmt::format(
@@ -292,11 +293,30 @@ namespace phlex {
           target.msg->store->stage()));
       }
       auto const& store = *target.msg->store;
+      if (guard and store.origin_of(*target.spec) != guard->origin) {
+        throw std::runtime_error(fmt::format("While resolving association {}: {} target {} has an "
+                                             "origin mismatch (expected '{}', got '{}').",
+                                             association_query,
+                                             side,
+                                             token.to_string(),
+                                             guard->origin,
+                                             store.origin_of(*target.spec)));
+      }
       if (token.element) {
         if constexpr (std::same_as<T, bool>) {
           throw std::runtime_error("Element references to std::vector<bool> are unsupported.");
         } else {
           auto const& collection = store.get_product<std::vector<T>>(target.spec);
+          if (guard and collection.size() != guard->size) {
+            throw std::runtime_error(
+              fmt::format("While resolving association {}: {} target {} has a collection size "
+                          "mismatch (expected {}, got {}).",
+                          association_query,
+                          side,
+                          token.to_string(),
+                          guard->size,
+                          collection.size()));
+          }
           if (*token.element >= collection.size()) {
             throw std::runtime_error(fmt::format(
               "While resolving association {}: {} reference {} is out of range (size {}).",
@@ -388,10 +408,10 @@ namespace phlex {
           auto const& rt = row.right.token();
           view.add({.left_token = lt,
                     .right_token = rt,
-                    .left = gsl::make_not_null(
-                      resolve_token<left_t>(lt, left, "left", selector.association)),
-                    .right = gsl::make_not_null(
-                      resolve_token<right_t>(rt, right, "right", selector.association)),
+                    .left = gsl::make_not_null(resolve_token<left_t>(
+                      lt, left, "left", selector.association, row.left.guard())),
+                    .right = gsl::make_not_null(resolve_token<right_t>(
+                      rt, right, "right", selector.association, row.right.guard())),
                     .data = gsl::make_not_null(std::addressof(row.data))});
         }
         return view;
@@ -424,7 +444,11 @@ namespace phlex {
           auto const& left = row.left.token();
           auto const& right = row.right.token();
           auto const* element = resolve_token<typename view_t::target_type>(
-            is_left ? left : right, target, is_left ? "left" : "right", selector.association);
+            is_left ? left : right,
+            target,
+            is_left ? "left" : "right",
+            selector.association,
+            is_left ? row.left.guard() : row.right.guard());
           view.add({.left_token = left,
                     .right_token = right,
                     .target = gsl::make_not_null(element),

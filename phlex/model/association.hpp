@@ -181,7 +181,7 @@ namespace phlex::experimental {
     static ref<T> reference_at(reference_column const& column, std::size_t index)
     {
       if (not column.is_local(index)) {
-        return ref<T>::forward(column.token(index));
+        return ref<T>::forward(column.token(index), column.guard(index));
       }
       auto const local = column.local(index);
       return local.element ? ref<T>::local(*local.element, local.slot)

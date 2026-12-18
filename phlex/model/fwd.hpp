@@ -2,6 +2,7 @@
 #define PHLEX_MODEL_FWD_HPP
 
 #include <memory>
+#include <string>
 
 namespace phlex {
   class data_cell_index;
@@ -22,6 +23,7 @@ namespace phlex::detail {
   class data_layer_hierarchy;
   class data_cell_counts;
   using framework_driver = resumable_driver<data_cell_index_ptr>;
+  using job_origin_ptr = std::shared_ptr<std::string const>;
 
   using data_cell_counts_const_ptr = std::shared_ptr<data_cell_counts const>;
   using data_cell_counts_ptr = std::shared_ptr<data_cell_counts>;

@@ -25,6 +25,8 @@ namespace form::detail::experimental {
   struct product_creators {
     std::string written;
     std::string declared;
+    /// Producing job, or empty when the file does not record it.
+    std::string origin{};
 
     auto operator<=>(product_creators const&) const = default;
   };

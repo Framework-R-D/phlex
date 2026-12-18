@@ -25,6 +25,7 @@ namespace phlex::detail {
     data_cell_index_ptr index;
     std::size_t msg_id{};
     bool cache{true};
+    job_origin_ptr origin{};
   };
 
   struct indexed_end_token {

@@ -51,8 +51,10 @@ namespace form::experimental {
                                                                 std::string const& product_name)
   {
     std::vector<recorded_creator> result;
-    for (auto& [written, declared] : pers_reader_->list_creators(stage, product_name)) {
-      result.push_back({.written = std::move(written), .declared = std::move(declared)});
+    for (auto& [written, declared, origin] : pers_reader_->list_creators(stage, product_name)) {
+      result.push_back({.written = std::move(written),
+                        .declared = std::move(declared),
+                        .origin = std::move(origin)});
     }
     return result;
   }

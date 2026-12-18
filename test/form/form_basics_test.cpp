@@ -1603,7 +1603,8 @@ TEST_CASE("navigation: the product dictionary resolves a product to its stream's
                                                        "hierarchy_key",
                                                        "navigation_container",
                                                        "navigation_column",
-                                                       "declared_creator"});
+                                                       "declared_creator",
+                                                       "product_origin"});
   // One row per product, not per record.
   REQUIRE(dictionary.rows.size() == 2);
 
@@ -2104,7 +2105,8 @@ TEST_CASE("stage: the product dictionary records each product's stage", "[form]"
                                                          "hierarchy_key",
                                                          "navigation_container",
                                                          "navigation_column",
-                                                         "declared_creator"});
+                                                         "declared_creator",
+                                                         "product_origin"});
 
   // (product, creator, stage, hierarchy) is the logical identity: "hits" appears once per stage,
   // and each product appears once however many cells it was written for.
@@ -2117,7 +2119,8 @@ TEST_CASE("stage: the product dictionary records each product's stage", "[form]"
                                  "event",
                                  "nav_generic_cells_event",
                                  "tracker__stage1_row",
-                                 "tracker"},
+                                 "tracker",
+                                 ""},
                              row{"tracks",
                                  "tracker",
                                  "stage1",
@@ -2125,7 +2128,8 @@ TEST_CASE("stage: the product dictionary records each product's stage", "[form]"
                                  "event",
                                  "nav_generic_cells_event",
                                  "tracker__stage1_row",
-                                 "tracker"},
+                                 "tracker",
+                                 ""},
                              row{"hits",
                                  "tracker",
                                  "stage2",
@@ -2133,7 +2137,8 @@ TEST_CASE("stage: the product dictionary records each product's stage", "[form]"
                                  "event",
                                  "nav_generic_cells_event",
                                  "tracker__stage2_row",
-                                 "tracker"},
+                                 "tracker",
+                                 ""},
                              row{"vertices",
                                  "tracker",
                                  "stage2",
@@ -2141,7 +2146,8 @@ TEST_CASE("stage: the product dictionary records each product's stage", "[form]"
                                  "event",
                                  "nav_generic_cells_event",
                                  "tracker__stage2_row",
-                                 "tracker"},
+                                 "tracker",
+                                 ""},
                            });
 }
 
@@ -2234,7 +2240,8 @@ TEST_CASE("stage: an empty stage is written like any other stage", "[form]")
                                                        "event",
                                                        "nav_generic_cells_event",
                                                        "tracker___row",
-                                                       "tracker"});
+                                                       "tracker",
+                                                       ""});
 }
 
 TEST_CASE("stage: different creators at different stages each get their own stream", "[form]")

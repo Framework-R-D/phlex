@@ -1060,3 +1060,39 @@ TEST_CASE("One-sided views resolve only the selected endpoint", "[references]")
                       ContainsSubstring("right reference") && ContainsSubstring("out of range"));
   }
 }
+
+TEST_CASE("A guarded endpoint checks the original collection size before returning an element",
+          "[references]")
+{
+  fixture f;
+  auto origin = std::make_shared<std::string const>("current-job");
+  auto wires = std::make_shared<product_store>(f.spill,
+                                               gsl::not_null{&wires_creator},
+                                               gsl::not_null{&stage},
+                                               phlex::detail::products{},
+                                               origin);
+  wires->add_product(wires_spec, std::vector<wire>{{.channel = 7}, {.channel = 8}});
+  auto const original = ref_to(wires->get_handle<std::vector<wire>>(gsl::not_null{&wires_spec}), 0);
+  REQUIRE(original.guard() == reference_guard{"current-job", 2});
+
+  using view = resolved_association_side<wire, hit, association_side::left>;
+  auto const both = f.selector();
+  auto const selection =
+    resolve<wire_hits_t, association_side::left>(both.association, both.left_target);
+  product_selectors ports;
+  append_ports(ports, selection);
+  auto const [retriever] = form_input_arguments<std::tuple<view const&>>(ports);
+
+  auto guard = original.guard();
+  REQUIRE(guard);
+  guard->size = 3;
+  wire_hits_t associations;
+  associations.add(ref<wire>::forward(original.token(), guard),
+                   ref<hit>::forward(bound_hit(f, 99)));
+  f.add_association(std::move(associations));
+  auto const messages = std::tuple{message{.store = f.hits_store}, message{.store = wires}};
+  CHECK_THROWS_WITH(retriever.retrieve(messages),
+                    ContainsSubstring("left target") &&
+                      ContainsSubstring("collection size mismatch") &&
+                      ContainsSubstring("expected 3, got 2"));
+}

@@ -9,6 +9,7 @@
 #include <gsl/pointers>
 
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -54,17 +55,26 @@ namespace phlex::experimental {
       throw std::runtime_error(fmt::format("Cannot read association {}: {}", name, reason));
     }
 
-    // The target that describe_target() described in the four strings starting at 'first'.
+    // Read the target description without looking up either endpoint collection.
     bound_target parse_target(std::vector<std::string> const& description,
                               std::size_t const first,
                               std::string_view const side,
                               std::string_view const name)
     {
       try {
+        auto const& origin = description[first + 4];
+        auto const& text = description[first + 5];
+        std::uint64_t size{};
+        auto const [end, error] = std::from_chars(text.data(), text.data() + text.size(), size);
+        if (origin.empty() or error != std::errc{} or end != text.data() + text.size()) {
+          throw std::runtime_error{
+            "expected a producing-job origin and a nonnegative collection size"};
+        }
         return {.cell = cell_coordinate::parse(description[first + 3]),
                 .product = {.creator = node_name{description[first]},
                             .suffix = suffix_t{description[first + 1]},
-                            .stage = identifier{description[first + 2]}}};
+                            .stage = identifier{description[first + 2]}},
+                .guard = reference_guard{origin, size}};
       } catch (std::exception const& e) {
         cannot_read(name, fmt::format("its {} target is not valid: {}", side, e.what()));
       }
@@ -113,10 +123,18 @@ namespace phlex::experimental {
                                  target.cell.to_string(),
                                  cell_coordinate{cell}.to_string()));
       }
+      if (not target.guard or target.guard->origin.empty()) {
+        cannot_write(name,
+                     fmt::format("its {} target {} has no known producing-job origin.",
+                                 side,
+                                 target.product.to_string()));
+      }
       description.push_back(target.product.creator.to_string());
       description.push_back(fmt::format("{}", target.product.suffix));
       description.push_back(fmt::format("{}", target.product.stage));
       description.push_back(target.cell.to_string());
+      description.push_back(target.guard->origin);
+      description.push_back(std::to_string(target.guard->size));
     }
   }
 
@@ -129,10 +147,11 @@ namespace phlex::experimental {
     }
   }
 
-  void reference_column::push_back(element_token const& token)
+  void reference_column::push_back(element_token const& token,
+                                   std::optional<reference_guard> const& guard)
   {
     auto const element = stored_element(token.element);
-    target_of_.push_back(intern(bound_target{token.cell, token.product}));
+    target_of_.push_back(intern(bound_target{token.cell, token.product, guard}));
     elements_.push_back(element);
   }
 
@@ -162,6 +181,11 @@ namespace phlex::experimental {
     return {target.cell, target.product, optional_element(elements_[row])};
   }
 
+  std::optional<reference_guard> const& reference_column::guard(std::size_t const row) const
+  {
+    return std::get<bound_target>(targets_[target_of_[row]]).guard;
+  }
+
   local_reference reference_column::local(std::size_t const row) const
   {
     return {.slot = std::get<local_target>(targets_[target_of_[row]]).slot,
@@ -183,8 +207,14 @@ namespace phlex::experimental {
 
   void reference_column::assign(std::size_t const row, element_token const& token)
   {
-    auto const element = stored_element(token.element);
-    target_of_[row] = intern(bound_target{token.cell, token.product});
+    assign(row, guarded_reference{token, std::nullopt});
+  }
+
+  void reference_column::assign(std::size_t const row, guarded_reference bound)
+  {
+    auto const element = stored_element(bound.token.element);
+    target_of_[row] = intern(bound_target{
+      std::move(bound.token.cell), std::move(bound.token.product), std::move(bound.guard)});
     elements_[row] = element;
   }
 

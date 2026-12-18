@@ -64,10 +64,11 @@ namespace phlex::detail::internal {
     phlex::data_cell_index_ptr index;
     std::shared_ptr<accumulator<T>> partial_result;
     std::size_t id{};
+    job_origin_ptr origin{};
 
     accumulator_message propagate_with_id(std::size_t new_id) const
     {
-      return {.index = index, .partial_result = partial_result, .id = new_id};
+      return {.index = index, .partial_result = partial_result, .id = new_id, .origin = origin};
     }
 
     message release_as_message(gsl::not_null<phlex::experimental::node_name const*> node_name,
@@ -77,7 +78,7 @@ namespace phlex::detail::internal {
     {
       // Only used to release the entire result
       auto store = std::make_shared<phlex::experimental::product_store>(
-        index, node_name, stage, partial_result->release_as_products(output));
+        index, node_name, stage, partial_result->release_as_products(output), origin);
       partial_result.reset();
       return {.store = std::move(store), .id = original_id};
     }
@@ -286,7 +287,8 @@ namespace phlex::detail::internal {
     auto* entry = &a->second;
     entry->accumulator_msg.reset(new accumulator_msg_t{
       .index = msg.index,
-      .partial_result = std::make_shared<accumulator<Result>>(initializer_(*msg.index))});
+      .partial_result = std::make_shared<accumulator<Result>>(initializer_(*msg.index)),
+      .origin = msg.origin});
     entry->original_message_id = msg.msg_id;
     emit_pending_ids(entry);
     // Handle the flush-before-partition case: if the flush token already arrived (and
@@ -311,9 +313,9 @@ namespace phlex::detail::internal {
   template <typename Result>
   void accumulator_node<Result>::handle_index_message(index_message const& msg)
   {
-    auto const& [index, msg_id, cache] = msg;
-    assert(cache);
-    auto const key = index->hash();
+    assert(msg.cache);
+    auto const msg_id = msg.msg_id;
+    auto const key = msg.index->hash();
 
     accessor a;
     cached_results_.insert(a, key);

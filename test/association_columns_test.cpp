@@ -48,7 +48,8 @@ namespace {
     return handle<T>{gsl::make_not_null(&product),
                      gsl::make_not_null(&index),
                      gsl::make_not_null(&spec),
-                     gsl::make_not_null(&stage)};
+                     gsl::make_not_null(&stage),
+                     "example-job"};
   }
 
   // Wires in a spill and hits in one of its APAs, as the hit finder would see them.
@@ -64,11 +65,15 @@ namespace {
     handle<std::vector<hit>> hits_h() const { return make_handle(hits, *apa, hit_spec); }
     bound_target wire_target() const
     {
-      return {cell_coordinate{*spill}, product_locator::from(wire_spec, stage)};
+      return {cell_coordinate{*spill},
+              product_locator::from(wire_spec, stage),
+              reference_guard{"example-job", wires.size()}};
     }
     bound_target hit_target() const
     {
-      return {cell_coordinate{*apa}, product_locator::from(hit_spec, stage)};
+      return {cell_coordinate{*apa},
+              product_locator::from(hit_spec, stage),
+              reference_guard{"example-job", hits.size()}};
     }
   };
 }
@@ -200,7 +205,7 @@ TEST_CASE("Whole-product and local references keep their meaning in the columns"
           throw std::logic_error("The left side has no local references.");
         },
         [&target](local_reference const& l) {
-          return element_token{target.cell, target.product, l.element};
+          return guarded_reference{{target.cell, target.product, l.element}, target.guard};
         });
       REQUIRE(pairs.fully_bound());
       auto const& right = pairs.right_column();
@@ -250,15 +255,19 @@ TEST_CASE("An association is laid out for writing", "[references]")
   assns.add(ref_to(f.wires_h(), 2), ref_to(f.hits_h(), 3), 0.75);
 
   auto const layout = layout_for_writing(assns, *f.apa, "find_hits/wire_hits");
-  CHECK(layout.targets == std::vector<std::string>{"phlex-association/1",
+  CHECK(layout.targets == std::vector<std::string>{"phlex-association/2",
                                                    "readout:wires",
                                                    "wires",
                                                    "reco",
                                                    "job/spill:1",
+                                                   "example-job",
+                                                   "3",
                                                    "find_hits",
                                                    "hits",
                                                    "reco",
-                                                   "job/spill:1/apa:2"});
+                                                   "job/spill:1/apa:2",
+                                                   "example-job",
+                                                   "4"});
   CHECK(layout.targets.size() == 1 + 2 * association_layout::strings_per_target);
   CHECK(layout.left.get() == &assns.left_column().elements());
   CHECK(layout.right.get() == &assns.right_column().elements());
@@ -270,7 +279,7 @@ TEST_CASE("An association is laid out for writing", "[references]")
   {
     wire_hits_t const empty;
     auto const empty_layout = layout_for_writing(empty, *f.apa, "find_hits/wire_hits");
-    CHECK(empty_layout.targets == std::vector<std::string>{"phlex-association/1"});
+    CHECK(empty_layout.targets == std::vector<std::string>{"phlex-association/2"});
     CHECK(empty_layout.left->empty());
     CHECK(empty_layout.right->empty());
   }
@@ -321,6 +330,15 @@ TEST_CASE("Associations that cannot be represented are not laid out for writing"
                         ContainsSubstring("right target find_hits/hits@reco") &&
                         ContainsSubstring("job/spill:1/apa:2") &&
                         ContainsSubstring("nor one of its ancestors"));
+  }
+
+  SECTION("bare forwarded token has no origin")
+  {
+    wire_hit_pairs_t pairs;
+    pairs.add(ref<wire>::forward(ref_to(f.wires_h(), 0).token()), ref_to(f.hits_h(), 0));
+    CHECK_THROWS_WITH(layout_for_writing(pairs, *f.apa, name),
+                      ContainsSubstring("left target") &&
+                        ContainsSubstring("has no known producing-job origin"));
   }
 }
 
@@ -399,8 +417,8 @@ TEST_CASE("Stored columns that do not describe an association are refused", "[re
   };
 
   auto other_version = layout.targets;
-  other_version.front() = "phlex-association/2";
-  refused(other_version, {0}, {1}, {0.25}, "its layout is \"phlex-association/2\"");
+  other_version.front() = "phlex-association/1";
+  refused(other_version, {0}, {1}, {0.25}, "its layout is \"phlex-association/1\"");
   refused({}, {0}, {1}, {0.25}, "its layout is \"\"");
 
   refused(layout.targets, {0, 1}, {1}, {0.25, 0.5}, "2 left references and 1 right references");
@@ -409,7 +427,15 @@ TEST_CASE("Stored columns that do not describe an association are refused", "[re
 
   auto too_short = layout.targets;
   too_short.pop_back();
-  refused(too_short, {0}, {1}, {0.25}, "its target description has 7 entries instead of 8");
+  refused(too_short, {0}, {1}, {0.25}, "its target description has 11 entries instead of 12");
+
+  auto invalid_size = layout.targets;
+  invalid_size.back() = "-1";
+  refused(invalid_size,
+          {0},
+          {1},
+          {0.25},
+          "expected a producing-job origin and a nonnegative collection size");
 
   refused(layout.targets,
           {reference_column::no_element},

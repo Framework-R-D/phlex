@@ -42,6 +42,7 @@ namespace form::detail::experimental {
     void commit_place(placement const& plcmnt, cell_index const& cell) override;
     void record_declared_creator(product_identity const& product,
                                  std::string const& declared_creator) override;
+    void record_product_origin(product_identity const& product, std::string const& origin) override;
     void finalize() override;
 
   private:
@@ -183,6 +184,9 @@ namespace form::detail::experimental {
       dictionaries_;
     /// Declared creators that differ from the creator the product is written under.
     std::map<product_identity, std::string> declared_creators_;
+    /// Origins of imported products. Empty string means unknown origin; not present for
+    /// locally produced products.
+    std::map<product_identity, std::string> product_origins_;
     bool finalized_{false};
   };
 

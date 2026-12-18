@@ -20,9 +20,14 @@ namespace form::experimental {
 
   /// The creator a stored product was written under, which is what FORM reads it by, and the
   /// creator it is identified by in Phlex. They differ for a product a provider declared.
+  /// Origin is the importing job's identity if the product was imported; empty means imported
+  /// with unknown origin; absent means locally produced.
   struct recorded_creator {
     std::string written;
     std::string declared;
+    /// Origin is the importing job's identity if the product was imported; empty means imported
+    /// with unknown origin; absent means locally produced.
+    std::string origin{};
   };
 
   class form_reader_interface {

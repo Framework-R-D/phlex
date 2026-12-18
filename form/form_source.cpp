@@ -80,6 +80,7 @@ namespace {
   struct product_origin {
     std::string actual_creator;
     phlex::experimental::node_name advertised_creator;
+    std::string origin{};
   };
 
   class form_input_source : public phlex::source {
@@ -148,9 +149,10 @@ namespace {
           reader_->prime(origin->actual_creator, stage_, container.label, *container.type);
         }
 
-        auto provider_func = [this, name, entry = *entry, creator = origin->actual_creator](
-                               phlex::data_cell_index const& id) -> product_ptr {
-          return this->read_product_from_form(entry, creator, name, id);
+        auto provider_func =
+          [this, name, entry = *entry, creator = origin->actual_creator, origin = origin->origin](
+            phlex::data_cell_index const& id) -> product_ptr {
+          return this->read_product_from_form(entry, creator, name, id, origin);
         };
 
         // Named after the product as well as its creator, so that the source can provide
@@ -246,10 +248,17 @@ namespace {
     // records as declared for it, so that references written against that identity find it.
     std::optional<product_origin> origin_of(std::string const& label)
     {
-      if (configured_origin_) {
-        return configured_origin_;
-      }
       auto const creators = reader_->creators(stage_, label);
+      if (configured_origin_) {
+        auto const found = std::ranges::find(creators,
+                                             configured_origin_->actual_creator,
+                                             &form::experimental::recorded_creator::written);
+        auto configured = *configured_origin_;
+        if (found != creators.end()) {
+          configured.origin = found->origin;
+        }
+        return configured;
+      }
       if (creators.empty()) {
         return std::nullopt;
       }
@@ -265,7 +274,8 @@ namespace {
       try {
         return product_origin{.actual_creator = creators.front().written,
                               .advertised_creator =
-                                phlex::experimental::node_name{creators.front().declared}};
+                                phlex::experimental::node_name{creators.front().declared},
+                              .origin = creators.front().origin};
       } catch (std::invalid_argument const& e) {
         throw std::runtime_error("form_source: input file '" + input_file_ + "' records product '" +
                                  label + "' with a creator that is not a Phlex name: " + e.what());
@@ -293,7 +303,8 @@ namespace {
     phlex::experimental::product_ptr read_product_from_form(form_source_type_entry const& entry,
                                                             std::string const& creator,
                                                             std::string const& product_name,
-                                                            phlex::data_cell_index const& index)
+                                                            phlex::data_cell_index const& index,
+                                                            std::string const& origin)
     {
       auto const cell = form::experimental::to_cell_index(index);
       auto const read = [&](form_source_container const& container) -> void const* {
@@ -302,15 +313,20 @@ namespace {
         reader_->read(creator, stage_, cell, pb);
         return pb.data;
       };
-      if (entry.is_assembled()) {
-        return entry.product_from_containers_fn(read, product_name, cell.id);
-      }
-      if (entry.product_from_data_fn) {
-        return entry.product_from_data_fn(
-          read({.label = product_name, .type = entry.cpp_type}), product_name, cell.id);
-      }
-      throw std::runtime_error("Unsupported FORM product type: " +
-                               boost::core::demangle(entry.cpp_type->name()));
+      auto product = [&]() -> phlex::experimental::product_ptr {
+        if (entry.is_assembled()) {
+          return entry.product_from_containers_fn(read, product_name, cell.id);
+        }
+        if (entry.product_from_data_fn) {
+          return entry.product_from_data_fn(
+            read({.label = product_name, .type = entry.cpp_type}), product_name, cell.id);
+        }
+        throw std::runtime_error("Unsupported FORM product type: " +
+                                 boost::core::demangle(entry.cpp_type->name()));
+      }();
+      // A file written without an origin must not acquire the reader's job stamp.
+      product->imported_origin = origin;
+      return product;
     }
 
     std::shared_ptr<form::experimental::form_reader_interface> reader_;

@@ -15,6 +15,9 @@ namespace form::experimental {
     // The creator the product is identified by in Phlex, when that is not the creator it is
     // written under. Empty means it is the same.
     std::string declared_creator{};
+    // The origin of the product, if imported. Empty string means imported with unknown origin;
+    // absent (nullopt in phlex::experimental::product_base) means locally produced.
+    std::string product_origin{};
   };
 }
 

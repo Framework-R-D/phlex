@@ -51,6 +51,8 @@ namespace form::detail::experimental {
     std::vector<std::string> navigation_column;
     /// Absent for a file written before the column existed; otherwise one entry per product.
     std::optional<std::vector<std::string>> declared_creator{};
+    /// Absent for a file written before the column existed; otherwise one entry per product.
+    std::optional<std::vector<std::string>> product_origin{};
   };
 
   /// The technology to read a product from, given every technology in the file that holds it.
@@ -96,6 +98,8 @@ namespace form::detail::experimental {
     std::map<product_identity, std::vector<product_location>> locations_;
     /// Declared creators that differ from the creator the product was written under.
     std::map<product_identity, std::string> declared_creators_;
+    /// Origins of imported products. Empty string means imported with unknown origin.
+    std::map<product_identity, std::string> origin_;
     std::map<form::technology::id, std::string> unreadable_;
   };
 

@@ -37,6 +37,7 @@ namespace phlex::detail {
     data_cell_index const& index;
     phlex::experimental::identifier const& stage;
     phlex::experimental::product_specifications const& specs;
+    job_origin_ptr origin{};
   };
 
   namespace internal {
@@ -117,9 +118,10 @@ namespace phlex::detail {
                                               std::type_info const& referenced);
 
     template <typename T, typename OutputTuple>
-    phlex::experimental::element_token bind_one(phlex::experimental::local_reference const& local,
-                                                output_binding_context const& ctx,
-                                                OutputTuple const& outputs)
+    phlex::experimental::guarded_reference bind_one(
+      phlex::experimental::local_reference const& local,
+      output_binding_context const& ctx,
+      OutputTuple const& outputs)
     {
       std::optional<std::size_t> slot = local.slot;
       if (not slot) {
@@ -145,19 +147,26 @@ namespace phlex::detail {
         }
       }
       // The slot is a run-time value; look up the compile-time kind and size of that output.
+      std::optional<phlex::experimental::reference_guard> guard;
       [&]<std::size_t... Is>(std::index_sequence<Is...>) {
-        ((Is == *slot ? check_local_target(local,
-                                           kind_of<T, std::tuple_element_t<Is, OutputTuple>>(),
-                                           size_of(std::get<Is>(outputs)),
-                                           Is,
-                                           typeid(T))
-                      : void()),
-         ...);
+        auto check_output = [&]<std::size_t I>() {
+          if (I != *slot) {
+            return;
+          }
+          auto const size = size_of(std::get<I>(outputs));
+          check_local_target(
+            local, kind_of<T, std::tuple_element_t<I, OutputTuple>>(), size, I, typeid(T));
+          if (local.element && ctx.origin) {
+            guard.emplace(*ctx.origin, size);
+          }
+        };
+        (check_output.template operator()<Is>(), ...);
       }(std::make_index_sequence<std::tuple_size_v<OutputTuple>>{});
 
-      return {phlex::experimental::cell_coordinate{ctx.index},
-              phlex::experimental::product_locator::from(ctx.specs[*slot], ctx.stage),
-              local.element};
+      return {.token = {phlex::experimental::cell_coordinate{ctx.index},
+                        phlex::experimental::product_locator::from(ctx.specs[*slot], ctx.stage),
+                        local.element},
+              .guard = std::move(guard)};
     }
   }
 

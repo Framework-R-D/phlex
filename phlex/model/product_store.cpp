@@ -16,8 +16,13 @@ namespace phlex::experimental {
   product_store::product_store(data_cell_index_ptr id,
                                gsl::not_null<node_name const*> source,
                                gsl::not_null<identifier const*> stage,
-                               phlex::detail::products new_products) :
-    products_{std::move(new_products)}, id_{std::move(id)}, source_{source}, stage_{stage}
+                               phlex::detail::products new_products,
+                               phlex::detail::job_origin_ptr job_origin) :
+    products_{std::move(new_products)},
+    id_{std::move(id)},
+    source_{source},
+    stage_{stage},
+    job_origin_{std::move(job_origin)}
   {
   }
 
@@ -32,6 +37,19 @@ namespace phlex::experimental {
   identifier const& product_store::stage() const noexcept { return *stage_; }
   node_name const& product_store::source() const noexcept { return *source_; }
   data_cell_index_ptr const& product_store::index() const noexcept { return id_; }
+
+  std::string_view product_store::origin_of(product_base const& product) const noexcept
+  {
+    if (product.imported_origin) {
+      return *product.imported_origin;
+    }
+    return job_origin_ ? std::string_view{*job_origin_} : std::string_view{};
+  }
+
+  std::string_view product_store::origin_of(product_specification const& spec) const
+  {
+    return origin_of(*products_.find_product(spec));
+  }
 
   product_store_ptr const& detail::more_derived(product_store_ptr const& a,
                                                 product_store_ptr const& b)

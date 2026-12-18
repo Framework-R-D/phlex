@@ -39,7 +39,7 @@ namespace phlex::detail {
     provider_{g,
               concurrency,
               [this, ft = std::move(provider_func)](index_message const& index_msg) -> message {
-                auto const [index, msg_id, _] = index_msg;
+                auto const& index = index_msg.index;
 
                 auto new_product = std::invoke(ft, *index);
                 ++calls_;
@@ -49,10 +49,14 @@ namespace phlex::detail {
                 // produced per input index.
                 products new_products{1uz};
                 new_products.add(output_, std::move(new_product));
-                auto store = std::make_shared<phlex::experimental::product_store>(
-                  index, gsl::not_null{&name_}, gsl::not_null{&stage_}, std::move(new_products));
+                auto store =
+                  std::make_shared<phlex::experimental::product_store>(index,
+                                                                       gsl::not_null{&name_},
+                                                                       gsl::not_null{&stage_},
+                                                                       std::move(new_products),
+                                                                       index_msg.origin);
 
-                return {.store = std::move(store), .id = msg_id};
+                return {.store = std::move(store), .id = index_msg.msg_id};
               }}
   {
     spdlog::debug("Created provider node {} making output {} ϵ {}",

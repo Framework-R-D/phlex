@@ -30,6 +30,7 @@ namespace phlex::experimental {
   struct PHLEX_MODEL_EXPORT bound_target {
     cell_coordinate cell;
     product_locator product;
+    std::optional<reference_guard> guard{};
     bool operator==(bound_target const&) const = default;
   };
 
@@ -56,7 +57,7 @@ namespace phlex::experimental {
     // A column whose references all point into 'target'.
     reference_column(bound_target target, std::vector<element_index> elements);
 
-    void push_back(element_token const& token);
+    void push_back(element_token const& token, std::optional<reference_guard> const& guard = {});
     void push_back(local_reference const& local);
     void pop_back();
 
@@ -69,13 +70,14 @@ namespace phlex::experimental {
 
     // The reference in 'row'.  Each requires the matching answer from is_local(row).
     element_token token(std::size_t row) const;
+    std::optional<reference_guard> const& guard(std::size_t row) const;
     local_reference local(std::size_t row) const;
 
     std::vector<reference_target> const& targets() const noexcept { return targets_; }
     std::vector<std::size_t> const& target_of() const noexcept { return target_of_; }
     std::vector<element_index> const& elements() const noexcept { return elements_; }
 
-    // Replaces each local reference with the token that 'bind' returns for it.
+    // Replaces each local reference with the bound reference returned by 'bind'.
     template <typename Bind>
     void bind_local(Bind&& bind)
     {
@@ -94,6 +96,7 @@ namespace phlex::experimental {
   private:
     std::size_t intern(reference_target target);
     void assign(std::size_t row, element_token const& token);
+    void assign(std::size_t row, guarded_reference bound);
     void drop_unused_targets();
 
     std::vector<reference_target> targets_;
@@ -129,7 +132,7 @@ namespace phlex::experimental {
     bool fully_bound() const noexcept { return left_.fully_bound() and right_.fully_bound(); }
 
     // Binds all local references.  'bind_left'/'bind_right' are invoked with the
-    // local_reference and must return the element_token to substitute.  Used by the
+    // local_reference and return the token and optional guard to substitute.  Used by the
     // framework after the producing algorithm returns.
     template <typename BindL, typename BindR>
     void bind_local(BindL&& bind_left, BindR&& bind_right)
@@ -167,7 +170,7 @@ namespace phlex::experimental {
     static void push(reference_column& column, ref<T> const& reference)
     {
       if (reference.is_bound()) {
-        column.push_back(reference.token());
+        column.push_back(reference.token(), reference.guard());
       } else {
         column.push_back(reference.local_target());
       }
@@ -180,12 +183,12 @@ namespace phlex::experimental {
   // What a file holds for one association.
   //
   // 'targets' starts with the layout version.  A non-empty association then describes its
-  // left target and its right target with four strings each: creator, suffix, stage and
-  // data cell.  The index and payload columns are borrowed from the association, which must
-  // outlive this object.
+  // left target and its right target with six strings each: creator, suffix, stage,
+  // data cell, producing job and collection size.  The index and payload columns are
+  // borrowed from the association, which must outlive this object.
   struct PHLEX_MODEL_EXPORT association_layout {
-    static constexpr std::string_view version{"phlex-association/1"};
-    static constexpr std::size_t strings_per_target{4};
+    static constexpr std::string_view version{"phlex-association/2"};
+    static constexpr std::size_t strings_per_target{6};
 
     std::vector<std::string> targets;
     gsl::not_null<std::vector<reference_column::element_index> const*> left;
