@@ -4,7 +4,6 @@
 #include "phlex/core/source.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
-#include "phlex/model/identifier.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/products.hpp"
 #include "phlex/model/type_id.hpp"
@@ -46,10 +45,9 @@ namespace {
   public:
     provider_bundles create_providers(product_selector const& selector) override
     {
-      using namespace experimental::literals;
       phlex::experimental::product_specification spec{
         "archived_input", "archived_count", phlex::experimental::make_type_id<int>()};
-      if (!selector.match(spec, "event"_id, "previous_process"_id)) {
+      if (!selector.match(spec, "event", "previous_process")) {
         return {};
       }
       return {{.provider_function = provide_archived_count,
@@ -68,7 +66,7 @@ namespace {
       for (auto const* creator : {"reco:find_hits", "other:find_hits"}) {
         experimental::product_specification spec{
           creator, "hits", experimental::make_type_id<int>()};
-        if (selector.match(spec, "event"_id, "previous_process"_id)) {
+        if (selector.match(spec, "event", "previous_process")) {
           result.push_back({.provider_function = provide_archived_count,
                             .max_concurrency = concurrency::unlimited,
                             .spec = std::move(spec),
@@ -122,7 +120,7 @@ TEST_CASE("Querying products in different ways", "[graph]")
   {
     g.transform("all_fields", [](int const& i) { return i + 1; })
       .input_family(product_selector{
-        .creator = "input", .layer = "event", .suffix = "evt_number", .stage = "CURRENT"_id})
+        .creator = "input", .layer = "event", .suffix = "evt_number", .stage = "CURRENT"})
       .output_product_suffixes("event_number");
     g.execute();
     CHECK(g.execution_count("all_fields") == num_events);
@@ -132,7 +130,7 @@ TEST_CASE("Querying products in different ways", "[graph]")
   {
     g.transform("named_stage", [](int const& i) { return i + 1; })
       .input_family(product_selector{
-        .creator = "input", .layer = "event", .suffix = "evt_number", .stage = "test"_id})
+        .creator = "input", .layer = "event", .suffix = "evt_number", .stage = "test"})
       .output_product_suffixes("event_number");
     g.execute();
     CHECK(g.execution_count("named_stage") == num_events);

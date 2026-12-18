@@ -2,7 +2,6 @@
 #include "phlex/core/producer.hpp"
 #include "phlex/core/producer_catalog.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/type_id.hpp"
@@ -16,6 +15,7 @@
 #include <vector>
 
 using namespace phlex::detail;
+using phlex::node_name;
 using namespace phlex::experimental;
 
 namespace {
@@ -29,8 +29,8 @@ namespace {
 
   private:
     node_name name_{"test_producer"};
-    product_specifications products_{{name_, identifier{"number"}, make_type_id<int>()},
-                                     {name_, identifier{"label"}, make_type_id<std::string>()}};
+    product_specifications products_{{name_, "number", make_type_id<int>()},
+                                     {name_, "label", make_type_id<std::string>()}};
     tbb::flow::queue_node<message> port_;
   };
 }
@@ -42,9 +42,8 @@ TEST_CASE("producer_catalog returns no producers for an unknown suffix", "[produ
   std::vector<producer*> producers{&node};
   producer_catalog const catalog{producers};
 
-  phlex::product_selector const query{.suffix = identifier{"nonexistent"}};
-  auto const matches =
-    catalog.find_producers(query, node_name{"consumer"}, identifier{"test_stage"});
+  phlex::product_selector const query{.suffix = "nonexistent"};
+  auto const matches = catalog.find_producers(query, "consumer", "test_stage");
   CHECK(matches.empty());
 }
 
@@ -59,8 +58,7 @@ TEST_CASE("producer_catalog registers all products from a producer", "[producer_
   for (auto const& spec : node.output()) {
     phlex::product_selector const query{
       .creator = node.name(), .suffix = spec.suffix(), .type = spec.type()};
-    auto const matches =
-      catalog.find_producers(query, node_name{"consumer"}, identifier{"test_stage"});
+    auto const matches = catalog.find_producers(query, "consumer", "test_stage");
     REQUIRE(matches.size() == 1u);
     CHECK(matches[0]->node == node.name());
     CHECK(matches[0]->output_port == &node.output_port());
@@ -72,7 +70,6 @@ TEST_CASE("producer_catalog registers all products from a producer", "[producer_
   // untyped selector matching products of different types can only be tested by
   // calling find_producers directly.
   phlex::product_selector const ambiguous_query{.creator = node.name()};
-  CHECK_THROWS_WITH(
-    catalog.find_producers(ambiguous_query, node_name{"consumer"}, identifier{"test_stage"}),
-    "Ambiguous product selector -- see errors");
+  CHECK_THROWS_WITH(catalog.find_producers(ambiguous_query, "consumer", "test_stage"),
+                    "Ambiguous product selector -- see errors");
 }

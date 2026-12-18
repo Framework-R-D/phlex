@@ -33,14 +33,12 @@ namespace phlex::detail {
 
   private:
     struct layer_entry {
-      layer_entry(phlex::experimental::identifier n,
-                  phlex::experimental::layer_path path,
-                  std::size_t par_hash) :
+      layer_entry(identifier n, phlex::experimental::layer_path path, std::size_t par_hash) :
         name{std::move(n)}, layer_path{std::move(path)}, parent_hash{par_hash}
       {
       }
 
-      phlex::experimental::identifier name;
+      identifier name;
       phlex::experimental::layer_path layer_path;
       std::size_t parent_hash;
       std::atomic<std::size_t> count;

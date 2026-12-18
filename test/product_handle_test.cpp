@@ -11,7 +11,7 @@
 #include <utility>
 
 using namespace phlex;
-using namespace phlex::experimental::literals;
+using namespace phlex::literals;
 using spec_t = experimental::product_specification;
 
 namespace {
@@ -26,7 +26,7 @@ namespace {
     return handle{gsl::make_not_null(&product),
                   gsl::make_not_null(&index),
                   gsl::make_not_null(&spec),
-                  gsl::not_null<experimental::identifier const*>{&stage}};
+                  gsl::not_null<identifier const*>{&stage}};
   }
 }
 

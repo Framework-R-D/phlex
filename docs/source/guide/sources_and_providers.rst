@@ -31,7 +31,7 @@ A plugin with a ``PHLEX_REGISTER_PROVIDERS`` entry point (from
      auto const layer = config.get<std::string>("layer");
 
      m.provide("provide_i", [](phlex::data_cell_index const& id) -> int { return id.number(); })
-       .output_product("input", "i", phlex::experimental::identifier{layer});
+       .output_product("input", "i", phlex::identifier{layer});
    }
 
 ``output_product(creator, suffix, layer, stage)`` sets the identity of the
@@ -64,7 +64,7 @@ It derives from ``phlex::source`` and is registered with
 
    class tracks_source : public phlex::source {
    public:
-     tracks_source(std::string file, phlex::experimental::identifier stage) :
+     tracks_source(std::string file, phlex::identifier stage) :
        file_{std::move(file)}, stage_{std::move(stage)} {}
 
      phlex::provider_bundles create_providers(phlex::product_selector const& selector) override
@@ -87,14 +87,14 @@ It derives from ``phlex::source`` and is registered with
    private:
      std::vector<Track> read_tracks(std::size_t event) const;
      std::string file_;
-     phlex::experimental::identifier stage_;
+     phlex::identifier stage_;
    };
 
    PHLEX_REGISTER_SOURCE(s, config)
    {
      s.add_source<tracks_source>(config.get<std::string>("module_label"),
                                  config.get<std::string>("file"),
-                                 config.get<phlex::experimental::identifier>("stage"));
+                                 config.get<phlex::identifier>("stage"));
    }
 
 The arguments after the name in ``add_source<T>(name, args...)`` are

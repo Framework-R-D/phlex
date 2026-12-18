@@ -90,7 +90,7 @@ namespace {
     }
 
   private:
-    experimental::identifier stage_;
+    identifier stage_;
   };
 
   class current_stage_source : public phlex::source {
@@ -99,7 +99,7 @@ namespace {
     {
       experimental::product_specification spec{
         "vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
-      CHECK(selector.match(spec, "job"_id, "CURRENT"_id));
+      CHECK(selector.match(spec, "job", "CURRENT"));
       return {{.provider_function = give_me_vertices_erased,
                .max_concurrency = concurrency::unlimited,
                .spec = std::move(spec),
@@ -114,7 +114,7 @@ namespace {
     {
       experimental::product_specification spec{
         "vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
-      if (!selector.match(spec, "spill"_id, "previous_process"_id)) {
+      if (!selector.match(spec, "spill", "previous_process")) {
         return {};
       }
       return {{.provider_function = give_me_vertices_erased,
@@ -134,7 +134,7 @@ namespace {
     {
       experimental::product_specification spec{
         "vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
-      if (selector.creator && selector.match(spec, "spill"_id, "previous_process"_id)) {
+      if (selector.creator && selector.match(spec, "spill", "previous_process")) {
         return {{.provider_function = give_me_vertices_erased,
                  .max_concurrency = concurrency::unlimited,
                  .spec = std::move(spec),
@@ -151,7 +151,7 @@ namespace {
     {
       experimental::product_specification spec{
         "vertices_maker", "happy_vertices", experimental::make_type_id<vertex_collection>()};
-      if (!selector.creator && selector.match(spec, "spill"_id, "previous_process"_id)) {
+      if (!selector.creator && selector.match(spec, "spill", "previous_process")) {
         return {{.provider_function = give_me_vertices_erased,
                  .max_concurrency = concurrency::unlimited,
                  .spec = std::move(spec),
@@ -203,9 +203,9 @@ namespace {
   unsigned pass_on(vertex_collection const& vertices) { return vertices.data; }
 
   struct recorded_store {
-    experimental::node_name creator;
-    experimental::identifier stage;
-    experimental::identifier layer;
+    node_name creator;
+    identifier stage;
+    identifier layer;
     std::vector<experimental::product_specification> specs;
   };
 
@@ -348,7 +348,7 @@ TEST_CASE("Provider nodes preserve the supplied execution name and advertised pr
                                .layer = "spill",
                                .stage = "previous_process"};
 
-  experimental::node_name const exec_name{"implicit_provider_0"};
+  node_name const exec_name{"implicit_provider_0"};
   detail::provider_node const node{graph, exec_name, bundle};
   CHECK(node.name() == exec_name);
   CHECK(node.output_product() == spec);
@@ -380,10 +380,8 @@ TEST_CASE("Explicit providers")
      "verify_named_stage",
      [](handle<vertex_collection> h) { CHECK(h.stage() == "test"); },
      concurrency::unlimited)
-    .input_family(product_selector{.creator = "vertices_maker",
-                                   .layer = "spill",
-                                   .suffix = "happy_vertices",
-                                   .stage = "test"_id});
+    .input_family(product_selector{
+      .creator = "vertices_maker", .layer = "spill", .suffix = "happy_vertices", .stage = "test"});
   g.execute();
 
   CHECK(g.execution_count("passer") == num_spills);
@@ -408,7 +406,7 @@ TEST_CASE("Specifying current stage does not match a provider from another stage
     .input_family(product_selector{.creator = "vertices_maker",
                                    .layer = "job",
                                    .suffix = "happy_vertices",
-                                   .stage = phlex::experimental::identifier{stage_name}});
+                                   .stage = identifier{stage_name}});
 
   CHECK_THROWS_WITH(g.execute(),
                     ContainsSubstring("No provider found for the following required products:"));
@@ -530,7 +528,7 @@ TEST_CASE("An implicit source resolves CURRENT in the graph stage")
   g.add_driver(gen);
   g.add_source<vertices_source>("source", "this_process");
   g.observe("observer", [](handle<vertex_collection> h) { CHECK(h.stage() == "this_process"); })
-    .input_family({.creator = "vertices_maker", .layer = "spill", .stage = "CURRENT"_id});
+    .input_family({.creator = "vertices_maker", .layer = "spill", .stage = "CURRENT"});
   g.execute();
   CHECK(g.execution_count("observer") == 1);
 }
@@ -759,8 +757,8 @@ TEST_CASE("Implicit providers for same-creator products with distinct suffixes p
     INFO("Product specification: " << spec.to_string());
     CHECK(store.creator.to_string() == "vertices_maker");
     CHECK(store.creator == spec.creator());
-    CHECK(store.stage == "previous_process"_id);
-    CHECK(store.layer == "spill"_id);
+    CHECK(store.stage == "previous_process");
+    CHECK(store.layer == "spill");
     seen_products.insert(spec.to_string());
   }
   CHECK(seen_products ==
@@ -803,8 +801,8 @@ TEST_CASE("Implicit providers for same-creator products with distinct types and 
     CHECK(spec.suffix().text().empty());
     CHECK(store.creator.to_string() == "vertices_maker");
     CHECK(store.creator == spec.creator());
-    CHECK(store.stage == "previous_process"_id);
-    CHECK(store.layer == "spill"_id);
+    CHECK(store.stage == "previous_process");
+    CHECK(store.layer == "spill");
   }
   CHECK(saw_vertices);
   CHECK(saw_count);
@@ -933,8 +931,8 @@ TEST_CASE("Providers for same-creator products with distinct non-aggregate C++ t
     CHECK(spec.suffix().text().empty());
     CHECK(store.creator.to_string() == "vertices_maker");
     CHECK(store.creator == spec.creator());
-    CHECK(store.stage == "previous_process"_id);
-    CHECK(store.layer == "spill"_id);
+    CHECK(store.stage == "previous_process");
+    CHECK(store.layer == "spill");
   }
   CHECK(saw_tracks);
   CHECK(saw_clusters);

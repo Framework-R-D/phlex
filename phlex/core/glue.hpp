@@ -46,7 +46,7 @@ namespace phlex::detail {
   class glue {
   public:
     glue(tbb::flow::graph& g,
-         phlex::experimental::identifier const& stage,
+         identifier const& stage,
          node_catalog& nodes,
          std::shared_ptr<T> bound_obj,
          std::vector<std::string>& errors,
@@ -204,7 +204,7 @@ namespace phlex::detail {
     // Non-owning references to framework-owned resources; glue<T> is a short-lived builder.
     // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members)
     tbb::flow::graph& graph_;
-    phlex::experimental::identifier const& stage_;
+    identifier const& stage_;
     node_catalog& nodes_;
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
     std::shared_ptr<T> bound_obj_;

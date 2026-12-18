@@ -11,6 +11,8 @@
 #include <vector>
 
 namespace {
+  using namespace phlex::literals;
+
   phlex::product_selectors const& for_output_only()
   {
     static phlex::product_selector const output_dummy = phlex::product_selector{

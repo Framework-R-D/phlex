@@ -11,7 +11,7 @@
 #include <vector>
 
 namespace phlex::detail {
-  predicate::predicate(phlex::experimental::node_name name,
+  predicate::predicate(node_name name,
                        std::vector<std::string> predicates,
                        product_selectors input_products,
                        tbb::flow::graph& graph) :

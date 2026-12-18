@@ -23,6 +23,7 @@
 
 using namespace oneapi;
 using namespace phlex::detail;
+using namespace phlex::literals;
 using phlex::experimental::product_store;
 
 namespace {
@@ -33,7 +34,7 @@ namespace {
 
   auto make_run_with_product(int run_number, int value)
   {
-    static auto const dummy_creator_name = phlex::experimental::node_name{"test_algorithm"};
+    static auto const dummy_creator_name = phlex::node_name{"test_algorithm"};
     static auto const dummy_stage_name = "test_stage"_id;
     auto index = make_run_index(run_number);
     auto store = std::make_shared<product_store>(

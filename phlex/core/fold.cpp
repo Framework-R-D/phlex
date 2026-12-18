@@ -11,7 +11,7 @@
 #include <vector>
 
 namespace phlex::detail {
-  fold::fold(phlex::experimental::node_name name,
+  fold::fold(node_name name,
              std::vector<std::string> predicates,
              product_selectors input_products,
              tbb::flow::graph& graph,

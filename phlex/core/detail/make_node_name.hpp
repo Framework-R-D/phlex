@@ -10,13 +10,11 @@
 
 namespace phlex {
   class configuration;
+  class node_name;
 }
 
-namespace phlex::experimental {
-  class node_name;
-  namespace internal {
-    PHLEX_EXPORT_CORE node_name make_node_name(configuration const* config, std::string_view name);
-  }
+namespace phlex::experimental::internal {
+  PHLEX_EXPORT_CORE node_name make_node_name(configuration const* config, std::string_view name);
 }
 
 #endif // PHLEX_CORE_DETAIL_MAKE_NODE_NAME_HPP

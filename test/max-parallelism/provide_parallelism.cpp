@@ -21,8 +21,8 @@ namespace {
     {
       using namespace phlex::experimental;
       phlex::provider_bundles bundles;
-      identifier const layer{"job"};
-      identifier const stage{"stage0"};
+      phlex::identifier const layer{"job"};
+      phlex::identifier const stage{"stage0"};
       product_specification spec{"input", "max_parallelism", make_type_id<std::size_t>()};
 
       using phlex::detail::max_allowed_parallelism;

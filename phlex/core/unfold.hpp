@@ -26,8 +26,8 @@ namespace phlex::detail {
   class PHLEX_EXPORT_CORE generator {
   public:
     explicit generator(phlex::experimental::product_store_const_ptr const& parent,
-                       gsl::not_null<phlex::experimental::node_name const*> node_name,
-                       gsl::not_null<phlex::experimental::identifier const*> stage,
+                       gsl::not_null<node_name const*> node_name,
+                       gsl::not_null<identifier const*> stage,
                        std::string const& child_layer_name);
 
     std::size_t child_layer_hash() const { return child_layer_hash_; }
@@ -37,8 +37,8 @@ namespace phlex::detail {
   private:
     phlex::experimental::product_store_ptr parent_;
     // References unfold data members, which outlive this short-lived object.
-    gsl::not_null<phlex::experimental::node_name const*> node_name_;
-    gsl::not_null<phlex::experimental::identifier const*> stage_;
+    gsl::not_null<node_name const*> node_name_;
+    gsl::not_null<identifier const*> stage_;
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
     std::string const& child_layer_name_;
     std::size_t child_layer_hash_;
@@ -47,17 +47,14 @@ namespace phlex::detail {
 
   class PHLEX_EXPORT_CORE unfold : public consumer, public producer {
   public:
-    unfold(phlex::experimental::node_name const& name,
+    unfold(node_name const& name,
            std::vector<std::string> predicates,
            product_selectors input_products,
            tbb::flow::graph& graph,
            std::string child_layer);
     ~unfold() override;
 
-    phlex::experimental::node_name const& name() const noexcept override
-    {
-      return consumer::name();
-    }
+    node_name const& name() const noexcept override { return consumer::name(); }
 
     virtual tbb::flow::sender<index_message>& output_index_port() = 0;
     virtual tbb::flow::sender<unfold_flush>& flush_sender() = 0;

@@ -29,9 +29,9 @@ namespace phlex {
     /// Creator, suffix and type of the product.
     experimental::product_specification spec;
     /// Data layer of the product.
-    experimental::identifier layer;
+    identifier layer;
     /// Stage of the product; must be a real stage name, not @c "CURRENT".
-    experimental::identifier stage;
+    identifier stage;
   };
 
   using provider_bundles = std::vector<provider_bundle>;

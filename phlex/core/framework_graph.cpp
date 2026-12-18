@@ -62,7 +62,6 @@ namespace phlex::detail {
       index_router::unfold_data result;
       result.reserve(unfolds.size());
 
-      using phlex::experimental::identifier;
       for (auto const& [name, n] : unfolds) {
         index_router::unfold_layer_spec spec{
           .name = name,

@@ -5,6 +5,7 @@
 
 #include <vector>
 
+using phlex::identifier;
 using namespace phlex::experimental;
 
 TEST_CASE("Layer path tests", "[layer_path]")

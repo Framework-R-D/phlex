@@ -21,8 +21,9 @@
 #include <unordered_set>
 #include <utility>
 
+using phlex::identifier;
 using namespace phlex::experimental;
-using namespace phlex::experimental::literals;
+using namespace phlex::literals;
 using namespace std::string_view_literals;
 
 TEST_CASE("Identifier rejects punctuation", "[identifier]")

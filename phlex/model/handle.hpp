@@ -64,7 +64,7 @@ namespace phlex {
     explicit handle(gsl::not_null<const_pointer> const product,
                     gsl::not_null<data_cell_index const*> const index,
                     gsl::not_null<experimental::product_specification const*> const spec,
-                    gsl::not_null<experimental::identifier const*> const stage) :
+                    gsl::not_null<identifier const*> const stage) :
       product_{product}, index_{index}, stage_{stage}, spec_{spec}
     {
     }
@@ -116,7 +116,7 @@ namespace phlex {
   private:
     gsl::not_null<const_pointer> product_;
     gsl::not_null<class data_cell_index const*> index_;
-    gsl::not_null<experimental::identifier const*> stage_;
+    gsl::not_null<identifier const*> stage_;
     gsl::not_null<experimental::product_specification const*> spec_;
   };
 
@@ -125,7 +125,7 @@ namespace phlex {
   handle(gsl::not_null<T const*>,
          gsl::not_null<data_cell_index const*>,
          gsl::not_null<experimental::product_specification const*>,
-         gsl::not_null<experimental::identifier const*>) -> handle<T>;
+         gsl::not_null<identifier const*>) -> handle<T>;
 }
 
 #endif // PHLEX_MODEL_HANDLE_HPP

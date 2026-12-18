@@ -38,13 +38,14 @@
 #include <utility>
 #include <vector>
 
+using namespace phlex::literals;
 using namespace std::string_literals;
 
 namespace phlex::detail {
   namespace {
     provider_node* find_matching_provider(provider_nodes& providers,
                                           product_selector const& input_product,
-                                          phlex::experimental::identifier const& stage)
+                                          identifier const& stage)
     {
       auto query = input_product;
       if (query.stage == "CURRENT"_idq) {
@@ -160,7 +161,7 @@ namespace phlex::detail {
     std::pair<index_router::provider_input_ports_t, index_router::head_ports_t>
     edges_from_explicit_providers(index_router::head_ports_t const& head_ports,
                                   provider_nodes& explicit_providers,
-                                  phlex::experimental::identifier const& stage)
+                                  identifier const& stage)
     {
       assert(!head_ports.empty());
 
@@ -239,7 +240,7 @@ namespace phlex::detail {
                                   provider_nodes& providers,
                                   source_map const& sources,
                                   tbb::flow::graph& g,
-                                  experimental::identifier const& stage)
+                                  identifier const& stage)
     {
       index_router::provider_input_ports_t provider_input_ports;
       index_router::head_ports_t unconsumed_head_ports;
@@ -281,8 +282,8 @@ namespace phlex::detail {
             provider_name = fmt::format("implicit_provider_{}", next_provider_id++);
           }
           auto const max_concurrency = bundle.max_concurrency.value;
-          auto node = std::make_unique<provider_node>(
-            g, experimental::node_name{provider_name}, std::move(bundle));
+          auto node =
+            std::make_unique<provider_node>(g, phlex::node_name{provider_name}, std::move(bundle));
           auto it =
             provider_input_ports.try_emplace(provider_name, input_product, node->input_port())
               .first;
@@ -303,7 +304,7 @@ namespace phlex::detail {
       producer_catalog const& producers,
       std::map<std::string, filter>& filters,
       std::span<consumer* const> consumers,
-      phlex::experimental::identifier const& stage)
+      identifier const& stage)
     {
       index_router::head_ports_t result;
       for (auto* node : consumers) {
@@ -401,7 +402,7 @@ namespace phlex::detail {
   make_computational_edges(node_catalog& nodes,
                            std::map<std::string, filter>& filters,
                            tbb::flow::graph& g,
-                           phlex::experimental::identifier const& stage)
+                           identifier const& stage)
   {
     auto const producers = nodes.producers();
     auto const consumers = nodes.consumers();

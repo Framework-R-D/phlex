@@ -222,7 +222,7 @@ namespace phlex::detail {
     explicit framework_graph(driver_mode mode, std::string stage, int max_parallelism);
 
     resource_usage graph_resource_usage_;
-    phlex::experimental::identifier stage_;
+    identifier stage_;
     max_allowed_parallelism parallelism_limit_;
     fixed_hierarchy fixed_hierarchy_;
     // The graph_ object uses the filters_, nodes_, resources_, and hierarchy_ objects implicitly.

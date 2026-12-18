@@ -13,7 +13,7 @@ namespace phlex::detail {
   public:
     virtual ~producer() = default;
 
-    virtual phlex::experimental::node_name const& name() const noexcept = 0;
+    virtual node_name const& name() const noexcept = 0;
     virtual tbb::flow::sender<message>& output_port() = 0;
     virtual phlex::experimental::product_specifications const& output() const = 0;
   };

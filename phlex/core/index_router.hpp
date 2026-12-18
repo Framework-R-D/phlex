@@ -73,8 +73,8 @@ namespace phlex::detail {
     // This metadata lets the router discover generated paths before any runtime indices arrive.
     struct unfold_layer_spec {
       std::string name;
-      std::vector<phlex::experimental::identifier> input_layers;
-      phlex::experimental::identifier output_layer;
+      std::vector<identifier> input_layers;
+      identifier output_layer;
     };
 
     explicit index_router(tbb::flow::graph& g);
@@ -143,8 +143,7 @@ namespace phlex::detail {
     // Routing to provider nodes
     // The following maps are used to route data-cell indices to provider nodes.
     // The first map is from layer name to the corresponding index-set node.
-    tbb::concurrent_unordered_map<phlex::experimental::identifier, internal::index_set_node_ptr>
-      index_set_nodes_;
+    tbb::concurrent_unordered_map<identifier, internal::index_set_node_ptr> index_set_nodes_;
     // Unresolved provider layers do not match a concrete layer path.
     internal::index_set_node_ptr unresolved_index_set_node_;
     // The second map is a cache from a layer hash to an index-set node, to avoid

@@ -6,7 +6,6 @@
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
-#include "phlex/model/identifier.hpp"
 #include "phlex/module.hpp"
 #include "phlex/source.hpp"
 
@@ -30,8 +29,7 @@ PHLEX_REGISTER_PROVIDERS(graph, config)
 {
   auto const creator = config.get<std::string>("creator");
   graph.provide("cell_numbers", number_of, concurrency::unlimited)
-    .output_product(
-      creator, experimental::identifier("numbers"), experimental::identifier("event"));
+    .output_product(creator, "numbers", "event");
 }
 
 PHLEX_REGISTER_ALGORITHMS(m, config)

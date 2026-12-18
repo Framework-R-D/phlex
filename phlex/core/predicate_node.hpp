@@ -53,7 +53,7 @@ namespace phlex::detail {
   public:
     static constexpr auto number_output_products = 0ull;
 
-    predicate_node(phlex::experimental::node_name algo_name,
+    predicate_node(node_name algo_name,
                    std::size_t concurrency,
                    std::vector<std::string> predicates,
                    tbb::flow::graph& g,

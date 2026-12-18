@@ -57,8 +57,8 @@ namespace phlex::detail {
   public:
     static constexpr auto number_output_products = num_outputs;
 
-    transform_node(phlex::experimental::node_name algo_name,
-                   phlex::experimental::identifier stage,
+    transform_node(node_name algo_name,
+                   identifier stage,
                    std::size_t concurrency,
                    std::vector<std::string> predicates,
                    tbb::flow::graph& g,

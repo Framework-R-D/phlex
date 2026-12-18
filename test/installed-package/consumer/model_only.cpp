@@ -1,6 +1,6 @@
-#include "phlex/model/identifier.hpp"
-#include "phlex/model/node_name.hpp"
+#include "phlex/identifier.hpp"
 #include "phlex/model/product_store.hpp"
+#include "phlex/node_name.hpp"
 
 #include <gsl/pointers>
 
@@ -10,8 +10,8 @@
 
 int main()
 {
-  phlex::experimental::node_name const creator{"producer"};
-  phlex::experimental::identifier const stage{"inspection"};
+  phlex::node_name const creator{"producer"};
+  phlex::identifier const stage{"inspection"};
   auto const store = phlex::experimental::product_store::base(gsl::make_not_null(&creator),
                                                               gsl::make_not_null(&stage));
 

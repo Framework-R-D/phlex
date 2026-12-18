@@ -77,8 +77,8 @@ namespace phlex::detail {
     using node_t = builder::node_t;
 
   public:
-    fold_node(phlex::experimental::node_name algo_name,
-              phlex::experimental::identifier const& stage,
+    fold_node(node_name algo_name,
+              identifier const& stage,
               std::size_t concurrency,
               std::vector<std::string> predicates,
               tbb::flow::graph& g,
