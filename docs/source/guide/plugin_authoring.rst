@@ -2,10 +2,13 @@ Plugin authoring
 ================
 
 Phlex loads C++ plugins at runtime.
-Phlex has four plugin roles.
-Algorithm plugins register nodes through the module role.
-Explicit providers and implicit sources use the source role.
-Resource plugins register job resources, and drivers supply data-cell indices.
+Phlex has four plugin roles:
+
+* Algorithms are registered in plugins through the module role
+* Explicit providers and implicit sources use the source role
+* Resource plugins register job resources
+* Drivers supply data-cell indices
+
 Plugins may implement more than one role.
 
 Headers to include
