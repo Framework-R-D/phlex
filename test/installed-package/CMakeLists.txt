@@ -67,3 +67,16 @@ set_tests_properties(
   installed_package_roles
   PROPERTIES RUN_SERIAL TRUE TIMEOUT 600 LABELS "DEFAULT;RELEASE;INSTALLED_PACKAGE"
 )
+
+add_test(
+  NAME installed_header_inventory
+  COMMAND
+    ${CMAKE_COMMAND} "-DPHLEX_SOURCE_ROOT=${PROJECT_SOURCE_DIR}"
+    "-DPHLEX_WORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/header-inventory-fixture"
+    "-DPHLEX_HEADER_CHECKER=${CMAKE_CURRENT_SOURCE_DIR}/check-installed-headers.cmake" -P
+    "${CMAKE_CURRENT_SOURCE_DIR}/header-inventory-fixture.cmake"
+)
+set_tests_properties(
+  installed_header_inventory
+  PROPERTIES RUN_SERIAL TRUE TIMEOUT 90 LABELS "DEFAULT;RELEASE;INSTALLED_PACKAGE"
+)
