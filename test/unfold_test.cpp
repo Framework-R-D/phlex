@@ -239,8 +239,8 @@ TEST_CASE("Multi-layer transform with one input from an unfold", "[graph]")
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
 
-  g.provide(provide_max_number, concurrency::unlimited)
-    .output_product("input", "max_number", "event");
+  auto const provider = g.provide(provide_max_number, concurrency::unlimited)
+                          .output_product("input", "max_number", "event");
 
   g.unfold<iota>("iota", &iota::predicate, &iota::unfold, concurrency::unlimited, "subevent")
     .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "max_number"})
@@ -258,6 +258,7 @@ TEST_CASE("Multi-layer transform with one input from an unfold", "[graph]")
 
   // event 0: max_number=10, new_number in [0,9]  -> 10 executions
   // event 1: max_number=20, new_number in [0,19] -> 20 executions
+  CHECK(provider.execution_count() == index_limit);
   CHECK(g.execution_count("iota") == index_limit);
   CHECK(g.execution_count("add_max_and_new") == 30u);
 }

@@ -115,10 +115,10 @@ TEST_CASE("Querying products in different ways", "[graph]")
   // Register providers
   g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "job");
   g.provide(provide_idx, concurrency::unlimited).output_product("input", "evt_number", "event");
-  g.provide(provide_temperature, concurrency::unlimited)
-    .output_product("input", "temperature", "event");
-  g.provide(provide_temperature, concurrency::unlimited)
-    .output_product("thermometer", "temperature", "event");
+  auto const input_temperature = g.provide(provide_temperature, concurrency::unlimited)
+                                   .output_product("input", "temperature", "event");
+  auto const thermometer = g.provide(provide_temperature, concurrency::unlimited)
+                             .output_product("thermometer", "temperature", "event");
   g.provide(provide_name, concurrency::unlimited).output_product("give_name", "name", "event");
 
   // Duplicate with transform
@@ -184,6 +184,8 @@ TEST_CASE("Querying products in different ways", "[graph]")
       .input_family(product_selector{.creator = "input"})
       .output_product_suffixes("event_temp");
     g.execute();
+    CHECK(input_temperature.execution_count() == num_events);
+    CHECK(thermometer.execution_count() == 0);
     CHECK(g.execution_count("temperature_by_creator_without_layer") == num_events);
   }
 
@@ -208,6 +210,7 @@ TEST_CASE("Querying products in different ways", "[graph]")
       .input_family(product_selector{.creator = "input", .suffix = "temperature"})
       .experimental_when("even_event_temperature");
     g.execute();
+    CHECK(input_temperature.execution_count() == num_events);
     CHECK(g.execution_count("even_event_temperature") == num_events);
     CHECK(g.execution_count("observe_even_event_temperature") == 13);
   }

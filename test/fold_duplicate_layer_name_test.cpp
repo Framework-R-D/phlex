@@ -200,10 +200,11 @@ TEST_CASE("Fold duplicate event paths with empty unfolds", "[graph][issue955]")
        "run_events", &split::predicate, &split::unfold, concurrency::unlimited, "event")
       .input_family(product_selector{.creator = "input", .layer = "run", .suffix = "run_count"})
       .output_product_suffixes("nested_seed");
-    g.provide(
-       [](data_cell_index const& index) { return static_cast<unsigned int>(index.number() + 1); },
-       concurrency::unlimited)
-      .output_product("input", "number", "event");
+    auto const event_provider =
+      g.provide(
+         [](data_cell_index const& index) { return static_cast<unsigned int>(index.number() + 1); },
+         concurrency::unlimited)
+        .output_product("input", "number", "event");
     g.fold("job_add", add, concurrency::unlimited, "job", 0u)
       .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "number"})
       .output_product_suffixes("sum");
@@ -214,6 +215,7 @@ TEST_CASE("Fold duplicate event paths with empty unfolds", "[graph][issue955]")
 
     CHECK(g.execution_count("top_events") == 1);
     CHECK(g.execution_count("run_events") == 2);
+    CHECK(event_provider.execution_count() == top_count + (2 * run_count));
     CHECK(g.execution_count("job_add") == top_count + (2 * run_count));
     CHECK(g.execution_count("collect_sum") == 1);
     return sums;

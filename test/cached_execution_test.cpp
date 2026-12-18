@@ -64,9 +64,12 @@ TEST_CASE("Cached function calls", "[data model]")
   g.add_driver(gen);
 
   // Register providers
-  g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "run");
-  g.provide(provide_another, concurrency::unlimited).output_product("input", "another", "subrun");
-  g.provide(provide_still, concurrency::unlimited).output_product("input", "still", "event");
+  auto const number_provider =
+    g.provide(provide_number, concurrency::unlimited).output_product("input", "number", "run");
+  auto const another_provider =
+    g.provide(provide_another, concurrency::unlimited).output_product("input", "another", "subrun");
+  auto const still_provider =
+    g.provide(provide_still, concurrency::unlimited).output_product("input", "still", "event");
 
   g.transform("A1", call_one, concurrency::unlimited)
     .input_family(product_selector{.creator = "input", .layer = "run", .suffix = "number"})
@@ -94,12 +97,15 @@ TEST_CASE("Cached function calls", "[data model]")
 
   g.execute();
 
+  CHECK(number_provider.execution_count() == n_runs);
   CHECK(g.execution_count("A1") == n_runs);
   CHECK(g.execution_count("A2") == n_runs);
   CHECK(g.execution_count("A3") == n_runs);
 
+  CHECK(another_provider.execution_count() == std::size_t{n_runs} * n_subruns);
   CHECK(g.execution_count("B1") == std::size_t{n_runs} * n_subruns);
   CHECK(g.execution_count("B2") == std::size_t{n_runs} * n_subruns);
 
+  CHECK(still_provider.execution_count() == std::size_t{n_runs} * n_subruns * n_events);
   CHECK(g.execution_count("C") == std::size_t{n_runs} * n_subruns * n_events);
 }
