@@ -56,6 +56,7 @@ namespace phlex::detail {
     struct named_input_port {
       product_selector input_product;
       tbb::flow::receiver<message>* port{};
+      std::size_t ordinal{};
     };
     using named_input_ports_t = std::vector<named_input_port>;
 

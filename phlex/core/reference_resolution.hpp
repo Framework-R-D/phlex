@@ -37,6 +37,7 @@
 #include <cstddef>
 #include <memory>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -51,6 +52,9 @@ namespace phlex {
     requires experimental::is_association<Assoc>::value
   struct resolve_selector {
     using association_type = Assoc;
+    using view_type = experimental::resolved_association<typename Assoc::left_type,
+                                                         typename Assoc::right_type,
+                                                         typename Assoc::data_type>;
     static constexpr std::size_t number_ports = 3;
 
     product_selector association;
@@ -58,11 +62,28 @@ namespace phlex {
     product_selector right_target;
   };
 
+  template <typename Assoc, experimental::association_side Side>
+    requires experimental::is_association<Assoc>::value
+  struct resolve_side_selector {
+    using association_type = Assoc;
+    using view_type = experimental::resolved_association_side<typename Assoc::left_type,
+                                                              typename Assoc::right_type,
+                                                              Side,
+                                                              typename Assoc::data_type>;
+    static constexpr std::size_t number_ports = 2;
+    static constexpr auto side = Side;
+
+    product_selector association;
+    product_selector target;
+  };
+
   namespace detail::internal {
     template <typename T>
     struct is_resolve_selector_impl : std::false_type {};
     template <typename Assoc>
     struct is_resolve_selector_impl<resolve_selector<Assoc>> : std::true_type {};
+    template <typename Assoc, experimental::association_side Side>
+    struct is_resolve_selector_impl<resolve_side_selector<Assoc, Side>> : std::true_type {};
 
     template <typename T>
     struct is_resolved_association_param :
@@ -87,11 +108,24 @@ namespace phlex {
     return {std::move(association), std::move(left_target), std::move(right_target)};
   }
 
+  template <typename Assoc, experimental::association_side Side>
+    requires experimental::is_association<Assoc>::value
+  resolve_side_selector<Assoc, Side> resolve(product_selector association, product_selector target)
+  {
+    association.type = experimental::make_type_id<Assoc>();
+    return {std::move(association), std::move(target)};
+  }
+
   namespace detail {
     // Number of input ports occupied by one algorithm parameter.
     template <typename Param>
-    constexpr std::size_t ports_for =
-      internal::is_resolved_association_param<Param>::value ? 3ull : 1ull;
+    constexpr std::size_t ports_for = [] {
+      if constexpr (internal::is_resolved_association_param<Param>::value) {
+        return std::remove_cvref_t<Param>::number_ports;
+      } else {
+        return std::size_t{1};
+      }
+    }();
 
     template <typename Params>
     struct port_layout;
@@ -119,14 +153,24 @@ namespace phlex {
     {
       if constexpr (is_resolve_selector<Spec>) {
         auto association = std::forward<Spec>(spec).association;
-        auto left = std::forward<Spec>(spec).left_target;
-        auto right = std::forward<Spec>(spec).right_target;
-        using assoc_t = typename std::remove_cvref_t<Spec>::association_type;
+        using spec_t = std::remove_cvref_t<Spec>;
+        using assoc_t = typename spec_t::association_type;
         association.type = experimental::make_type_id<assoc_t>();
-        association.reference_input = left.reference_input = right.reference_input = true;
+        association.reference_input = true;
+        auto const ordinal = ports.size();
         ports.push_back(std::move(association));
-        ports.push_back(std::move(left));
-        ports.push_back(std::move(right));
+        auto append_target = [&ports, ordinal](product_selector target, std::string_view side) {
+          target.reference_input = true;
+          target.reference_target = reference_target_port{ordinal, side};
+          ports.push_back(std::move(target));
+        };
+        if constexpr (spec_t::number_ports == 2) {
+          append_target(std::forward<Spec>(spec).target,
+                        spec_t::side == experimental::association_side::left ? "left" : "right");
+        } else {
+          append_target(std::forward<Spec>(spec).left_target, "left");
+          append_target(std::forward<Spec>(spec).right_target, "right");
+        }
       } else {
         ports.push_back(std::forward<Spec>(spec));
       }
@@ -267,15 +311,59 @@ namespace phlex {
       return std::addressof(store.get_product<T>(target.spec));
     }
 
-    // Retrieves an association product from its port and resolves every row against the two
-    // target ports that follow it.
+    inline void validate_resolution_scope(std::span<resolution_target const> targets,
+                                          product_selector const& association_query)
+    {
+      for (std::size_t i = 0; i < targets.size(); ++i) {
+        for (std::size_t j = i + 1; j < targets.size(); ++j) {
+          auto const& a = targets[i];
+          auto const& b = targets[j];
+          if (a.msg->store != b.msg->store and
+              experimental::cell_coordinate{*a.msg->store->index()} ==
+                experimental::cell_coordinate{*b.msg->store->index()} and
+              a.msg->store->stage() == b.msg->store->stage() and
+              a.spec->creator() == b.spec->creator() and a.spec->suffix() == b.spec->suffix()) {
+            throw std::runtime_error(
+              fmt::format("Multiple stores share the reference locator {} in cell {} (stage {}).",
+                          a.spec->to_string(),
+                          a.msg->store->index()->to_string(),
+                          a.msg->store->stage()));
+          }
+        }
+      }
+
+      auto const& association_cell = *targets.front().msg->store->index();
+      for (auto const& target : targets.subspan(1)) {
+        auto const& target_cell = *target.msg->store->index();
+        if (not experimental::cell_coordinate{target_cell}.is_ancestor_or_self_of(
+              association_cell)) {
+          throw std::runtime_error(fmt::format(
+            "Association {} requires same-cell or ancestor-cell targets; received cell {}.",
+            association_query,
+            target_cell.to_string()));
+        }
+      }
+    }
+
+    template <typename Row>
+    void require_bound(Row const& row, product_selector const& association_query)
+    {
+      if (row.left.is_local() or row.right.is_local()) {
+        throw std::runtime_error(
+          fmt::format("Association {} contains unbound local references; it was not "
+                      "finalized by the framework before being consumed.",
+                      association_query));
+      }
+    }
+
     template <typename Assoc, std::size_t Offset>
     struct association_retriever {
       using left_t = Assoc::left_type;
       using right_t = Assoc::right_type;
-      using view_t = experimental::resolved_association<left_t, right_t, typename Assoc::data_type>;
+      using selector_type = resolve_selector<Assoc>;
+      using view_t = selector_type::view_type;
 
-      resolve_selector<Assoc> selector;
+      selector_type selector;
 
       template <typename Messages>
       view_t retrieve(Messages const& messages) const
@@ -290,44 +378,12 @@ namespace phlex {
                                      unique_reference_match(selector.left_target, left_msg)};
         resolution_target const right{&right_msg,
                                       unique_reference_match(selector.right_target, right_msg)};
-
         std::array<resolution_target, 3> const targets{{{&assoc_msg, assoc_spec}, left, right}};
-        for (std::size_t i = 0; i < targets.size(); ++i) {
-          for (std::size_t j = i + 1; j < targets.size(); ++j) {
-            auto const& a = targets[i];
-            auto const& b = targets[j];
-            if (a.msg->store != b.msg->store and
-                experimental::cell_coordinate{*a.msg->store->index()} ==
-                  experimental::cell_coordinate{*b.msg->store->index()} and
-                a.msg->store->stage() == b.msg->store->stage() and
-                a.spec->creator() == b.spec->creator() and a.spec->suffix() == b.spec->suffix()) {
-              throw std::runtime_error(
-                fmt::format("Multiple stores share the reference locator {} in cell {} (stage {}).",
-                            a.spec->to_string(),
-                            a.msg->store->index()->to_string(),
-                            a.msg->store->stage()));
-            }
-          }
-        }
-
-        for (auto const* target : {&left_msg, &right_msg}) {
-          if (not experimental::cell_coordinate{*target->store->index()}.is_ancestor_or_self_of(
-                *assoc_msg.store->index())) {
-            throw std::runtime_error(fmt::format(
-              "Association {} requires same-cell or ancestor-cell targets; received cell {}.",
-              selector.association,
-              target->store->index()->to_string()));
-          }
-        }
+        validate_resolution_scope(targets, selector.association);
 
         view_t view{gsl::make_not_null(&assoc)};
         for (auto const& row : assoc.rows()) {
-          if (row.left.is_local() or row.right.is_local()) {
-            throw std::runtime_error(
-              fmt::format("Association {} contains unbound local references; it was not "
-                          "finalized by the framework before being consumed.",
-                          selector.association));
-          }
+          require_bound(row, selector.association);
           auto const& lt = row.left.token();
           auto const& rt = row.right.token();
           view.add({.left_token = lt,
@@ -336,6 +392,42 @@ namespace phlex {
                       resolve_token<left_t>(lt, left, "left", selector.association)),
                     .right = gsl::make_not_null(
                       resolve_token<right_t>(rt, right, "right", selector.association)),
+                    .data = gsl::make_not_null(std::addressof(row.data))});
+        }
+        return view;
+      }
+    };
+
+    template <typename Assoc, std::size_t Offset, experimental::association_side Side>
+    struct association_side_retriever {
+      using selector_type = resolve_side_selector<Assoc, Side>;
+      using view_t = selector_type::view_type;
+
+      selector_type selector;
+
+      template <typename Messages>
+      view_t retrieve(Messages const& messages) const
+      {
+        auto const& assoc_msg = message_at<Offset>(messages);
+        auto const* assoc_spec = unique_reference_match(selector.association, assoc_msg);
+        auto const& assoc = assoc_msg.store->template get_product<Assoc>(assoc_spec);
+        auto const& target_msg = message_at<Offset + 1>(messages);
+        resolution_target const target{&target_msg,
+                                       unique_reference_match(selector.target, target_msg)};
+        std::array<resolution_target, 2> const targets{{{&assoc_msg, assoc_spec}, target}};
+        validate_resolution_scope(targets, selector.association);
+
+        constexpr bool is_left = Side == experimental::association_side::left;
+        view_t view{gsl::make_not_null(&assoc)};
+        for (auto const& row : assoc.rows()) {
+          require_bound(row, selector.association);
+          auto const& left = row.left.token();
+          auto const& right = row.right.token();
+          auto const* element = resolve_token<typename view_t::target_type>(
+            is_left ? left : right, target, is_left ? "left" : "right", selector.association);
+          view.add({.left_token = left,
+                    .right_token = right,
+                    .target = gsl::make_not_null(element),
                     .data = gsl::make_not_null(std::addressof(row.data))});
         }
         return view;

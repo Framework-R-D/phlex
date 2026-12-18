@@ -39,6 +39,7 @@ namespace phlex::detail {
   namespace {
     using message_edge = std::pair<tbb::flow::sender<message>*, tbb::flow::receiver<message>*>;
     using message_edges = std::unordered_set<message_edge, boost::hash<message_edge>>;
+    using implicit_input_sources = std::map<std::pair<std::string, std::size_t>, source*>;
 
     void connect_once(message_edges& edges,
                       tbb::flow::sender<message>& sender,
@@ -82,23 +83,23 @@ namespace phlex::detail {
       }
     }
 
-    provider_bundles find_matching_implicit_providers(source_map const& sources,
-                                                      product_selector const& input_product)
+    std::vector<std::pair<provider_bundle, source*>> find_matching_implicit_providers(
+      source_map const& sources, product_selector const& input_product)
     {
-      provider_bundles result;
+      std::vector<std::pair<provider_bundle, source*>> result;
       for (auto const& src : sources | std::views::values) {
         // TODO: Eventually, make it impossible to create a stage named "CURRENT"
         // so that we can remove this check.
         auto implicit_providers = src->create_providers(input_product);
-        for (auto const& provider : implicit_providers) {
+        for (auto& provider : implicit_providers) {
           if (provider.stage == "CURRENT") {
             throw std::runtime_error(fmt::format(
               "Implicit provider for product '{}' has stage 'CURRENT', which is reserved.\nThe "
               "implicit provider must provide a stage that is not 'CURRENT'.",
               input_product.to_string()));
           }
+          result.emplace_back(std::move(provider), src.get());
         }
-        result.append_range(std::views::as_rvalue(implicit_providers));
       }
       return result;
     }
@@ -114,7 +115,8 @@ namespace phlex::detail {
       index_router::head_ports_t unconsumed_head_ports;
       message_edges edges;
       for (auto const& [node_name, ports] : head_ports) {
-        for (auto const& [input_product, port] : ports) {
+        for (auto const& input : ports) {
+          auto const& [input_product, port, ordinal] = input;
           // Find the provider that has the right product name (hidden in the
           // output port) and the right family (hidden in the input port).
           if (auto* matched_provider =
@@ -132,8 +134,7 @@ namespace phlex::detail {
                           input_product.to_string());
             connect_once(edges, matched_provider->output_port(), *port);
           } else {
-            unconsumed_head_ports[node_name].push_back(
-              {.input_product = input_product, .port = port});
+            unconsumed_head_ports[node_name].push_back(input);
           }
         }
       }
@@ -144,13 +145,16 @@ namespace phlex::detail {
     edges_from_implicit_providers(index_router::head_ports_t const& head_ports,
                                   provider_nodes& providers,
                                   source_map const& sources,
-                                  tbb::flow::graph& g)
+                                  tbb::flow::graph& g,
+                                  implicit_input_sources& input_sources)
     {
       index_router::provider_input_ports_t provider_input_ports;
       index_router::head_ports_t unconsumed_head_ports;
+      std::map<std::string, source*> provider_sources;
       message_edges edges;
       for (auto const& [node_name, ports] : head_ports) {
-        for (auto const& [input_product, port] : ports) {
+        for (auto const& input : ports) {
+          auto const& [input_product, port, ordinal] = input;
           auto existing_provider_it = std::ranges::find_if(
             provider_input_ports, [&input_product](auto const& provider_entry) {
               return input_product.match(provider_entry.second.input_product);
@@ -160,14 +164,15 @@ namespace phlex::detail {
             auto* provider = providers.get(existing_provider_it->first);
             assert(provider != nullptr);
             connect_once(edges, provider->output_port(), *port);
+            input_sources.emplace(std::pair{node_name, ordinal},
+                                  provider_sources.at(existing_provider_it->first));
             continue;
           }
 
           // If we have a source node that can produce this product, use it.
           auto bundles = find_matching_implicit_providers(sources, input_product);
           if (bundles.empty()) {
-            unconsumed_head_ports[node_name].push_back(
-              {.input_product = input_product, .port = port});
+            unconsumed_head_ports[node_name].push_back(input);
             continue;
           }
 
@@ -180,7 +185,7 @@ namespace phlex::detail {
             throw std::runtime_error(error_msg);
           }
 
-          auto& bundle = bundles[0];
+          auto& [bundle, src] = bundles.front();
           auto node = std::make_unique<provider_node>(g, std::move(bundle));
           auto const provider_name = node->name().to_string();
           if (provider_input_ports.contains(provider_name)) {
@@ -207,6 +212,8 @@ namespace phlex::detail {
             it->second.input_product.layer = node->layer();
           }
           connect_once(edges, node->output_port(), *port);
+          provider_sources.emplace(provider_name, src);
+          input_sources.emplace(std::pair{node_name, ordinal}, src);
           providers.try_emplace(provider_name, std::move(node));
         }
       }
@@ -312,7 +319,8 @@ namespace phlex::detail {
           auto producer_ports = producers.find_producers(query, node->name(), stage);
           if (producer_ports.empty()) {
             // Is there a way to detect mis-specified product dependencies?
-            result[node_name].push_back({.input_product = query, .port = receiver_port});
+            result[node_name].push_back(
+              {.input_product = query, .port = receiver_port, .ordinal = input_ordinal});
             continue;
           }
 
@@ -375,17 +383,35 @@ namespace phlex::detail {
     auto [explicit_provider_input_ports, unconsumed_head_ports] =
       edges_from_explicit_providers(head_ports, nodes.providers, stage);
 
-    auto [implicit_provider_input_ports, unmatched_head_ports] =
-      edges_from_implicit_providers(unconsumed_head_ports, nodes.providers, nodes.sources, g);
+    implicit_input_sources input_sources;
+    auto [implicit_provider_input_ports, unmatched_head_ports] = edges_from_implicit_providers(
+      unconsumed_head_ports, nodes.providers, nodes.sources, g, input_sources);
 
     validate_reference_locators(producers, nodes.providers, consumers, stage);
 
     if (not unmatched_head_ports.empty()) {
       std::string error_msg{"No provider found for the following required products:\n"};
       for (auto const& [node_name, ports] : unmatched_head_ports) {
-        for (auto const& [input_product, _] : ports) {
+        for (auto const& input : ports) {
+          auto const& input_product = input.input_product;
           error_msg += fmt::format(
             "  - Node '{}' requires product '{}'\n", node_name, input_product.to_string());
+          if (auto const& target = input_product.reference_target) {
+            std::string provenance;
+            if (auto const it = input_sources.find({node_name, target->association_ordinal});
+                it != input_sources.end()) {
+              auto query = input_product;
+              if (query.stage == "CURRENT"_idq) {
+                query.stage = stage;
+              }
+              provenance = it->second->describe_stored_product(query);
+            }
+            error_msg +=
+              fmt::format("    Declared {} association target: {}\n",
+                          target->side,
+                          provenance.empty() ? "association input file provenance is unavailable."
+                                             : provenance);
+          }
         }
       }
       throw std::runtime_error(error_msg);

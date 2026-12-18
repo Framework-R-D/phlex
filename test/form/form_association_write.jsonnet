@@ -14,8 +14,10 @@
     hit_finder: { cpp: 'association_example' },
     output: {
       cpp: 'form_module',
-      output_file: 'association_job.root',
-      products: ['hits', 'wire_hits'],
+      outputs: {
+        hits: { output_file: 'association_job.root', products: ['hits', 'wire_hits'] },
+        wires: { output_file: 'association_wires.root', products: ['wires'] },
+      },
     },
   },
 }

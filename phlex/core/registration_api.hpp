@@ -40,8 +40,8 @@ namespace phlex::detail {
   constexpr bool input_spec_matches = [] {
     if constexpr (internal::is_resolved_association_param<Param>::value) {
       if constexpr (is_resolve_selector<Spec>) {
-        return std::same_as<typename std::remove_cvref_t<Param>::association_type,
-                            typename std::remove_cvref_t<Spec>::association_type>;
+        return std::same_as<std::remove_cvref_t<Param>,
+                            typename std::remove_cvref_t<Spec>::view_type>;
       }
       return false;
     } else {

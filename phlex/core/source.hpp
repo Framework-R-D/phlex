@@ -35,6 +35,10 @@ namespace phlex::detail {
     /// @c "CURRENT".  Across all sources, at most one bundle may match a selector.
     virtual provider_bundles create_providers(product_selector const&) = 0;
 
+    /// Optional diagnostic about a product in the same storage as a product this source supplied.
+    /// An empty result means the source has no storage inventory to report.
+    virtual std::string describe_stored_product(product_selector const&) { return {}; }
+
     /// @brief Yields the data cells this source holds.
     ///
     /// The framework does not call this function; a driver that lists the source in its

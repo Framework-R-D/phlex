@@ -170,6 +170,26 @@ namespace {
       return bundles;
     }
 
+    std::string describe_stored_product(phlex::product_selector const& selector) override
+    {
+      auto const file = "association input file '" + input_file_ + "'";
+      if (not selector.suffix) {
+        return "cannot check " + file + " without a target suffix.";
+      }
+      auto const label = std::string{selector.suffix->text()};
+      auto const stage = selector.stage ? std::string{selector.stage->trans_get_string()} : stage_;
+      try {
+        auto const creators = reader_->creators(stage, label);
+        auto const listed = std::ranges::any_of(creators, [&selector](auto const& creator) {
+          return selector.creator_match(phlex::experimental::node_name{creator.declared});
+        });
+        return "readable product dictionaries in " + file + (listed ? " list" : " do not list") +
+               " a matching product for '" + label + "' at stage '" + stage + "'.";
+      } catch (std::exception const& error) {
+        return "could not inspect " + file + ": " + error.what();
+      }
+    }
+
     // Keep index-based cell enumeration for now. Navigation-based payload reads do not require
     // navigation-based cell enumeration; the latter can be considered separately as the current
     // Phlex read workflow does not use form_source::indices() yet.

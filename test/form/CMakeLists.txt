@@ -569,6 +569,51 @@ if(FORM_USE_ROOT_STORAGE)
     "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
   )
 
+  # Resolve only hits, resolve both sides across files, and distinguish an unwritten target
+  # from one that exists on disk but is not configured as an input.
+  foreach(case IN ITEMS hits split missing_wires unconfigured_wires)
+    set(workdir form_association)
+    set(fixture job:form_association_write)
+    if(case STREQUAL hits)
+      set(expected "association_example: followed the hit side in 4 spills, 7 pairs")
+    elseif(case STREQUAL split)
+      set(expected "association_example: followed both sides in 4 spills, 7 pairs")
+    elseif(case STREQUAL missing_wires)
+      set(
+        expected
+        "Declared left association target: .*association_job[.]root' do not list a matching product for 'wires'"
+      )
+    else()
+      set(workdir form_association_all)
+      set(fixture job:form_association_write_all)
+      set(
+        expected
+        "Declared left association target: .*association_all[.]root' list a matching product for 'wires'"
+      )
+    endif()
+    cet_test(
+      job:form_association_read_${case}
+      HANDBUILT
+      TEST_EXEC
+      phlex::phlex
+      TEST_ARGS
+      -c
+      ${CMAKE_CURRENT_SOURCE_DIR}/form_association_read_${case}.jsonnet
+      DIRTY_WORKDIR
+      TEST_WORKDIR
+      ${workdir}
+      REQUIRED_FIXTURES
+      ${fixture}
+      TEST_PROPERTIES
+      PASS_REGULAR_EXPRESSION
+      "${expected}"
+      FAIL_REGULAR_EXPRESSION
+      "unexpectedly reached wire consumer"
+      ENVIRONMENT
+      "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+    )
+  endforeach()
+
   # A target read from a file needs its type; the job says so instead of finding no provider.
   cet_test(
     job:form_association_read_untyped_targets

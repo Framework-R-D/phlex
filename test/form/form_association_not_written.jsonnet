@@ -3,7 +3,8 @@ local job = import 'form_association_write_whole_product.jsonnet';
 
 job {
   modules+: {
-    output+: {
+    output: {
+      cpp: 'form_module',
       output_file: 'association_not_written.root',
       products: ['hits'],
     },

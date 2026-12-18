@@ -27,12 +27,15 @@
 
 namespace phlex::experimental {
 
+  enum class association_side { left, right };
+
   template <typename L, typename R, typename D = void>
   class resolved_association {
   public:
     using association_type = association<L, R, D>;
     using payload_type = association_type::payload_type;
     static constexpr bool has_payload = association_type::has_payload;
+    static constexpr std::size_t number_ports = 3;
 
     struct resolved_row {
       element_token left_token;
@@ -110,10 +113,48 @@ namespace phlex::experimental {
     std::unordered_map<element_token, std::vector<std::size_t>> by_right_;
   };
 
+  // The other endpoint remains an identity, never a nullable pointer.
+  template <typename L, typename R, association_side Side, typename D = void>
+  class resolved_association_side {
+  public:
+    using association_type = association<L, R, D>;
+    using target_type = std::conditional_t<Side == association_side::left, L, R>;
+    using payload_type = association_type::payload_type;
+    static constexpr bool has_payload = association_type::has_payload;
+    static constexpr std::size_t number_ports = 2;
+
+    struct resolved_row {
+      element_token left_token;
+      element_token right_token;
+      gsl::not_null<target_type const*> target;
+      gsl::not_null<payload_type const*> data;
+    };
+
+    explicit resolved_association_side(gsl::not_null<association_type const*> source) :
+      source_{source}
+    {
+      rows_.reserve(source->size());
+    }
+
+    void add(resolved_row row) { rows_.push_back(std::move(row)); }
+    std::size_t size() const noexcept { return rows_.size(); }
+    bool empty() const noexcept { return rows_.empty(); }
+    std::span<resolved_row const> rows() const noexcept { return rows_; }
+    auto begin() const noexcept { return rows_.begin(); }
+    auto end() const noexcept { return rows_.end(); }
+    association_type const& source() const noexcept { return *source_; }
+
+  private:
+    gsl::not_null<association_type const*> source_;
+    std::vector<resolved_row> rows_;
+  };
+
   template <typename T>
   struct is_resolved_association : std::false_type {};
   template <typename L, typename R, typename D>
   struct is_resolved_association<resolved_association<L, R, D>> : std::true_type {};
+  template <typename L, typename R, association_side Side, typename D>
+  struct is_resolved_association<resolved_association_side<L, R, Side, D>> : std::true_type {};
 
   template <typename T>
   struct contains_resolved_association : is_resolved_association<std::remove_cvref_t<T>> {};

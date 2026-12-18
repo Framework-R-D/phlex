@@ -991,3 +991,72 @@ TEST_CASE("RT-7: Resolution is bounded to one target product per side", "[refere
     CHECK_THROWS_WITH(r.retrieve(f.messages()), ContainsSubstring("Multiple products found"));
   }
 }
+
+TEST_CASE("One-sided views resolve only the selected endpoint", "[references]")
+{
+  fixture f;
+  auto const both = f.selector();
+
+  SECTION("Right-side resolution uses two ports after an ordinary input")
+  {
+    using view = resolved_association_side<wire, hit, association_side::right>;
+    using params = std::tuple<std::vector<hit> const&, view const&>;
+    static_assert(port_layout<params>::offsets[1] == 1);
+    static_assert(number_ports_for<params> == 3);
+
+    auto const unknown_wire =
+      element_token{cell_coordinate{*f.spill}, product_locator::from(wires_spec, other_stage), 99};
+    auto const hit_token = bound_hit(f, 1);
+    wire_hits_t assns;
+    assns.add(ref<wire>::forward(unknown_wire), ref<hit>::forward(hit_token));
+    f.add_association(std::move(assns));
+
+    product_selectors ports;
+    append_ports(ports, both.right_target);
+    append_ports(
+      ports, resolve<wire_hits_t, association_side::right>(both.association, both.right_target));
+    populate_port_types<params>(ports);
+    auto const& retrievers = form_input_arguments<params>(ports);
+    auto const msg = message{.store = f.hits_store};
+    auto const messages = std::tuple{msg, msg, msg};
+    auto const hits = std::get<0>(retrievers).retrieve(messages);
+    auto const resolved = std::get<1>(retrievers).retrieve(messages);
+    REQUIRE(resolved.size() == 1);
+    CHECK(resolved.rows()[0].left_token == unknown_wire);
+    CHECK(resolved.rows()[0].right_token == hit_token);
+    CHECK(resolved.rows()[0].target.get() == &hits->at(1));
+  }
+
+  SECTION("Left-side resolution checks an ancestor target without checking the right token")
+  {
+    using view = resolved_association_side<wire, hit, association_side::left>;
+    using params = std::tuple<view const&>;
+    auto const unknown_hit = bound_hit(f, 99);
+    auto const wires = f.wires();
+    auto const wire_ref = ref_to(wires, 0);
+    wire_hits_t assns;
+    assns.add(wire_ref, ref<hit>::forward(unknown_hit));
+    f.add_association(std::move(assns));
+
+    product_selectors ports;
+    append_ports(ports,
+                 resolve<wire_hits_t, association_side::left>(both.association, both.left_target));
+    auto const [retriever] = form_input_arguments<params>(ports);
+    auto const messages =
+      std::tuple{message{.store = f.hits_store}, message{.store = f.wires_store}};
+    auto const resolved = retriever.retrieve(messages);
+    REQUIRE(resolved.size() == 1);
+    CHECK(resolved.rows()[0].left_token == wire_ref.token());
+    CHECK(resolved.rows()[0].right_token == unknown_hit);
+    CHECK(resolved.rows()[0].target.get() == &wires->at(0));
+
+    ports.clear();
+    append_ports(
+      ports, resolve<wire_hits_t, association_side::right>(both.association, both.right_target));
+    using right_view = resolved_association_side<wire, hit, association_side::right>;
+    auto const [right] = form_input_arguments<std::tuple<right_view const&>>(ports);
+    auto const msg = message{.store = f.hits_store};
+    CHECK_THROWS_WITH(right.retrieve(std::tuple{msg, msg}),
+                      ContainsSubstring("right reference") && ContainsSubstring("out of range"));
+  }
+}

@@ -31,6 +31,8 @@ using namespace phlex::experimental;
 
 namespace {
   using wire_hits_t = association<int, double, double>;
+  using resolved_hits_t = resolved_association_side<int, double, association_side::right, double>;
+  using resolved_wires_t = resolved_association_side<int, double, association_side::left, double>;
 
   std::tuple<std::vector<double>, wire_hits_t> find_hits(handle<std::vector<int>> wires)
   {
@@ -119,6 +121,29 @@ namespace {
       count(pair);
     }
 
+    void check_hits(handle<std::vector<double>> hits, resolved_hits_t const& wire_hits)
+    {
+      auto const& cell = hits.data_cell_index();
+      auto const example = form::test::example_for(cell.number());
+      auto const where = " at " + cell.to_string();
+      require(wire_hits.size() == example.weights.size(), "the number of pairs is wrong" + where);
+      for (std::size_t pair = 0; pair != wire_hits.size(); ++pair) {
+        auto const& row = wire_hits.rows()[pair];
+        auto const hit_index = example.hit_of_pair[pair];
+        require(row.target.get() == &hits->at(hit_index) and *row.target == example.hits[hit_index],
+                "a pair leads to the wrong hit" + where);
+        require(row.left_token.product.to_string() == "provide_wires/wires@test" and
+                  row.left_token.cell.matches(cell) and
+                  row.left_token.element == example.wire_of_pair[pair],
+                "a pair lost its unresolved wire identity" + where);
+        require(row.right_token.product.to_string() == "hit_finder:find_hits/hits@test" and
+                  row.right_token.cell.matches(cell) and row.right_token.element == hit_index,
+                "a pair names the wrong hit identity" + where);
+        require(*row.data == example.weights[pair], "a pair has the wrong payload" + where);
+      }
+      count(wire_hits.size());
+    }
+
   private:
     static void require(bool const condition, std::string const& what)
     {
@@ -168,6 +193,28 @@ PHLEX_REGISTER_ALGORITHMS(m, config)
           {.layer = "spill", .suffix = "wire_hits"},
           {.layer = "spill", .suffix = "wires", .type = make_type_id<std::vector<int>>()},
           {.layer = "spill", .suffix = "hits", .type = make_type_id<std::vector<double>>()}));
+    return;
+  }
+  if (mode == "check_hits") {
+    m.make<pair_checker>("followed the hit side")
+      .observe("check_wire_hits", &pair_checker::check_hits, concurrency::serial)
+      .input_family(
+        product_selector{.layer = "spill", .suffix = "hits"},
+        resolve<wire_hits_t, association_side::right>(
+          {.layer = "spill", .suffix = "wire_hits"},
+          {.layer = "spill", .suffix = "hits", .type = make_type_id<std::vector<double>>()}));
+    return;
+  }
+  if (mode == "check_wires_missing") {
+    m.observe(
+       "check_wire_hits",
+       [](resolved_wires_t const&) {
+         throw std::runtime_error("association_example: unexpectedly reached wire consumer");
+       },
+       concurrency::serial)
+      .input_family(resolve<wire_hits_t, association_side::left>(
+        {.layer = "spill", .suffix = "wire_hits"},
+        {.layer = "spill", .suffix = "wires", .type = make_type_id<std::vector<int>>()}));
     return;
   }
   if (mode == "check_untyped_targets") {

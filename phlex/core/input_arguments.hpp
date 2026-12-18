@@ -52,6 +52,15 @@ namespace phlex::detail {
     using type = association_retriever<experimental::association<L, R, D>, Offset>;
   };
 
+  template <typename L,
+            typename R,
+            experimental::association_side Side,
+            typename D,
+            std::size_t Offset>
+  struct retriever_for_impl<experimental::resolved_association_side<L, R, Side, D>, Offset> {
+    using type = association_side_retriever<experimental::association<L, R, D>, Offset, Side>;
+  };
+
   template <typename Param, std::size_t Offset>
   using retriever_for = retriever_for_impl<std::remove_cvref_t<Param>, Offset>::type;
 
@@ -61,9 +70,13 @@ namespace phlex::detail {
     if constexpr (requires { typename Retriever::handle_arg_t; }) {
       return Retriever{ports.at(offset)};
     } else {
-      using assoc_t = Retriever::view_t::association_type;
-      return Retriever{
-        resolve_selector<assoc_t>{ports.at(offset), ports.at(offset + 1), ports.at(offset + 2)}};
+      using selector_type = Retriever::selector_type;
+      if constexpr (selector_type::number_ports == 2) {
+        return Retriever{selector_type{ports.at(offset), ports.at(offset + 1)}};
+      } else {
+        return Retriever{
+          selector_type{ports.at(offset), ports.at(offset + 1), ports.at(offset + 2)}};
+      }
     }
   }
 

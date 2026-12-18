@@ -1178,7 +1178,9 @@ TEST_CASE("RT-4: Unbound references and missing or ambiguous targets prevent dis
     CHECK(g.execution_count("make_targets") == 1);
   } else if (defect == 1) {
     CHECK_THROWS_WITH(g.execute(),
-                      ContainsSubstring("No provider found") && ContainsSubstring("missing"));
+                      ContainsSubstring("No provider found") && ContainsSubstring("missing") &&
+                        ContainsSubstring("Declared right association target") &&
+                        ContainsSubstring("association input file provenance is unavailable"));
     CHECK(g.execution_count("make_targets") == 0);
   } else {
     CHECK_THROWS_WITH(g.execute(), ContainsSubstring("Ambiguous product selector"));

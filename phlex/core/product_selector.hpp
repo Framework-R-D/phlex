@@ -8,6 +8,7 @@
 #include "phlex/phlex_core_export.hpp"
 
 #include <concepts>
+#include <cstddef>
 #include <format>
 #include <optional>
 #include <string>
@@ -22,6 +23,11 @@ using namespace phlex::experimental::literals;
 
 namespace phlex {
   namespace detail {
+    struct reference_target_port {
+      std::size_t association_ordinal;
+      std::string_view side;
+    };
+
     class creator_name {
     public:
       creator_name() = default;
@@ -105,6 +111,8 @@ namespace phlex {
     experimental::type_id type;
     /// Internal dependency role: persistent-reference inputs require unique logical locators.
     bool reference_input = false;
+    /// Internal link to the association input for a declared endpoint's diagnostic.
+    std::optional<detail::reference_target_port> reference_target{};
 
     // Check that all products selected by /other/ would satisfy this query
     bool match(product_selector const& other) const;
