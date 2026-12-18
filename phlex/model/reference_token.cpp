@@ -9,10 +9,13 @@
 #include <fmt/ranges.h>
 
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace phlex::experimental {
@@ -30,6 +33,47 @@ namespace phlex::experimental {
     }
     std::ranges::reverse(layers_);
     std::ranges::reverse(numbers_);
+  }
+
+  cell_coordinate cell_coordinate::parse(std::string_view const text)
+  {
+    auto const malformed = [text](std::string_view const reason) {
+      return std::invalid_argument(
+        fmt::format("Invalid data cell coordinate \"{}\": {}.", text, reason));
+    };
+    constexpr std::string_view root{"job"};
+    if (not text.starts_with(root)) {
+      throw malformed("it must start with \"job\"");
+    }
+    cell_coordinate result;
+    auto rest = text.substr(root.size());
+    while (not rest.empty()) {
+      if (rest.front() != '/') {
+        throw malformed("levels must be separated by '/'");
+      }
+      rest.remove_prefix(1);
+      auto const level = rest.substr(0, rest.find('/'));
+      rest.remove_prefix(level.size());
+
+      auto const colon = level.find(':');
+      if (colon == std::string_view::npos) {
+        throw malformed(fmt::format("level \"{}\" must have the form <layer>:<number>", level));
+      }
+      auto const layer = level.substr(0, colon);
+      auto const digits = level.substr(colon + 1);
+      if (not phlex::detail::valid_identifier(layer)) {
+        throw malformed(fmt::format("layer name \"{}\" {}", layer, phlex::detail::identifier_rule));
+      }
+      std::size_t number{};
+      auto const [end, error] =
+        std::from_chars(digits.data(), digits.data() + digits.size(), number);
+      if (digits.empty() or error != std::errc{} or end != digits.data() + digits.size()) {
+        throw malformed(fmt::format("\"{}\" is not a data cell number", digits));
+      }
+      result.layers_.emplace_back(layer);
+      result.numbers_.push_back(number);
+    }
+    return result;
   }
 
   identifier const& cell_coordinate::layer_name() const

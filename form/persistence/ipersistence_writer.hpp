@@ -44,6 +44,13 @@ namespace form::detail::experimental {
                                  void const* data,
                                  std::type_info const& type) = 0;
 
+    // Record the creator a product is identified by outside FORM, when it is not the creator the
+    // product is written under. It goes into the product dictionary, so it may be recorded at any
+    // time before finalize(). The default ignores it, which suits writers with no dictionary.
+    virtual void record_declared_creator(product_identity const& /*product*/,
+                                         std::string const& /*declared_creator*/)
+    {
+    }
     // Commit product destination's current row and record the cell in its navigation container.
     // Persistence owns the navigation container.
     virtual void commit_place(placement const& plcmnt, cell_index const& cell) = 0;

@@ -19,6 +19,16 @@ namespace form::detail::experimental {
     auto operator<=>(product_identity const&) const = default;
   };
 
+  /// The two creators of a stored product. `written` is the creator in its product_identity: the
+  /// node whose products are written together, one row per data cell. `declared` is the creator
+  /// the product is identified by outside FORM, which several writing nodes may share.
+  struct product_creators {
+    std::string written;
+    std::string declared;
+
+    auto operator<=>(product_creators const&) const = default;
+  };
+
 } // namespace form::detail::experimental
 
 #endif // FORM_CORE_PRODUCT_IDENTITY_HPP

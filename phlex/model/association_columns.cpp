@@ -1,6 +1,8 @@
 #include "phlex/model/association_columns.hpp"
 
 #include "phlex/model/data_cell_index.hpp"
+#include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/reference_token.hpp"
 
 #include <fmt/format.h>
@@ -9,6 +11,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <optional>
 #include <ranges>
 #include <stdexcept>
@@ -46,6 +49,39 @@ namespace phlex::experimental {
       throw std::runtime_error(fmt::format("Cannot write association {}: {}", name, reason));
     }
 
+    [[noreturn]] void cannot_read(std::string_view const name, std::string const& reason)
+    {
+      throw std::runtime_error(fmt::format("Cannot read association {}: {}", name, reason));
+    }
+
+    // The target that describe_target() described in the four strings starting at 'first'.
+    bound_target parse_target(std::vector<std::string> const& description,
+                              std::size_t const first,
+                              std::string_view const side,
+                              std::string_view const name)
+    {
+      try {
+        return {.cell = cell_coordinate::parse(description[first + 3]),
+                .product = {.creator = node_name{description[first]},
+                            .suffix = suffix_t{description[first + 1]},
+                            .stage = identifier{description[first + 2]}}};
+      } catch (std::exception const& e) {
+        cannot_read(name, fmt::format("its {} target is not valid: {}", side, e.what()));
+      }
+    }
+
+    void check_stored_elements(std::vector<reference_column::element_index> const& elements,
+                               std::string_view const side,
+                               std::string_view const name)
+    {
+      if (std::ranges::contains(elements, reference_column::no_element)) {
+        cannot_read(name,
+                    fmt::format("its {} index column contains the value reserved for "
+                                "whole-product references.",
+                                side));
+      }
+    }
+
     // Appends the description of one side's only target.
     void describe_target(std::vector<std::string>& description,
                          reference_column const& column,
@@ -81,6 +117,15 @@ namespace phlex::experimental {
       description.push_back(fmt::format("{}", target.product.suffix));
       description.push_back(fmt::format("{}", target.product.stage));
       description.push_back(target.cell.to_string());
+    }
+  }
+
+  reference_column::reference_column(bound_target target, std::vector<element_index> elements) :
+    target_of_(elements.size(), 0), elements_{std::move(elements)}
+  {
+    // A target that no pair uses is not kept, as after drop_unused_targets().
+    if (not elements_.empty()) {
+      targets_.emplace_back(std::move(target));
     }
   }
 
@@ -156,6 +201,47 @@ namespace phlex::experimental {
       index = *replacement;
     }
     targets_ = std::move(kept);
+  }
+
+  void association_columns::restore(std::vector<std::string> const& targets,
+                                    std::vector<reference_column::element_index> left,
+                                    std::vector<reference_column::element_index> right,
+                                    std::string_view const name)
+  {
+    if (targets.empty() or targets.front() != association_layout::version) {
+      cannot_read(name,
+                  fmt::format("its layout is \"{}\", and this version of Phlex reads \"{}\".",
+                              targets.empty() ? std::string_view{} : targets.front(),
+                              association_layout::version));
+    }
+    if (left.size() != right.size()) {
+      cannot_read(name,
+                  fmt::format("it has {} left references and {} right references.",
+                              left.size(),
+                              right.size()));
+    }
+    auto const described = targets.size() - 1;
+    if (left.empty()) {
+      if (described != 0) {
+        cannot_read(name, "it has no pairs but describes targets.");
+      }
+      left_ = {};
+      right_ = {};
+      return;
+    }
+    if (described != 2 * association_layout::strings_per_target) {
+      cannot_read(name,
+                  fmt::format("its target description has {} entries instead of {}.",
+                              described,
+                              2 * association_layout::strings_per_target));
+    }
+    check_stored_elements(left, "left", name);
+    check_stored_elements(right, "right", name);
+    auto left_target = parse_target(targets, 1, "left", name);
+    auto right_target =
+      parse_target(targets, 1 + association_layout::strings_per_target, "right", name);
+    left_ = reference_column{std::move(left_target), std::move(left)};
+    right_ = reference_column{std::move(right_target), std::move(right)};
   }
 
   association_layout layout_for_writing(association_columns const& columns,

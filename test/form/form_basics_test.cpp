@@ -714,6 +714,54 @@ TEST_CASE("navigation catalog: products are located through their dictionaries",
                     Catch::Matchers::ContainsSubstring("holds no product 'tracks'"));
 }
 
+TEST_CASE("navigation catalog: a product's declared creator is recorded beside its writer",
+          "[form]")
+{
+  using form::technology::root_ttree;
+
+  // Two providers are written under their own names but declare one creator.
+  product_identity const i{.creator = "source:provide_i", .stage = "stage1", .label = "i"};
+  product_identity const j{.creator = "source:provide_j", .stage = "stage1", .label = "j"};
+  product_identity const sum{.creator = "add:add", .stage = "stage1", .label = "sum"};
+  product_identity const other_sum{.creator = "other:add", .stage = "stage1", .label = "sum"};
+  using creators = std::vector<product_creators>;
+
+  SECTION("as the dictionary states it")
+  {
+    auto dictionary = dictionary_of({i, j, sum, other_sum}, root_ttree);
+    dictionary.declared_creator = {"input", "input", "add:add", "other:add"};
+    navigation_catalog catalog{"catalog.root"};
+    catalog.add(root_ttree, dictionary);
+
+    CHECK(catalog.creators("stage1", "i") ==
+          creators{{.written = "source:provide_i", .declared = "input"}});
+    CHECK(catalog.creators("stage1", "j") ==
+          creators{{.written = "source:provide_j", .declared = "input"}});
+    CHECK(catalog.creators("stage1", "sum") ==
+          creators{{.written = "add:add", .declared = "add:add"},
+                   {.written = "other:add", .declared = "other:add"}});
+    CHECK(catalog.creators("stage2", "i").empty());
+    CHECK(catalog.creators("stage1", "k").empty());
+  }
+
+  SECTION("as the creator it was written under, in a file without the column")
+  {
+    navigation_catalog catalog{"catalog.root"};
+    catalog.add(root_ttree, dictionary_of({i, sum}, root_ttree));
+    CHECK(catalog.creators("stage1", "i") ==
+          creators{{.written = "source:provide_i", .declared = "source:provide_i"}});
+  }
+
+  SECTION("but not with a column of the wrong length")
+  {
+    auto dictionary = dictionary_of({i, j}, root_ttree);
+    dictionary.declared_creator = {"input"};
+    navigation_catalog catalog{"catalog.root"};
+    CHECK_THROWS_WITH(catalog.add(root_ttree, dictionary),
+                      Catch::Matchers::ContainsSubstring("columns of different lengths"));
+  }
+}
+
 TEST_CASE("navigation catalog: a product is located per technology and hierarchy", "[form]")
 {
   using Catch::Matchers::ContainsSubstring;
@@ -1538,6 +1586,9 @@ TEST_CASE("navigation: the product dictionary resolves a product to its stream's
 
   write_record(writer, "tracker", {"hits", "tracks"}, event_cell(1));
   write_record(writer, "tracker", {"hits", "tracks"}, event_cell(2));
+  // The tracks are identified outside FORM by another creator than the one that wrote them.
+  writer.record_declared_creator({.creator = "tracker", .stage = test_stage, .label = "tracks"},
+                                 "reco");
   writer.finalize();
 
   auto const& dictionary = store->tables.at("nav_generic_products");
@@ -1548,7 +1599,8 @@ TEST_CASE("navigation: the product dictionary resolves a product to its stream's
                                                        "container_name",
                                                        "hierarchy_key",
                                                        "navigation_container",
-                                                       "navigation_column"});
+                                                       "navigation_column",
+                                                       "declared_creator"});
   // One row per product, not per record.
   REQUIRE(dictionary.rows.size() == 2);
 
@@ -1561,6 +1613,13 @@ TEST_CASE("navigation: the product dictionary resolves a product to its stream's
   // The navigation container names the object that actually exists on disk.
   CHECK(hits[5] == "nav_generic_cells_event");
   CHECK(hits[6] == "tracker__test_stage_row");
+  // Without a declared creator, a product is identified by the creator that wrote it.
+  CHECK(hits[7] == "tracker");
+
+  auto const& tracks = dictionary.rows[1];
+  CHECK(tracks[0] == "tracks");
+  CHECK(tracks[1] == "tracker");
+  CHECK(tracks[7] == "reco");
 }
 
 TEST_CASE("navigation: a creator whose products disagree on their row is rejected", "[form]")
@@ -2041,7 +2100,8 @@ TEST_CASE("stage: the product dictionary records each product's stage", "[form]"
                                                          "container_name",
                                                          "hierarchy_key",
                                                          "navigation_container",
-                                                         "navigation_column"});
+                                                         "navigation_column",
+                                                         "declared_creator"});
 
   // (product, creator, stage, hierarchy) is the logical identity: "hits" appears once per stage,
   // and each product appears once however many cells it was written for.
@@ -2053,28 +2113,32 @@ TEST_CASE("stage: the product dictionary records each product's stage", "[form]"
                                  "generic__tracker__stage1/hits",
                                  "event",
                                  "nav_generic_cells_event",
-                                 "tracker__stage1_row"},
+                                 "tracker__stage1_row",
+                                 "tracker"},
                              row{"tracks",
                                  "tracker",
                                  "stage1",
                                  "generic__tracker__stage1/tracks",
                                  "event",
                                  "nav_generic_cells_event",
-                                 "tracker__stage1_row"},
+                                 "tracker__stage1_row",
+                                 "tracker"},
                              row{"hits",
                                  "tracker",
                                  "stage2",
                                  "generic__tracker__stage2/hits",
                                  "event",
                                  "nav_generic_cells_event",
-                                 "tracker__stage2_row"},
+                                 "tracker__stage2_row",
+                                 "tracker"},
                              row{"vertices",
                                  "tracker",
                                  "stage2",
                                  "generic__tracker__stage2/vertices",
                                  "event",
                                  "nav_generic_cells_event",
-                                 "tracker__stage2_row"},
+                                 "tracker__stage2_row",
+                                 "tracker"},
                            });
 }
 
@@ -2166,7 +2230,8 @@ TEST_CASE("stage: an empty stage is written like any other stage", "[form]")
                                                        "generic__tracker__/hits",
                                                        "event",
                                                        "nav_generic_cells_event",
-                                                       "tracker___row"});
+                                                       "tracker___row",
+                                                       "tracker"});
 }
 
 TEST_CASE("stage: different creators at different stages each get their own stream", "[form]")

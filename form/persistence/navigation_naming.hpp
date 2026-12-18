@@ -76,16 +76,20 @@ namespace form::detail::experimental {
   inline constexpr std::string_view dictionary_hierarchy_key_column = "hierarchy_key";
   inline constexpr std::string_view dictionary_navigation_container_column = "navigation_container";
   inline constexpr std::string_view dictionary_navigation_column_column = "navigation_column";
+  /// The creator a product is identified by outside FORM. Files written before this column
+  /// existed lack it; a reader then takes the creator column's value.
+  inline constexpr std::string_view dictionary_declared_creator_column = "declared_creator";
 
   /// Every product-dictionary column, in the order the writer creates them.
-  inline constexpr std::array<std::string_view, 7> product_dictionary_columns{
+  inline constexpr std::array<std::string_view, 8> product_dictionary_columns{
     dictionary_product_name_column,
     dictionary_creator_column,
     dictionary_stage_column,
     dictionary_container_name_column,
     dictionary_hierarchy_key_column,
     dictionary_navigation_container_column,
-    dictionary_navigation_column_column};
+    dictionary_navigation_column_column,
+    dictionary_declared_creator_column};
 
   /// Return the product-dictionary name for a technology.
   inline std::string navigation_dictionary_name(form::technology::id tech)

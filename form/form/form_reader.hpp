@@ -18,6 +18,13 @@ namespace form::detail::experimental {
 
 namespace form::experimental {
 
+  /// The creator a stored product was written under, which is what FORM reads it by, and the
+  /// creator it is identified by in Phlex. They differ for a product a provider declared.
+  struct recorded_creator {
+    std::string written;
+    std::string declared;
+  };
+
   class form_reader_interface {
   public:
     form_reader_interface(std::vector<std::string> const& input_files,
@@ -41,6 +48,9 @@ namespace form::experimental {
                std::string const& product_name,
                std::type_info const& type);
 
+    /// The creators of every product with this label at this stage in the input files.
+    std::vector<recorded_creator> creators(std::string const& stage,
+                                           std::string const& product_name);
     std::vector<std::string> indices(std::string const& creator,
                                      std::string const& stage,
                                      std::string const& product_name);

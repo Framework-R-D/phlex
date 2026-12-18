@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,10 @@ namespace phlex {
     std::string layer;
     /// Stage of the product; must be a real stage name, not @c "CURRENT".
     std::string stage;
+    /// Name of the provider node, which must be unique among providers.  When unset it is the
+    /// product's creator, so a source that provides several products of one creator names
+    /// each provider here.
+    std::optional<experimental::node_name> name{};
   };
 
   using provider_bundles = std::vector<provider_bundle>;

@@ -52,6 +52,10 @@ namespace phlex::experimental {
     // The element index recorded for a whole-product reference.
     static constexpr element_index no_element = std::numeric_limits<element_index>::max();
 
+    reference_column() = default;
+    // A column whose references all point into 'target'.
+    reference_column(bound_target target, std::vector<element_index> elements);
+
     void push_back(element_token const& token);
     void push_back(local_reference const& local);
     void pop_back();
@@ -136,6 +140,14 @@ namespace phlex::experimental {
 
   protected:
     association_columns() = default;
+
+    // Replaces the reference columns with what a file holds: the target description and the
+    // index columns that layout_for_writing() produced.  Throws std::runtime_error, naming
+    // 'name', if they do not describe an association; the columns are then unchanged.
+    void restore(std::vector<std::string> const& targets,
+                 std::vector<reference_column::element_index> left,
+                 std::vector<reference_column::element_index> right,
+                 std::string_view name);
 
     template <typename L, typename R>
     void append(ref<L> const& left, ref<R> const& right)

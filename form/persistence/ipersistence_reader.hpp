@@ -3,6 +3,8 @@
 #ifndef FORM_PERSISTENCE_IPERSISTENCE_READER_HPP
 #define FORM_PERSISTENCE_IPERSISTENCE_READER_HPP
 
+#include "core/product_identity.hpp"
+
 #include <map>
 #include <memory>
 #include <string>
@@ -55,6 +57,11 @@ namespace form::detail::experimental {
                        std::string const& label,
                        std::type_info const& type) = 0;
 
+    /// The creators of every product with this label at this stage in the input files, sorted
+    /// and without duplicates. A reader uses this to learn the identity a product was written
+    /// with instead of being told it by job configuration.
+    virtual std::vector<product_creators> list_creators(std::string const& stage,
+                                                        std::string const& label) = 0;
     virtual std::vector<std::string> list_indices(std::string const& creator,
                                                   std::string const& stage,
                                                   std::string const& label) = 0;

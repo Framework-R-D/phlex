@@ -206,6 +206,7 @@ namespace form::experimental {
         continue;
       }
       product_identity const product{.creator = creator, .stage = stage, .label = pb.label};
+      pers_writer_->record_declared_creator(product, pb.declared_creator);
       for (auto const& place : it->second) {
         pers_writer_->register_write(product, place, pb.data, *pb.type);
         written_places.emplace(place.file_name(), place.technology());

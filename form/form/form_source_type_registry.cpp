@@ -36,8 +36,29 @@ namespace form::experimental {
     }
 
     std::scoped_lock const lock(form_type_registry_mutex());
-    mutable_form_type_registry()[std::type_index{cpp_type}] = form_source_type_entry{
-      .cpp_type = &cpp_type, .product_from_data_fn = std::move(product_from_data_fn)};
+    mutable_form_type_registry()[std::type_index{cpp_type}] =
+      form_source_type_entry{.cpp_type = &cpp_type,
+                             .product_from_data_fn = std::move(product_from_data_fn),
+                             .containers_fn = {},
+                             .product_from_containers_fn = {}};
+  }
+
+  void register_form_assembled_product_type(
+    std::type_info const& cpp_type,
+    form_source_containers_fn containers_fn,
+    form_source_product_from_containers_fn product_from_containers_fn)
+  {
+    if (!containers_fn || !product_from_containers_fn) {
+      throw std::runtime_error(
+        "form: Cannot register assembled FORM product type with an empty function");
+    }
+
+    std::scoped_lock const lock(form_type_registry_mutex());
+    mutable_form_type_registry()[std::type_index{cpp_type}] =
+      form_source_type_entry{.cpp_type = &cpp_type,
+                             .product_from_data_fn = {},
+                             .containers_fn = std::move(containers_fn),
+                             .product_from_containers_fn = std::move(product_from_containers_fn)};
   }
 
   // Returns a pointer to the registry entry.

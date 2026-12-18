@@ -107,6 +107,17 @@ void persistence_reader::prime(std::string const& creator,
   }
 }
 
+std::vector<product_creators> persistence_reader::list_creators(std::string const& stage,
+                                                                std::string const& label)
+{
+  std::scoped_lock const lock{mutex_};
+  std::set<product_creators> creators;
+  for (auto const& file_name : input_files_) {
+    creators.insert_range(catalog_of(file_name).creators(stage, label));
+  }
+  return {creators.begin(), creators.end()};
+}
+
 std::vector<std::string> persistence_reader::list_indices(std::string const& creator,
                                                           std::string const& stage,
                                                           std::string const& label)

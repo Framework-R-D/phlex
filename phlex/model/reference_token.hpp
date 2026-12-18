@@ -23,6 +23,7 @@
 #include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -36,6 +37,9 @@ namespace phlex::experimental {
   public:
     cell_coordinate() = default;
     explicit cell_coordinate(data_cell_index const& index);
+
+    // The inverse of to_string().  Throws std::invalid_argument for any other text.
+    static cell_coordinate parse(std::string_view text);
 
     std::vector<identifier> const& layers() const noexcept { return layers_; }
     std::vector<std::size_t> const& numbers() const noexcept { return numbers_; }

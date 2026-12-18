@@ -21,6 +21,7 @@
 #include <format>
 #include <iostream>
 #include <memory>
+#include <ranges>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -135,7 +136,10 @@ namespace {
 
       // STEP 1: Extract metadata from Phlex's product_store
 
-      // Extract the creator (algorithm name) and stage.
+      // The products of a store are written together under the node that made it, one row per
+      // data cell. That name is not always the creator a product declares: several providers
+      // may declare one creator. The declared creator is what a selector matches and a
+      // reference records, so it is recorded with each product for a reader to advertise.
       auto const& creator = store.source();
       auto const& stage = store.stage().trans_get_string();
 
@@ -167,6 +171,8 @@ namespace {
 
         std::cout << "  Product: " << product_spec.to_string() << "\n";
 
+        auto const first_new = products.size();
+
         if (auto const* association = product_ptr->as_association()) {
           // An association that is not written may hold references a file cannot represent.
           auto const label = std::string{product_spec.suffix().text()};
@@ -176,14 +182,17 @@ namespace {
                 *association, *store.index(), product_spec.to_string()));
             form::experimental::append_association_products(products, label, layout);
           }
-          continue;
+        } else {
+          // Create FORM product with metadata
+          products.emplace_back(std::string{product_spec.suffix().text()}, // label, from map key
+                                product_ptr->address(), // data,  from phlex product_base
+                                &product_ptr->type()    // type, from phlex product_base
+          );
         }
 
-        // Create FORM product with metadata
-        products.emplace_back(std::string{product_spec.suffix().text()}, // label, from map key
-                              product_ptr->address(), // data,  from phlex product_base
-                              &product_ptr->type()    // type, from phlex product_base
-        );
+        for (auto& product : products | std::views::drop(first_new)) {
+          product.declared_creator = product_spec.creator().to_string();
+        }
       }
 
       // STEP 3: Send everything to FORM for persistence

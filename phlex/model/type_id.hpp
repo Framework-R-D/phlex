@@ -103,6 +103,10 @@ namespace phlex::experimental {
 
     bool exact_compare(type_id const& rhs) const { return *exact_ == *(rhs.exact_); }
 
+    // An unsupported class type has no concept, so it is not valid(), but its exact type is
+    // still known.  A type_id that was never set has neither.
+    bool has_exact_type() const noexcept { return exact_ != nullptr; }
+
     std::type_index exact_type() const { return std::type_index{*exact_}; }
 
     std::string exact_name() const { return boost::core::demangle(exact_->name()); }

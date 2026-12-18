@@ -53,6 +53,8 @@ namespace form::detail::experimental {
                std::string const& label,
                std::type_info const& type) override;
 
+    std::vector<product_creators> list_creators(std::string const& stage,
+                                                std::string const& label) override;
     std::vector<std::string> list_indices(std::string const& creator,
                                           std::string const& stage,
                                           std::string const& label) override;

@@ -256,6 +256,16 @@ std::map<persistence_writer::stream_key, std::uint64_t> persistence_writer::rows
   return row_by_stream;
 }
 
+void persistence_writer::record_declared_creator(product_identity const& product,
+                                                 std::string const& declared_creator)
+{
+  if (declared_creator.empty() || declared_creator == product.creator) {
+    declared_creators_.erase(product);
+    return;
+  }
+  declared_creators_.insert_or_assign(product, declared_creator);
+}
+
 void persistence_writer::record_dictionary_entries(place_key const& place,
                                                    std::vector<pending_write> const& pending,
                                                    cell_hierarchy const& hierarchy,
@@ -533,6 +543,9 @@ void persistence_writer::write_product_dictionaries()
       file_name, tech, navigation_dictionary_name(tech), columns, typeid(std::string));
 
     for (auto const& [dict_key, entry] : entries) {
+      auto const declared = declared_creators_.find(dict_key.first);
+      auto const& declared_creator =
+        declared == declared_creators_.end() ? entry.creator : declared->second;
       std::array<std::string const*, product_dictionary_columns.size()> const values{
         &entry.product_name,
         &entry.creator,
@@ -540,7 +553,8 @@ void persistence_writer::write_product_dictionaries()
         &entry.container_name,
         &entry.hierarchy_key,
         &entry.navigation_container,
-        &entry.navigation_column};
+        &entry.navigation_column,
+        &declared_creator};
       for (std::size_t column = 0; column < values.size(); ++column) {
         store_writer_->fill_container(places.at(column), values.at(column), typeid(std::string));
       }

@@ -494,3 +494,36 @@ namespace gate2_tests {
   }
 
 } // namespace gate2_tests
+
+TEST_CASE("A data cell coordinate is recovered from its text", "[references]")
+{
+  auto const job = data_cell_index::job();
+  auto const apa = job->make_child("spill", 12)->make_child("apa", 0);
+
+  for (auto const* index : {job.get(), apa->parent().get(), apa.get()}) {
+    cell_coordinate const coordinate{*index};
+    CAPTURE(coordinate.to_string());
+    CHECK(cell_coordinate::parse(coordinate.to_string()) == coordinate);
+  }
+  CHECK(cell_coordinate::parse("job").is_job());
+  CHECK(cell_coordinate::parse("job/spill:12/apa:0").matches(*apa));
+
+  for (auto const* text : {"",
+                           "spill:1",
+                           "job/",
+                           "job/spill",
+                           "job/spill:",
+                           "job/spill:x",
+                           "job/spill:1x",
+                           "job/spill:-1",
+                           "job/:1",
+                           "job/1spill:1",
+                           "job/spill:1/",
+                           "jobs/spill:1",
+                           "job spill:1"}) {
+    CAPTURE(text);
+    CHECK_THROWS_WITH(cell_coordinate::parse(text),
+                      ContainsSubstring("Invalid data cell coordinate"));
+  }
+  CHECK_THROWS_AS(cell_coordinate::parse("job/spill:1/"), std::invalid_argument);
+}

@@ -49,6 +49,8 @@ namespace form::detail::experimental {
     std::vector<std::string> hierarchy_key;
     std::vector<std::string> navigation_container;
     std::vector<std::string> navigation_column;
+    /// Empty for a file written before the column existed; otherwise one entry per product.
+    std::vector<std::string> declared_creator;
   };
 
   /// The technology to read a product from, given every technology in the file that holds it.
@@ -70,6 +72,10 @@ namespace form::detail::experimental {
     /// and a product that is not found names it, since the product may have been there.
     void add_unreadable(form::technology::id technology, std::string reason);
 
+    /// The creators of every product recorded with this label at this stage, in order of the
+    /// creator each was written under.
+    std::vector<product_creators> creators(std::string const& stage,
+                                           std::string const& label) const;
     /// All locations of the product, unique per (technology, hierarchy); empty if none.
     std::vector<product_location> const& locations(product_identity const& key) const;
 
@@ -88,6 +94,8 @@ namespace form::detail::experimental {
     std::string file_name_;
     std::set<form::technology::id> technologies_;
     std::map<product_identity, std::vector<product_location>> locations_;
+    /// Declared creators that differ from the creator the product was written under.
+    std::map<product_identity, std::string> declared_creators_;
     std::map<form::technology::id, std::string> unreadable_;
   };
 

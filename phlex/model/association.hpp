@@ -11,9 +11,14 @@
 #include "phlex/model/association_columns.hpp"
 #include "phlex/model/reference_token.hpp"
 
+#include <fmt/format.h>
+
 #include <concepts>
 #include <cstddef>
 #include <iterator>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -122,6 +127,40 @@ namespace phlex::experimental {
         data_.pop_back();
         throw;
       }
+    }
+
+    // Rebuilds an association from the columns that layout_for_writing() described: the
+    // target description, an element index per pair for each side, and a payload per pair.
+    // Throws std::runtime_error, naming 'name', if they do not describe an association.
+    static association from_stored(std::vector<std::string> const& targets,
+                                   std::vector<reference_column::element_index> left,
+                                   std::vector<reference_column::element_index> right,
+                                   std::vector<payload_type> data,
+                                   std::string_view name)
+      requires has_payload
+    {
+      if (data.size() != left.size()) {
+        throw std::runtime_error(fmt::format(
+          "Cannot read association {}: it has {} payload values for {} left references.",
+          name,
+          data.size(),
+          left.size()));
+      }
+      association result;
+      result.restore(targets, std::move(left), std::move(right), name);
+      result.data_ = std::move(data);
+      return result;
+    }
+
+    static association from_stored(std::vector<std::string> const& targets,
+                                   std::vector<reference_column::element_index> left,
+                                   std::vector<reference_column::element_index> right,
+                                   std::string_view name)
+      requires(not has_payload)
+    {
+      association result;
+      result.restore(targets, std::move(left), std::move(right), name);
+      return result;
     }
 
     row_range rows() const noexcept { return row_range{*this}; }

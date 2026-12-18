@@ -40,6 +40,8 @@ namespace form::detail::experimental {
                          void const* data,
                          std::type_info const& type) override;
     void commit_place(placement const& plcmnt, cell_index const& cell) override;
+    void record_declared_creator(product_identity const& product,
+                                 std::string const& declared_creator) override;
     void finalize() override;
 
   private:
@@ -179,6 +181,8 @@ namespace form::detail::experimental {
     /// Dictionary entries grouped by place and (product identity, hierarchy).
     std::map<place_key, std::map<std::pair<product_identity, cell_hierarchy>, dictionary_entry>>
       dictionaries_;
+    /// Declared creators that differ from the creator the product is written under.
+    std::map<product_identity, std::string> declared_creators_;
     bool finalized_{false};
   };
 

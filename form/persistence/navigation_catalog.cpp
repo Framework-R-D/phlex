@@ -100,10 +100,21 @@ namespace form::detail::experimental {
       }
     }
 
+    // Absent from files written before the column existed.
+    auto const has_declared_creators = !dictionary.declared_creator.empty();
+    if (has_declared_creators && dictionary.declared_creator.size() != rows) {
+      error("the product dictionary for '" + token + "' in file '" + file_name_ +
+            "' has columns of different lengths");
+    }
+
     for (std::size_t row = 0; row != rows; ++row) {
       product_identity const key{.creator = dictionary.creator[row],
                                  .stage = dictionary.stage[row],
                                  .label = dictionary.product_name[row]};
+      if (has_declared_creators && dictionary.declared_creator[row] != key.creator) {
+        // Technologies holding the same product agree, since one writer recorded both.
+        declared_creators_.insert_or_assign(key, dictionary.declared_creator[row]);
+      }
       auto& found = locations_[key];
       // One technology may hold a product for several hierarchies, but only once per hierarchy.
       auto const same_hierarchy = [&](product_location const& location) {
@@ -121,6 +132,21 @@ namespace form::detail::experimental {
                                        .navigation_container = dictionary.navigation_container[row],
                                        .navigation_column = dictionary.navigation_column[row]});
     }
+  }
+
+  std::vector<product_creators> navigation_catalog::creators(std::string const& stage,
+                                                             std::string const& label) const
+  {
+    std::vector<product_creators> result;
+    for (auto const& key : locations_ | std::views::keys) {
+      if (key.stage == stage && key.label == label) {
+        auto const declared = declared_creators_.find(key);
+        result.push_back(
+          {.written = key.creator,
+           .declared = declared == declared_creators_.end() ? key.creator : declared->second});
+      }
+    }
+    return result;
   }
 
   std::vector<product_location> const& navigation_catalog::locations(
@@ -219,6 +245,13 @@ namespace form::detail::experimental {
       dictionary.hierarchy_key = column(dictionary_hierarchy_key_column);
       dictionary.navigation_container = column(dictionary_navigation_container_column);
       dictionary.navigation_column = column(dictionary_navigation_column_column);
+      try {
+        dictionary.declared_creator = column(dictionary_declared_creator_column);
+      } catch (std::exception const&) {
+        // The file predates the column, so each product is identified by the creator it was
+        // written under.
+        dictionary.declared_creator.clear();
+      }
     } catch (std::exception const& e) {
       error("file '" + file_name + "' lists '" +
             std::string{form::technology::on_disk_token(technology)} +

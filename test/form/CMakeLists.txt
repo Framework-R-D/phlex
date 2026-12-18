@@ -471,7 +471,8 @@ target_link_libraries(generate_waveform PRIVATE phlex::module phlex::form form_t
 # job does not write the wires that the association refers to.
 if(FORM_USE_ROOT_STORAGE)
   add_library(association_example MODULE association_example_module.cpp)
-  target_link_libraries(association_example PRIVATE phlex::module)
+  target_link_libraries(association_example PRIVATE phlex::module form)
+  target_include_directories(association_example PRIVATE ${PROJECT_SOURCE_DIR})
 
   add_executable(form_association_check form_association_check.cpp)
   target_link_libraries(form_association_check PRIVATE form phlex::model)
@@ -508,6 +509,85 @@ if(FORM_USE_ROOT_STORAGE)
     form_association
     REQUIRED_FIXTURES
     job:form_association_write
+  )
+
+  # A fresh process reads the association from the file without the wires: the payload and the
+  # identities of both sides are there although the wire links cannot be followed.
+  cet_test(
+    job:form_association_read_unresolved
+    HANDBUILT
+    TEST_EXEC
+    phlex::phlex
+    TEST_ARGS
+    -c
+    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_read_unresolved.jsonnet
+    DIRTY_WORKDIR
+    TEST_WORKDIR
+    form_association
+    REQUIRED_FIXTURES
+    job:form_association_write
+    TEST_PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "association_example: read payloads and identities in 4 spills, 7 pairs"
+    ENVIRONMENT
+    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+  )
+
+  # With the wires written as well, a fresh process follows both sides of every pair. The
+  # reading job configures no creators: products keep the identity the file records.
+  cet_test(
+    job:form_association_write_all
+    HANDBUILT
+    TEST_EXEC
+    phlex::phlex
+    TEST_ARGS
+    -c
+    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_write_all.jsonnet
+    TEST_WORKDIR
+    form_association_all
+    TEST_PROPERTIES
+    ENVIRONMENT
+    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+  )
+  cet_test(
+    job:form_association_read_all
+    HANDBUILT
+    TEST_EXEC
+    phlex::phlex
+    TEST_ARGS
+    -c
+    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_read_all.jsonnet
+    DIRTY_WORKDIR
+    TEST_WORKDIR
+    form_association_all
+    REQUIRED_FIXTURES
+    job:form_association_write_all
+    TEST_PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "association_example: followed both sides in 4 spills, 7 pairs"
+    ENVIRONMENT
+    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
+  )
+
+  # A target read from a file needs its type; the job says so instead of finding no provider.
+  cet_test(
+    job:form_association_read_untyped_targets
+    HANDBUILT
+    TEST_EXEC
+    phlex::phlex
+    TEST_ARGS
+    -c
+    ${CMAKE_CURRENT_SOURCE_DIR}/form_association_read_untyped_targets.jsonnet
+    DIRTY_WORKDIR
+    TEST_WORKDIR
+    form_association_all
+    REQUIRED_FIXTURES
+    job:form_association_write_all
+    TEST_PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "cannot provide product '(wires|hits)' from 'association_all.root' because its selector does not state a C\\+\\+ type"
+    ENVIRONMENT
+    "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}:${CMAKE_BINARY_DIR}/form"
   )
 
   # An association that the layout cannot represent is rejected when it is written.

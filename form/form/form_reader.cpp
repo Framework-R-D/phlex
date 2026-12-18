@@ -3,12 +3,14 @@
 #include "form_reader.hpp"
 
 #include "core/cell_index.hpp"
+#include "core/product_identity.hpp"
 #include "form/config.hpp"
 #include "form/product_with_name.hpp"
 #include "persistence/ipersistence_reader.hpp"
 
 #include <string>
 #include <typeinfo>
+#include <utility>
 #include <vector>
 
 namespace form::experimental {
@@ -43,6 +45,16 @@ namespace form::experimental {
                                     std::type_info const& type)
   {
     pers_reader_->prime(creator, stage, product_name, type);
+  }
+
+  std::vector<recorded_creator> form_reader_interface::creators(std::string const& stage,
+                                                                std::string const& product_name)
+  {
+    std::vector<recorded_creator> result;
+    for (auto& [written, declared] : pers_reader_->list_creators(stage, product_name)) {
+      result.push_back({.written = std::move(written), .declared = std::move(declared)});
+    }
+    return result;
   }
 
   std::vector<std::string> form_reader_interface::indices(std::string const& creator,

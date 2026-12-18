@@ -323,3 +323,105 @@ TEST_CASE("Associations that cannot be represented are not laid out for writing"
                         ContainsSubstring("nor one of its ancestors"));
   }
 }
+
+TEST_CASE("An association is rebuilt from what was laid out for writing", "[references]")
+{
+  fixture const f;
+  auto const* const name = "find_hits/wire_hits";
+  wire_hits_t assns;
+  assns.add(ref_to(f.wires_h(), 0), ref_to(f.hits_h(), 1), 0.25);
+  assns.add(ref_to(f.wires_h(), 2), ref_to(f.hits_h(), 3), 0.75);
+  auto const layout = layout_for_writing(assns, *f.apa, name);
+  std::vector const payloads{0.25, 0.75};
+
+  SECTION("with a payload")
+  {
+    auto const restored =
+      wire_hits_t::from_stored(layout.targets, *layout.left, *layout.right, payloads, name);
+    REQUIRE(restored.size() == assns.size());
+    CHECK(restored.fully_bound());
+    for (std::size_t i = 0; i != assns.size(); ++i) {
+      CHECK(restored.rows()[i] == assns.rows()[i]);
+    }
+    CHECK(std::get<bound_target>(restored.left_column().targets().front()) == f.wire_target());
+    CHECK(std::get<bound_target>(restored.right_column().targets().front()) == f.hit_target());
+  }
+
+  SECTION("without a payload")
+  {
+    auto const restored =
+      wire_hit_pairs_t::from_stored(layout.targets, *layout.left, *layout.right, name);
+    REQUIRE(restored.size() == 2);
+    CHECK(restored.rows()[1].left == ref_to(f.wires_h(), 2));
+    CHECK(restored.rows()[1].right == ref_to(f.hits_h(), 3));
+  }
+
+  SECTION("with no pairs")
+  {
+    wire_hits_t const empty;
+    auto const empty_layout = layout_for_writing(empty, *f.apa, name);
+    auto const restored = wire_hits_t::from_stored(empty_layout.targets, {}, {}, {}, name);
+    CHECK(restored.empty());
+    CHECK(restored.left_column().targets().empty());
+  }
+
+  SECTION("with a target that has an empty suffix")
+  {
+    product_specification const unnamed_spec{
+      "find_hits", empty_string{}, make_type_id<std::vector<hit>>()};
+    auto const unnamed_hits_h = make_handle(f.hits, *f.apa, unnamed_spec);
+    wire_hit_pairs_t pairs;
+    pairs.add(ref_to(f.wires_h(), 1), ref_to(unnamed_hits_h, 2));
+    auto const pairs_layout = layout_for_writing(pairs, *f.apa, name);
+    auto const restored = wire_hit_pairs_t::from_stored(
+      pairs_layout.targets, *pairs_layout.left, *pairs_layout.right, name);
+    CHECK(restored.rows()[0] == pairs.rows()[0]);
+  }
+}
+
+TEST_CASE("Stored columns that do not describe an association are refused", "[references]")
+{
+  fixture const f;
+  auto const* const name = "find_hits/wire_hits";
+  wire_hits_t assns;
+  assns.add(ref_to(f.wires_h(), 0), ref_to(f.hits_h(), 1), 0.25);
+  auto const layout = layout_for_writing(assns, *f.apa, name);
+  using indices = element_indices;
+  auto const refused = [&](std::vector<std::string> const& targets,
+                           indices left,
+                           indices right,
+                           std::vector<double> payloads,
+                           std::string const& reason) {
+    CHECK_THROWS_WITH(wire_hits_t::from_stored(
+                        targets, std::move(left), std::move(right), std::move(payloads), name),
+                      ContainsSubstring("Cannot read association find_hits/wire_hits") &&
+                        ContainsSubstring(reason));
+  };
+
+  auto other_version = layout.targets;
+  other_version.front() = "phlex-association/2";
+  refused(other_version, {0}, {1}, {0.25}, "its layout is \"phlex-association/2\"");
+  refused({}, {0}, {1}, {0.25}, "its layout is \"\"");
+
+  refused(layout.targets, {0, 1}, {1}, {0.25, 0.5}, "2 left references and 1 right references");
+  refused(layout.targets, {0}, {1}, {}, "0 payload values for 1 left references");
+  refused(layout.targets, {}, {}, {}, "it has no pairs but describes targets");
+
+  auto too_short = layout.targets;
+  too_short.pop_back();
+  refused(too_short, {0}, {1}, {0.25}, "its target description has 7 entries instead of 8");
+
+  refused(layout.targets,
+          {reference_column::no_element},
+          {1},
+          {0.25},
+          "its left index column contains the value reserved for whole-product references");
+
+  auto bad_cell = layout.targets;
+  bad_cell.back() = "spill:1";
+  refused(bad_cell, {0}, {1}, {0.25}, "its right target is not valid");
+
+  auto bad_creator = layout.targets;
+  bad_creator[1] = "not a name";
+  refused(bad_creator, {0}, {1}, {0.25}, "its left target is not valid");
+}

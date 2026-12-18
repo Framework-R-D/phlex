@@ -12,6 +12,9 @@ namespace form::experimental {
     // The configured product whose destinations this container uses, when it is one of
     // several containers written for that product.  Empty means 'label'.
     std::string configured_as{};
+    // The creator the product is identified by in Phlex, when that is not the creator it is
+    // written under. Empty means it is the same.
+    std::string declared_creator{};
   };
 }
 

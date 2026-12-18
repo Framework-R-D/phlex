@@ -3,6 +3,6 @@ local job = import 'form_association_write.jsonnet';
 
 job {
   modules+: {
-    hit_finder+: { whole_wires: true },
+    hit_finder+: { mode: 'whole_wires' },
   },
 }
