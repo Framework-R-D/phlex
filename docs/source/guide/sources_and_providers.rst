@@ -44,6 +44,20 @@ Algorithms select this example's product with ``.creator = "input"`` and ``.suff
 If two providers produce indistinguishable data products, Phlex reports the product, both plugin labels when available, and the source locations of both declarations.
 For explicit providers the location points to the ``output_product`` call; for implicit providers it points to the construction of the ``provider_bundle``.
 
+An explicit provider can declare :doc:`resources` after the layer in ``index_family``.
+Phlex passes them after the data-cell index in declaration order.
+For example, suppose ``input_file`` is a registered serialized resource with ``token_type`` equal to ``input_file*``:
+
+.. code-block:: cpp
+
+   m.provide([](phlex::data_cell_index const& id, input_file* file) {
+               return file->read_hits(id.number());
+             }, phlex::concurrency::unlimited)
+     .index_family("event", phlex::resource<input_file>{})
+     .output_product("reader", "hits");
+
+Even with ``concurrency::unlimited``, only one provider or other algorithm declaring this resource can use the file at a time.
+
 Sources and implicit providers
 ------------------------------
 

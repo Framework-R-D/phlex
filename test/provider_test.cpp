@@ -361,7 +361,7 @@ TEST_CASE("Provider nodes preserve the bundle origin and advertised product crea
                                .layer = "spill",
                                .stage = "previous_process"};
 
-  detail::provider_node const node{graph, bundle, "reader", "input"};
+  detail::implicit_provider_node const node{graph, bundle, "reader", "input"};
   CHECK_THAT(
     node.origin(),
     ContainsSubstring("provider_test.cpp:" + std::to_string(bundle.location.line()) + ":"));

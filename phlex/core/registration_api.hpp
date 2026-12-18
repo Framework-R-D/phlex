@@ -8,7 +8,6 @@
 #include "phlex/core/node_catalog.hpp"
 #include "phlex/core/observer_node.hpp"
 #include "phlex/core/predicate_node.hpp"
-#include "phlex/core/provider_bundle.hpp"
 #include "phlex/core/provider_node.hpp"
 #include "phlex/core/resource_api.hpp"
 #include "phlex/core/transform_node.hpp"
@@ -23,7 +22,6 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <source_location>
@@ -201,22 +199,28 @@ namespace phlex::detail {
                  AlgorithmBits alg,
                  concurrency c,
                  tbb::flow::graph& g,
-                 node_catalog& nodes) :
+                 node_catalog& nodes,
+                 resource_catalog& resources) :
       config_{config},
       stage_{stage},
       alg_{std::move(alg)},
       concurrency_{c},
       graph_{g},
-      providers_{nodes.providers}
+      providers_{nodes.providers},
+      resources_{resources}
     {
     }
 
-    /// @brief Selects the data layer whose indices are passed to the provider.
-    template <typename T>
+    /// @brief Selects the index layer and declares resources passed after the index.
+    template <typename T, typename... Resources>
       requires std::constructible_from<identifier, T>
-    [[nodiscard]] auto index_family(T&& layer)
+    [[nodiscard]] auto index_family(T&& layer, resource<Resources>...)
     {
-      return output_api{std::move(*this), identifier{std::forward<T>(layer)}};
+      using split = resource_split<resource<Resources>...>;
+      static_assert(
+        AlgorithmBits::number_inputs == 1 + split::number_resources,
+        "Declare one resource in index_family(...) for each provider parameter after the index.");
+      return output_api<Resources...>{std::move(*this), identifier{std::forward<T>(layer)}};
     }
 
   private:
@@ -226,9 +230,11 @@ namespace phlex::detail {
     AlgorithmBits alg_;
     concurrency concurrency_;
     // Non-owning reference to the TBB graph; this class is a short-lived registration builder.
-    tbb::flow::graph& graph_;   // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
-    provider_nodes& providers_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+    tbb::flow::graph& graph_;     // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+    provider_nodes& providers_;   // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+    resource_catalog& resources_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
 
+    template <typename... Resources>
     class output_api {
     public:
       output_api(provider_api&& provider, identifier layer) :
@@ -262,24 +268,18 @@ namespace phlex::detail {
         product_specification output_spec(
           std::move(creator), std::move(suffix), make_type_id<return_type_t>());
 
-        // Clang's analyzer loses track of libc++'s heap-backed std::function here.
-        // The capture owns the callable and moves with the lambda into the provider node.
-        // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
-        auto type_erased_alg =
-          [alg = provider_.alg_.release_algorithm()](data_cell_index const& index) {
-            return product_for(std::invoke(alg, index));
-          };
-
-        provider_bundle bundle{.provider_function = std::move(type_erased_alg),
-                               .max_concurrency = provider_.concurrency_,
-                               .spec = std::move(output_spec),
-                               .layer = std::move(layer_),
-                               .stage = std::move(stage),
-                               .location = location};
-        provider_.providers_.push_back(std::make_unique<provider_node>(
+        provider_.providers_.push_back(std::make_unique<explicit_provider_node<Resources...>>(
           provider_.graph_,
-          std::move(bundle),
-          std::optional<identifier>{plugin_label(provider_.config_)}));
+          provider_.concurrency_.value,
+          provider_.resources_,
+          provider_.alg_.release_algorithm(),
+          provider_origin{.plugin_label =
+                            std::optional<identifier>{plugin_label(provider_.config_)},
+                          .source_name = {},
+                          .location = location},
+          std::move(output_spec),
+          std::move(layer_),
+          std::move(stage)));
         return provider_handle{*provider_.providers_.back()};
       }
 
