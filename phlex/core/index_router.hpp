@@ -62,11 +62,7 @@ namespace phlex::detail {
     // map of node name to its input ports
     using head_ports_t = std::map<std::string, named_input_ports_t>;
 
-    struct provider_input_port_t {
-      product_selector input_product;
-      tbb::flow::receiver<index_message>* port{};
-    };
-    using provider_input_ports_t = std::map<std::string, provider_input_port_t>;
+    using provider_input_ports_t = std::map<tbb::flow::receiver<index_message>*, product_selector>;
 
     // Keeps an unfold's input layers together with the child layer it produces. Only the deepest
     // input on a compatible ancestor chain parents the children and receives the unfold's flush.
@@ -118,7 +114,8 @@ namespace phlex::detail {
     void establish_layer_hierarchy(
       std::vector<phlex::experimental::layer_path> const& layer_paths_from_driver,
       unfold_data const& unfolds);
-    void wire_provider_index_sets(tbb::flow::graph& g, provider_input_ports_t provider_input_ports);
+    void wire_provider_index_sets(tbb::flow::graph& g,
+                                  provider_input_ports_t const& provider_input_ports);
     void build_multilayer_join_slots(
       tbb::flow::graph& g, std::map<std::string, join_registration> const& multilayer_join_ports);
     internal::index_set_node_ptr index_set_node_for(phlex::experimental::layer_path const& layer);

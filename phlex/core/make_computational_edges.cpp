@@ -174,11 +174,11 @@ namespace phlex::detail {
           if (auto* matched_provider =
                 find_matching_provider(explicit_providers, input_product, stage)) {
             auto const provider_name = matched_provider->name().to_string();
-            auto&& [it, _] = provider_input_ports.try_emplace(
-              provider_name, input_product, matched_provider->input_port());
+            auto const [it, _] =
+              provider_input_ports.try_emplace(matched_provider->input_port(), input_product);
             // Rewrite the stored layer if it's empty
             if (!input_product.layer) {
-              it->second.input_product.layer = matched_provider->layer();
+              it->second.layer = matched_provider->layer();
             }
             spdlog::debug("Connecting provider {} to node {} (product: {})",
                           provider_name,
@@ -284,12 +284,10 @@ namespace phlex::detail {
           auto const max_concurrency = bundle.max_concurrency.value;
           auto node =
             std::make_unique<provider_node>(g, phlex::node_name{provider_name}, std::move(bundle));
-          auto it =
-            provider_input_ports.try_emplace(provider_name, input_product, node->input_port())
-              .first;
+          auto const [it, _] = provider_input_ports.try_emplace(node->input_port(), input_product);
           // Rewrite the stored layer if it's empty
           if (!input_product.layer) {
-            it->second.input_product.layer = node->layer();
+            it->second.layer = node->layer();
           }
           make_edge(node->output_port(), *port);
           selected_providers.push_back(
