@@ -15,11 +15,11 @@
 // =======================================================================================
 
 #include "phlex/core/framework_graph.hpp"
-#include "phlex/core/product_selector.hpp"
-#include "phlex/core/resource_api.hpp"
-#include "phlex/model/data_cell_index.hpp"
-#include "phlex/model/handle.hpp"
-#include "phlex/model/layer_path.hpp"
+#include "phlex/data_cell_index.hpp"
+#include "phlex/experimental/layer_path.hpp"
+#include "phlex/handle.hpp"
+#include "phlex/module.hpp"
+#include "phlex/product_selector.hpp"
 #include "phlex/utilities/sleep_for.hpp"
 #include "phlex/utilities/thread_counter.hpp"
 #include "plugins/layer_generator.hpp"

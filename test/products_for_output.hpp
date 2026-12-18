@@ -1,7 +1,7 @@
 #ifndef TEST_PRODUCTS_FOR_OUTPUT_HPP
 #define TEST_PRODUCTS_FOR_OUTPUT_HPP
 
-#include "phlex/model/product_store.hpp"
+#include "phlex/experimental/product_store.hpp"
 
 #include <fmt/std.h>
 #include <spdlog/spdlog.h>

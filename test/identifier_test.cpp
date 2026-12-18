@@ -1,5 +1,7 @@
 #include "phlex/configuration.hpp"
-#include "phlex/model/identifier.hpp"
+#include "phlex/experimental/product_specification.hpp"
+#include "phlex/identifier.hpp"
+#include "phlex/model/identifier_or_empty.hpp"
 
 #include <boost/json/object.hpp>
 #include <boost/json/parse.hpp>
@@ -22,7 +24,9 @@
 #include <utility>
 
 using phlex::identifier;
-using namespace phlex::experimental;
+using phlex::detail::empty_string;
+using phlex::detail::identifier_or_empty;
+using phlex::experimental::suffix_t;
 using namespace phlex::literals;
 using namespace std::string_view_literals;
 

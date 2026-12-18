@@ -16,11 +16,11 @@
 // higher than the data layer processed by square and add nodes.
 // =======================================================================================
 
-#include "phlex/core/fold/send.hpp"
 #include "phlex/core/framework_graph.hpp"
-#include "phlex/core/product_selector.hpp"
-#include "phlex/model/data_cell_index.hpp"
-#include "phlex/model/handle.hpp"
+#include "phlex/data_cell_index.hpp"
+#include "phlex/experimental/send.hpp"
+#include "phlex/handle.hpp"
+#include "phlex/product_selector.hpp"
 #include "plugins/layer_generator.hpp"
 #include "test/products_for_output.hpp"
 

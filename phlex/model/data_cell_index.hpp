@@ -4,7 +4,7 @@
 // IWYU pragma: private, include "phlex/data_cell_index.hpp"
 
 #include "phlex/export/model.hpp"
-#include "phlex/model/fwd.hpp"
+#include "phlex/model/data_cell_index_fwd.hpp" // IWYU pragma: export
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/layer_path.hpp"
 

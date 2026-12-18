@@ -4,19 +4,12 @@
 // IWYU pragma: private, include "phlex/provider_bundle.hpp"
 
 #include "phlex/concurrency.hpp"
+#include "phlex/experimental/provider_function.hpp"
 #include "phlex/export/core.hpp"
-#include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/product_specification.hpp"
-#include "phlex/model/products.hpp"
 
-#include <functional>
 #include <vector>
-
-namespace phlex::experimental {
-  // This implicit-provider construction API is experimental and may change before promotion.
-  using provider_function = std::function<product_ptr(data_cell_index const&)>;
-}
 
 namespace phlex {
   /// @brief Description of one implicit provider, returned by @c source::create_providers().

@@ -3,7 +3,7 @@
 #ifndef FORM_FORM_FORM_SOURCE_TYPE_REGISTRY_HPP
 #define FORM_FORM_FORM_SOURCE_TYPE_REGISTRY_HPP
 
-#include "phlex/model/products.hpp"
+#include "phlex/experimental/product.hpp"
 
 #include <functional>
 #include <stdexcept>

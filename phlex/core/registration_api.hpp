@@ -17,6 +17,7 @@
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
+#include "phlex/model/product_specification.hpp"
 
 #include <array>
 #include <concepts>

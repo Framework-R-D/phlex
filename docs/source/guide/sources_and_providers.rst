@@ -20,11 +20,10 @@ A plugin with a ``PHLEX_REGISTER_PROVIDERS`` entry point (from
 
    #include "phlex/configuration.hpp"
    #include "phlex/data_cell_index.hpp"
-   #include "phlex/product_selector.hpp"
+   #include "phlex/identifier.hpp"
    #include "phlex/source.hpp"
 
    #include <string>
-   #include <utility>
 
    PHLEX_REGISTER_PROVIDERS(m, config)
    {
@@ -51,8 +50,13 @@ It derives from ``phlex::source`` and is registered with
 
 .. code-block:: cpp
 
+   #include "phlex/concurrency.hpp"
    #include "phlex/configuration.hpp"
    #include "phlex/data_cell_index.hpp"
+   #include "phlex/experimental/product.hpp"
+   #include "phlex/experimental/product_specification.hpp"
+   #include "phlex/experimental/type_id.hpp"
+   #include "phlex/identifier.hpp"
    #include "phlex/product_selector.hpp"
    #include "phlex/provider_bundle.hpp"
    #include "phlex/source.hpp"
@@ -70,7 +74,7 @@ It derives from ``phlex::source`` and is registered with
      phlex::provider_bundles create_providers(phlex::product_selector const& selector) override
      {
        using namespace phlex::experimental;
-       identifier const layer{"event"};
+       phlex::identifier const layer{"event"};
        product_specification spec{"reader", "tracks", make_type_id<std::vector<Track>>()};
        if (not selector.match(spec, layer, stage_)) {
          return {};
@@ -156,5 +160,7 @@ Experimental provider interfaces
 The provider product-construction interfaces that use ``phlex::experimental``
 types (``product_specification``, ``make_type_id``, ``product_for``,
 ``product_ptr`` and ``provider_function``) are experimental and may change.
+Code that names ``provider_function`` directly can include ``phlex/experimental/provider_function.hpp``.
+Code that names ``suffix_t`` directly can include ``phlex/experimental/product_specification.hpp``.
 Code written for Phlex v0.3 that spells them with ``phlex::detail`` must be
 updated.
