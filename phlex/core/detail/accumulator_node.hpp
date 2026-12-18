@@ -1,12 +1,14 @@
 #ifndef PHLEX_CORE_DETAIL_ACCUMULATOR_NODE_HPP
 #define PHLEX_CORE_DETAIL_ACCUMULATOR_NODE_HPP
 
+#include "phlex/core/bind_local_references.hpp"
 #include "phlex/core/fold/send.hpp"
 #include "phlex/core/message.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/signed_size.hpp"
 
+#include <boost/mp11/algorithm.hpp>
 #include <gsl/pointers>
 #include <oneapi/tbb/concurrent_hash_map.h>
 #include <oneapi/tbb/concurrent_queue.h>
@@ -19,6 +21,8 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <tuple>
+#include <utility>
 
 namespace phlex::detail::internal {
 
@@ -38,19 +42,22 @@ namespace phlex::detail::internal {
       std::invoke(f, *accumulator_, args...);
     }
 
-    /// Move contents of accumulator into a `products`
-    /// @param output Product specifications to use for `products`
-    products release_as_products(phlex::experimental::product_specifications const& output)
+    /// Bind references in the publishable result before moving it into the product store.
+    products release_as_products(output_binding_context const& context)
     {
       auto result = std::move(accumulator_);
       using namespace phlex::experimental;
 
-      // Rely on NRVO
       products new_products{num_outputs};
+      auto publish = [&](auto&& output) {
+        using output_types = boost::mp11::mp_flatten<std::tuple<sendable_t>>;
+        bind_local_references<output_types>(output, context);
+        new_products.add_all(context.specs, std::move(output));
+      };
       if constexpr (has_send<T>) {
-        new_products.add_all(output, send(std::move(*result)));
+        publish(send(std::move(*result)));
       } else {
-        new_products.add_all(output, std::move(*result));
+        publish(std::move(*result));
       }
       return new_products;
     }
@@ -77,8 +84,9 @@ namespace phlex::detail::internal {
                                std::size_t original_id)
     {
       // Only used to release the entire result
+      auto products = partial_result->release_as_products({*index, *stage, output, origin});
       auto store = std::make_shared<phlex::experimental::product_store>(
-        index, node_name, stage, partial_result->release_as_products(output), origin);
+        index, node_name, stage, std::move(products), origin);
       partial_result.reset();
       return {.store = std::move(store), .id = original_id};
     }

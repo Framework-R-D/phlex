@@ -25,8 +25,12 @@
 
 #include "phlex/core/framework_graph.hpp"
 #include "phlex/core/product_selector.hpp"
+#include "phlex/core/reference_resolution.hpp"
 #include "phlex/core/resource_api.hpp"
+#include "phlex/model/association.hpp"
 #include "phlex/model/data_cell_index.hpp"
+#include "phlex/model/handle.hpp"
+#include "phlex/model/reference_token.hpp"
 #include "phlex/utilities/sleep_for.hpp"
 #include "phlex/utilities/thread_counter.hpp"
 #include "plugins/layer_generator.hpp"
@@ -35,6 +39,8 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -351,4 +357,65 @@ TEST_CASE("Multi-output fold", "[graph][fold]")
   CHECK(g.execution_count("run_add_and_count") == std::size_t{index_limit} * number_limit);
   CHECK(g.execution_count("verify_run_sum") == index_limit);
   CHECK(g.execution_count("verify_run_count") == index_limit);
+}
+
+TEST_CASE("A fold binds local references against its final outputs", "[graph][fold][references]")
+{
+  using experimental::ref;
+  using values_t = std::vector<unsigned int>;
+  using pairs_t = experimental::association<unsigned int, unsigned int, unsigned int>;
+  using view_t = experimental::resolved_association<unsigned int, unsigned int, unsigned int>;
+  constexpr std::size_t count = 5;
+  auto const invalid = GENERATE(false, true);
+
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("run", {.parent_layer = "job", .count = 1});
+  gen->add_layer("event", {.parent_layer = "run", .count = count});
+  auto g = phlex::detail::framework_graph::without_driver("test");
+  g.add_driver(gen);
+  g.provide("provide_number", provide_number, concurrency::unlimited)
+    .output_product("input", "number", "event");
+  g.fold(
+     "collect_pairs",
+     [invalid](values_t& values, pairs_t& pairs, unsigned int number) {
+       auto const position = values.size();
+       values.push_back(number);
+       pairs.add(
+         ref<unsigned int>::local(0), ref<unsigned int>::local(invalid ? count : position), number);
+     },
+     concurrency::serial,
+     "run")
+    .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "number"})
+    .output_product_suffixes("values", "pairs");
+
+  product_selector const values{.creator = "collect_pairs", .layer = "run", .suffix = "values"};
+  g.observe("check_pairs",
+            [](handle<values_t> final_values, view_t const& pairs) {
+              REQUIRE(pairs.size() == count);
+              REQUIRE(final_values->size() == count);
+              REQUIRE_FALSE(final_values.origin().empty());
+              for (auto const& row : pairs) {
+                CHECK(row.left.get() == &final_values->front());
+                CHECK(row.right.get() == &final_values->at(*row.right_token.element));
+                CHECK(*row.right == *row.data);
+              }
+              for (auto const& row : pairs.source().rows()) {
+                auto const guard = row.right.guard();
+                REQUIRE(guard);
+                CHECK(guard->origin == final_values.origin());
+                CHECK(guard->size == final_values->size());
+              }
+            })
+    .input_family(values,
+                  resolve<pairs_t>({.creator = "collect_pairs", .layer = "run", .suffix = "pairs"},
+                                   values,
+                                   values));
+
+  if (invalid) {
+    CHECK_THROWS_WITH(g.execute(), Catch::Matchers::ContainsSubstring("Cannot bind local"));
+    CHECK(g.execution_count("check_pairs") == 0u);
+  } else {
+    g.execute();
+    CHECK(g.execution_count("check_pairs") == 1u);
+  }
 }
