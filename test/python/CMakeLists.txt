@@ -244,6 +244,19 @@ set_tests_properties(
 list(APPEND ACTIVE_PY_CPHLEX_TESTS py:invalid_transform_name)
 
 add_test(
+  NAME py:retained_module
+  COMMAND phlex::phlex -c ${CMAKE_CURRENT_SOURCE_DIR}/pyretained_module.jsonnet --stage test
+)
+set_tests_properties(
+  py:retained_module
+  PROPERTIES
+    FAIL_REGULAR_EXPRESSION "AssertionError;ModuleNotFoundError;ImportError"
+    PASS_REGULAR_EXPRESSION
+      "RuntimeError: phlex module wrapper cannot be used outside PHLEX_REGISTER_ALGORITHMS"
+)
+list(APPEND ACTIVE_PY_CPHLEX_TESTS py:retained_module)
+
+add_test(
   NAME py:mismatch_variant
   COMMAND phlex::phlex -c ${CMAKE_CURRENT_SOURCE_DIR}/pymismatch_variant.jsonnet --stage test
 )
