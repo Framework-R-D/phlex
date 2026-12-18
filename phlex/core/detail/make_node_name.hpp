@@ -6,6 +6,7 @@
 // This simple utility is placed in an implementation file to avoid including the
 // phlex/configuration.hpp in framework code.
 
+#include <optional>
 #include <string_view>
 
 namespace phlex {
@@ -13,7 +14,8 @@ namespace phlex {
   class node_name;
 }
 
-namespace phlex::experimental::internal {
+namespace phlex::detail {
+  PHLEX_EXPORT_CORE std::optional<std::string_view> plugin_label(configuration const* config);
   PHLEX_EXPORT_CORE node_name make_node_name(configuration const* config, std::string_view name);
 }
 

@@ -72,7 +72,7 @@ namespace phlex::detail {
                      std::vector<std::string>& errors,
                      resource_catalog& resources) :
       config_{config},
-      name_{phlex::experimental::internal::make_node_name(config, name)},
+      name_{make_node_name(config, name)},
       stage_{stage},
       alg_{std::move(alg)},
       concurrency_{c},
@@ -192,7 +192,7 @@ namespace phlex::detail {
                  std::vector<std::string>& errors,
                  resource_catalog& resources) :
       config_{config},
-      name_{phlex::experimental::internal::make_node_name(config, name)},
+      name_{make_node_name(config, name)},
       stage_{stage},
       alg_{std::move(alg)},
       concurrency_{c},
@@ -291,7 +291,7 @@ namespace phlex::detail {
              std::string partition,
              InitArgs&&... init_args) :
       config_{config},
-      name_{phlex::experimental::internal::make_node_name(config, name)},
+      name_{make_node_name(config, name)},
       stage_{stage},
       alg_{std::move(alg)},
       concurrency_{c},
@@ -411,7 +411,7 @@ namespace phlex::detail {
                std::string destination_data_layer) :
       config_{config},
       registrar_{nodes.registrar_for<unfold_ptr>(errors)},
-      name_{phlex::experimental::internal::make_node_name(config, name)},
+      name_{make_node_name(config, name)},
       stage_{stage},
       concurrency_{c.value},
       graph_{g},

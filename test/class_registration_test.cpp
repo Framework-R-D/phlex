@@ -198,6 +198,6 @@ TEST_CASE("Internal helper qualifies algorithm names with module proxy plugin la
   auto const proxy = g.module_proxy(config);
   auto const bound = proxy.make<test_struct>();
 
-  CHECK(phlex::detail::internal::make_node_name(proxy, "find_hits") == node_name{"reco:find_hits"});
-  CHECK(phlex::detail::internal::make_node_name(bound, "find_hits") == node_name{"reco:find_hits"});
+  CHECK(phlex::detail::make_node_name(proxy, "find_hits") == node_name{"reco:find_hits"});
+  CHECK(phlex::detail::make_node_name(bound, "find_hits") == node_name{"reco:find_hits"});
 }
