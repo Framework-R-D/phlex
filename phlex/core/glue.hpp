@@ -113,7 +113,7 @@ namespace phlex::detail {
                  concurrency c)
     {
       return provider_api{
-        config_, stage_, algorithm_bits{bound_obj_, std::move(f)}, c, graph_, nodes_};
+        config_, stage_, algorithm_bits{bound_obj_, std::move(f)}, c, graph_, nodes_, resources_};
     }
 
     // 'f' is a by-value sink: it is moved into algorithm_bits.  The clang-tidy

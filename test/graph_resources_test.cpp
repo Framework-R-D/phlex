@@ -4,9 +4,12 @@
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/utilities/sleep_for.hpp"
 #include "phlex/utilities/thread_counter.hpp"
+#include "plugins/layer_generator.hpp"
 #include "test/resources_for_testing.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <atomic>
 // Provides chrono literals used below but attributed to a transitive include by include-cleaner.
@@ -16,6 +19,74 @@ using namespace phlex;
 using namespace phlex::detail;
 using namespace phlex::test;
 using namespace std::chrono_literals;
+
+TEST_CASE("Providers require registered unlimited resources", "[graph][provider][resource]")
+{
+  auto g = framework_graph::with_default_driver("test");
+  auto provide = [](data_cell_index const&, integer_unlimited_resource const* number) {
+    return number->value;
+  };
+  auto register_provider = [&] {
+    g.provide(provide, concurrency::unlimited)
+      .index_family("job", resource<integer_unlimited_resource>{})
+      .output_product("input", "");
+  };
+  CHECK_THROWS_WITH(register_provider(),
+                    Catch::Matchers::ContainsSubstring("has not been registered"));
+  g.add_unlimited_resource<integer_unlimited_resource>(17);
+  register_provider();
+  int result{};
+  g.observe("read", [&result](int value) { result = value; })
+    .input_family(product_selector{.creator = "input"});
+  g.execute();
+  CHECK(result == 17);
+}
+
+TEST_CASE("Providers and observers share a serialized resource", "[graph][provider][resource]")
+{
+  constexpr int events = 16;
+  auto gen = experimental::layer_generator::make();
+  gen->add_layer("event", {.parent_layer = "job", .count = events});
+  auto g = framework_graph::without_driver("test");
+  g.add_driver(gen);
+  g.add_serialized_resource<custom_token_resource>();
+  g.add_unlimited_resource<integer_unlimited_resource>(7);
+
+  thread_counter::counter_type active{};
+  auto use_token = [&active](int token) {
+    thread_counter const guard{active};
+    spin_for(1ms);
+    return token;
+  };
+  auto provide =
+    [&use_token](data_cell_index const&, int token, integer_unlimited_resource const* offset) {
+      return use_token(token) + offset->value;
+    };
+  auto add_provider = [&](char const* creator) {
+    return g.provide(provide, concurrency::unlimited)
+      .index_family(
+        "event", resource<custom_token_resource>{}, resource<integer_unlimited_resource>{})
+      .output_product(creator, "");
+  };
+  auto const first = add_provider("first");
+  auto const second = add_provider("second");
+  std::atomic<int> verified{};
+  g.observe(
+     "verify",
+     [&use_token, &verified](int a, int b, int token) {
+       if (use_token(token) == 42 && a == 49 && b == 49) {
+         ++verified;
+       }
+     },
+     concurrency::unlimited)
+    .input_family(product_selector{.creator = "first", .layer = "event"},
+                  product_selector{.creator = "second", .layer = "event"},
+                  resource<custom_token_resource>{});
+  g.execute();
+  CHECK(first.execution_count() == events);
+  CHECK(second.execution_count() == events);
+  CHECK(verified == events);
+}
 
 TEST_CASE("registering a pointer resource with the graph", "[graph][resource]")
 {

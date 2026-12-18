@@ -3,6 +3,7 @@
 #include "phlex/core/message.hpp"
 #include "phlex/core/provider_bundle.hpp"
 #include "phlex/identifier.hpp"
+#include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"
 
@@ -19,41 +20,47 @@
 #include <utility>
 
 namespace phlex::detail {
-  provider_node::provider_node(tbb::flow::graph& g,
-                               provider_bundle bundle,
-                               std::optional<identifier> plugin_label,
-                               std::string source_name) :
-    origin_{.plugin_label = std::move(plugin_label),
-            .source_name = std::move(source_name),
-            .location = bundle.location},
-    output_{std::move(bundle.spec)},
-    layer_{std::move(bundle.layer)},
-    stage_{std::move(bundle.stage)},
-    provider_{
-      g,
-      bundle.max_concurrency.value,
-      [this, ft = std::move(bundle.provider_function)](index_message const& index_msg) -> message {
-        auto const [index, msg_id, _] = index_msg;
-
-        auto new_product = std::invoke(ft, *index);
-        ++calls_;
-
-        // The constructor argument 1uz specifies how many slots to reserve in the
-        // underlying product container.  For providers, only one data product is
-        // produced per input index.
-        products new_products{1uz};
-        new_products.add(output_, std::move(new_product));
-        auto store =
-          std::make_shared<phlex::experimental::product_store>(index,
-                                                               gsl::not_null{&output_.creator()},
-                                                               gsl::not_null{&stage_},
-                                                               std::move(new_products));
-
-        return {.store = std::move(store), .id = msg_id};
-      }}
+  provider_node::provider_node(provider_origin origin,
+                               experimental::product_specification output,
+                               identifier layer,
+                               identifier stage) :
+    origin_{std::move(origin)},
+    output_{std::move(output)},
+    layer_{std::move(layer)},
+    stage_{std::move(stage)}
   {
     spdlog::debug(
       "Created provider for {} in layer {}, stage {}", output_.to_string(), layer_, stage_);
+  }
+
+  implicit_provider_node::implicit_provider_node(tbb::flow::graph& g,
+                                                 provider_bundle bundle,
+                                                 std::optional<identifier> plugin_label,
+                                                 std::string source_name) :
+    provider_node{{.plugin_label = std::move(plugin_label),
+                   .source_name = std::move(source_name),
+                   .location = bundle.location},
+                  std::move(bundle.spec),
+                  std::move(bundle.layer),
+                  std::move(bundle.stage)},
+    provider_{g,
+              bundle.max_concurrency.value,
+              [this, ft = std::move(bundle.provider_function)](index_message const& input) {
+                return make_message(input, std::invoke(ft, *input.index));
+              }}
+  {
+  }
+
+  message provider_node::make_message(index_message const& input, experimental::product_ptr product)
+  {
+    ++calls_;
+    products new_products{1uz};
+    new_products.add(output_, std::move(product));
+    auto store = std::make_shared<experimental::product_store>(input.index,
+                                                               gsl::not_null{&output_.creator()},
+                                                               gsl::not_null{&stage_},
+                                                               std::move(new_products));
+    return {.store = std::move(store), .id = input.msg_id};
   }
 
   std::string provider_node::origin() const { return origin_.to_string(); }
