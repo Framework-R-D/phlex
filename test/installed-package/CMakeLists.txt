@@ -6,6 +6,15 @@ endif()
 # Preserve dependency discovery and the compiler environment, not Phlex's
 # directory-level compile options, definitions, include paths, or C++ standard.
 set(consumer_cache "")
+# The consumer has different build and source directories, so resolve the path here.
+if(NOT "${CMAKE_TOOLCHAIN_FILE}" STREQUAL "" AND NOT IS_ABSOLUTE "${CMAKE_TOOLCHAIN_FILE}")
+  foreach(toolchain_root IN ITEMS "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}")
+    if(EXISTS "${toolchain_root}/${CMAKE_TOOLCHAIN_FILE}")
+      set(CMAKE_TOOLCHAIN_FILE "${toolchain_root}/${CMAKE_TOOLCHAIN_FILE}")
+      break()
+    endif()
+  endforeach()
+endif()
 set(
   forwarded_variables
   CMAKE_CXX_COMPILER
