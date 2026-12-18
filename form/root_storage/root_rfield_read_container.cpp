@@ -171,6 +171,9 @@ namespace form::detail::experimental {
     try {
       view = std::make_unique<ROOT::RNTupleView<void>>(reader_->GetView(col_name(), nullptr, type));
     } catch (ROOT::RException const& e) {
+      if (reader_->GetDescriptor().FindFieldId(col_name()) == ROOT::kInvalidDescriptorId) {
+        throw column_not_found{"field " + col_name() + " does not exist"};
+      }
       //RNTupleView<void> will fail to create a field for fields written in streamer mode or for which type does not match the field's type on disk.  Passing an empty string for type forces it to create the same type of field as the object on disk.  Do this to handle streamer fields, then perform our own type check.
       view = std::make_unique<ROOT::RNTupleView<void>>(reader_->GetView(col_name(), nullptr, ""));
       //TClass takes the "std::" off of "std::vector<>" when RNTuple's on-disk format doesn't.  Convert RNTuple's type name to match TClass for manual type check because our dictionary of choice will likely be the same as TClass.

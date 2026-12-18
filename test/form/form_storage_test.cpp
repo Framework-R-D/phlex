@@ -2303,6 +2303,58 @@ TEST_CASE("Navigation catalog: a malformed dictionary is fatal, an absent one is
                     ContainsSubstring(navigation_dictionary_name(other)));
 }
 
+TEST_CASE("Navigation catalog: only an absent declared creator column triggers legacy fallback",
+          "[form]")
+{
+  using Catch::Matchers::ContainsSubstring;
+  auto const table = navigation_dictionary_name(technology);
+  form::experimental::config::tech_setting_config const settings;
+  auto write_dictionary = [&](std::string const& file_name, std::type_info const* optional_type) {
+    auto writer = create_storage_writer();
+    std::array<std::string, 7> const row{
+      "hits", "tracker", test_stage, "record/hits", "event", "nav_event", "tracker_row"};
+    std::vector<std::pair<placement, std::type_info const*>> columns;
+    for (std::size_t i = 0; i < row.size(); ++i) {
+      columns.emplace_back(
+        placement{file_name, build_full_label(table, product_dictionary_columns[i]), technology},
+        &typeid(std::string));
+    }
+    if (optional_type) {
+      columns.emplace_back(placement{file_name,
+                                     build_full_label(table, dictionary_declared_creator_column),
+                                     technology},
+                           optional_type);
+    }
+    writer->create_containers(columns, settings);
+    for (std::size_t i = 0; i < row.size(); ++i) {
+      writer->fill_container(columns[i].first, &row[i], typeid(std::string));
+    }
+    if (optional_type == &typeid(int)) {
+      int const wrong_type = 42;
+      writer->fill_container(columns.back().first, &wrong_type, typeid(int));
+    }
+    writer->commit_containers(columns.front().first);
+  };
+
+  auto const suffix = "_" + form::technology::to_string(technology) + ".root";
+  storage_reader storage;
+  SECTION("Legacy table without the column")
+  {
+    auto const file_name = "legacy_declared_creator" + suffix;
+    write_dictionary(file_name, nullptr);
+    auto const catalog = load_navigation_catalog(storage, file_name, {technology}, settings);
+    CHECK(catalog.creators(test_stage, "hits") ==
+          std::vector<product_creators>{{.written = "tracker", .declared = "tracker"}});
+  }
+  SECTION("Present but unreadable column")
+  {
+    auto const file_name = "invalid_declared_creator" + suffix;
+    write_dictionary(file_name, &typeid(int));
+    CHECK_THROWS_WITH(load_navigation_catalog(storage, file_name, {technology}, settings),
+                      ContainsSubstring(table) && ContainsSubstring("cannot be read"));
+  }
+}
+
 TEST_CASE("Navigation catalog: one product written for two hierarchies", "[form]")
 {
   std::string const file_name =

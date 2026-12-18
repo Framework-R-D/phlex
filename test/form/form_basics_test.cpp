@@ -729,7 +729,8 @@ TEST_CASE("navigation catalog: a product's declared creator is recorded beside i
   SECTION("as the dictionary states it")
   {
     auto dictionary = dictionary_of({i, j, sum, other_sum}, root_ttree);
-    dictionary.declared_creator = {"input", "input", "add:add", "other:add"};
+    dictionary.declared_creator =
+      std::vector<std::string>{"input", "input", "add:add", "other:add"};
     navigation_catalog catalog{"catalog.root"};
     catalog.add(root_ttree, dictionary);
 
@@ -755,10 +756,12 @@ TEST_CASE("navigation catalog: a product's declared creator is recorded beside i
   SECTION("but not with a column of the wrong length")
   {
     auto dictionary = dictionary_of({i, j}, root_ttree);
-    dictionary.declared_creator = {"input"};
-    navigation_catalog catalog{"catalog.root"};
-    CHECK_THROWS_WITH(catalog.add(root_ttree, dictionary),
-                      Catch::Matchers::ContainsSubstring("columns of different lengths"));
+    for (auto const& column : {std::vector<std::string>{}, std::vector<std::string>{"input"}}) {
+      dictionary.declared_creator = column;
+      navigation_catalog catalog{"catalog.root"};
+      CHECK_THROWS_WITH(catalog.add(root_ttree, dictionary),
+                        Catch::Matchers::ContainsSubstring("columns of different lengths"));
+    }
   }
 }
 

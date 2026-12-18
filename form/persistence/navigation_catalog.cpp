@@ -100,9 +100,8 @@ namespace form::detail::experimental {
       }
     }
 
-    // Absent from files written before the column existed.
-    auto const has_declared_creators = !dictionary.declared_creator.empty();
-    if (has_declared_creators && dictionary.declared_creator.size() != rows) {
+    auto const& declared = dictionary.declared_creator;
+    if (declared && declared->size() != rows) {
       error("the product dictionary for '" + token + "' in file '" + file_name_ +
             "' has columns of different lengths");
     }
@@ -111,9 +110,9 @@ namespace form::detail::experimental {
       product_identity const key{.creator = dictionary.creator[row],
                                  .stage = dictionary.stage[row],
                                  .label = dictionary.product_name[row]};
-      if (has_declared_creators && dictionary.declared_creator[row] != key.creator) {
+      if (declared && (*declared)[row] != key.creator) {
         // Technologies holding the same product agree, since one writer recorded both.
-        declared_creators_.insert_or_assign(key, dictionary.declared_creator[row]);
+        declared_creators_.insert_or_assign(key, (*declared)[row]);
       }
       auto& found = locations_[key];
       // One technology may hold a product for several hierarchies, but only once per hierarchy.
@@ -247,10 +246,9 @@ namespace form::detail::experimental {
       dictionary.navigation_column = column(dictionary_navigation_column_column);
       try {
         dictionary.declared_creator = column(dictionary_declared_creator_column);
-      } catch (std::exception const&) {
+      } catch (column_not_found const&) {
         // The file predates the column, so each product is identified by the creator it was
         // written under.
-        dictionary.declared_creator.clear();
       }
     } catch (std::exception const& e) {
       error("file '" + file_name + "' lists '" +

@@ -49,8 +49,8 @@ namespace form::detail::experimental {
     std::vector<std::string> hierarchy_key;
     std::vector<std::string> navigation_container;
     std::vector<std::string> navigation_column;
-    /// Empty for a file written before the column existed; otherwise one entry per product.
-    std::vector<std::string> declared_creator;
+    /// Absent for a file written before the column existed; otherwise one entry per product.
+    std::optional<std::vector<std::string>> declared_creator{};
   };
 
   /// The technology to read a product from, given every technology in the file that holds it.

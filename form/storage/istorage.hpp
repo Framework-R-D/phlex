@@ -12,6 +12,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -21,6 +22,12 @@ namespace form::detail::experimental {
   // Sentinel returned by the write chain when no addressable row was written
   // (e.g. the generic no-op container). A real row is always < this value.
   inline constexpr std::uint64_t invalid_row_id = std::numeric_limits<std::uint64_t>::max();
+
+  // Distinguishes an optional column absent from an existing table from unreadable data.
+  class column_not_found : public std::runtime_error {
+  public:
+    using std::runtime_error::runtime_error;
+  };
 
   class i_storage_reader {
   public:

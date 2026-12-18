@@ -139,9 +139,9 @@ bool root_tbranch_read_container_imp::read(std::uint64_t id,
     branch_ = tree_->GetBranch(col_name().c_str());
   }
   if (branch_ == nullptr) {
-    error("no branch found");
+    throw column_not_found{"no branch found: " + name()};
   }
-  if (std::cmp_greater_equal(id, tree_->GetEntries())) {
+  if (std::cmp_greater_equal(id, branch_->GetEntries())) {
     return false;
   }
 
