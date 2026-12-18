@@ -177,7 +177,8 @@ TEST_CASE("Two predicates in series", "[filtering]")
   gen->add_layer("event", {.parent_layer = "job", .count = 10, .start_at = 1});
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
-  g.provide(give_me_nums, concurrency::unlimited).output_product("input", "num", "event");
+  auto const provider =
+    g.provide(give_me_nums, concurrency::unlimited).output_product("input", "num", "event");
   g.predicate("evens_only", evens_only, concurrency::unlimited)
     .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "num"});
   g.predicate("odds_only", odds_only, concurrency::unlimited)
@@ -190,6 +191,7 @@ TEST_CASE("Two predicates in series", "[filtering]")
 
   g.execute();
 
+  CHECK(provider.execution_count() == 10);
   CHECK(g.execution_count("add") == 0);
 }
 
@@ -199,7 +201,8 @@ TEST_CASE("Two predicates in parallel", "[filtering]")
   gen->add_layer("event", {.parent_layer = "job", .count = 10, .start_at = 1});
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
-  g.provide(give_me_nums, concurrency::unlimited).output_product("input", "num", "event");
+  auto const provider =
+    g.provide(give_me_nums, concurrency::unlimited).output_product("input", "num", "event");
   g.predicate("evens_only", evens_only, concurrency::unlimited)
     .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "num"});
   g.predicate("odds_only", odds_only, concurrency::unlimited)
@@ -211,6 +214,7 @@ TEST_CASE("Two predicates in parallel", "[filtering]")
 
   g.execute();
 
+  CHECK(provider.execution_count() == 10);
   CHECK(g.execution_count("add") == 0);
 }
 
