@@ -29,4 +29,11 @@ set_target_properties(form PROPERTIES EXPORT_NAME form)
 set_target_properties(form PROPERTIES OUTPUT_NAME phlex_form)
 
 install(TARGETS form EXPORT phlex LIBRARY DESTINATION lib ARCHIVE DESTINATION lib)
-install(FILES form_source_type_registry.hpp DESTINATION include/phlex/form)
+install(
+  FILES
+    association_products.hpp
+    association_source_type.hpp
+    form_source_type_registry.hpp
+    product_with_name.hpp
+  DESTINATION include/phlex/form
+)
