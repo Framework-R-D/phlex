@@ -73,17 +73,18 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
         )
 
     # now reduce them pair-wise
+    label = config["module_label"]
     input_family01 = [
-        {"creator": "reduce0", "layer": "event", "suffix": "sum0"},
-        {"creator": "reduce1", "layer": "event", "suffix": "sum1"},
+        {"creator": f"{label}:reduce0", "layer": "event", "suffix": "sum0"},
+        {"creator": f"{label}:reduce1", "layer": "event", "suffix": "sum1"},
     ]
     m.transform(
         add_sum01, name="reduce01", input_family=input_family01, output_product_suffixes=["sum01"]
     )
 
     input_family01 = [
-        {"creator": "reduce2", "layer": "event", "suffix": "sum2"},
-        {"creator": "reduce3", "layer": "event", "suffix": "sum3"},
+        {"creator": f"{label}:reduce2", "layer": "event", "suffix": "sum2"},
+        {"creator": f"{label}:reduce3", "layer": "event", "suffix": "sum3"},
     ]
     m.transform(
         add_sum23, name="reduce23", input_family=input_family01, output_product_suffixes=["sum23"]
@@ -91,8 +92,8 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
 
     # once more (and the configuration will add a verifier)
     input_family_final = [
-        {"creator": "reduce01", "layer": "event", "suffix": "sum01"},
-        {"creator": "reduce23", "layer": "event", "suffix": "sum23"},
+        {"creator": f"{label}:reduce01", "layer": "event", "suffix": "sum01"},
+        {"creator": f"{label}:reduce23", "layer": "event", "suffix": "sum23"},
     ]
     m.transform(
         add_final, name="reduce", input_family=input_family_final, output_product_suffixes=["sum"]

@@ -30,7 +30,8 @@ PREDEFINED        = "BOOST_DLL_ALIAS(a,b)=" \
                     "PHLEX_DETAIL_REGISTER_PLUGIN(...)=" \
                     "PHLEX_DETAIL_REGISTER_DRIVER_PLUGIN(...)=" \
                     "PHLEX_EXPORT=" \
-                    "PHLEX_CORE_EXPORT=" \
-                    "PHLEX_MODEL_EXPORT=" \
-                    "PHLEX_CONFIGURATION_INTERNAL_EXPORT=" \
-                    "PHLEX_UTILITIES_EXPORT="
+                    "PHLEX_EXPORT_CORE=" \
+                    "PHLEX_EXPORT_MODEL=" \
+                    "PHLEX_EXPORT_CONFIGURATION_INTERNAL=" \
+                    "PHLEX_EXPORT_UTILITIES=" \
+                    "PHLEX_EXPORT_RUN_PHLEX="

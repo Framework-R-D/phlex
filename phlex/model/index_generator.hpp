@@ -1,6 +1,8 @@
 #ifndef PHLEX_MODEL_INDEX_GENERATOR_HPP
 #define PHLEX_MODEL_INDEX_GENERATOR_HPP
 
+// IWYU pragma: private, include "phlex/index_generator.hpp"
+
 /// @file
 /// @brief Provides a generator-like iterator for data_cell_index_ptr values.
 ///

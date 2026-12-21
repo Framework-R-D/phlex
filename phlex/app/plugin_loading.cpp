@@ -39,7 +39,7 @@ namespace phlex::detail {
     void verify_label(std::string_view section, std::string const& label)
     {
       try {
-        experimental::identifier const checked{label};
+        identifier const checked{label};
       } catch (std::invalid_argument const&) {
         throw std::invalid_argument{fmt::format(
           "Invalid label {:?} for an entry in \"{}\": it {}", label, section, identifier_rule)};

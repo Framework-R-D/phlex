@@ -252,7 +252,7 @@ if(FORM_USE_ROOT_STORAGE)
   add_library(dune_example_hits MODULE dune_example_hits.cpp dune_example_hit_maker.cpp)
   target_link_libraries(
     dune_example_hits
-    PRIVATE phlex::module form_test_dune_example_data_products
+    PRIVATE phlex::module phlex::source form_test_dune_example_data_products
   )
 
   # Checks each (file, technology) output of a job and reads its products back.
@@ -454,7 +454,7 @@ endif()
 
 if(FORM_USE_ROOT_STORAGE)
   add_library(generate_vector MODULE generate_vector.cpp)
-  target_link_libraries(generate_vector PRIVATE phlex::module)
+  target_link_libraries(generate_vector PRIVATE phlex::module phlex::source)
 endif()
 
 add_library(form_source_extra_types MODULE form_source_extra_types.cpp)
@@ -465,7 +465,10 @@ add_library(passthrough_vector MODULE passthrough_vector.cpp)
 target_link_libraries(passthrough_vector PRIVATE phlex::module)
 
 add_library(generate_waveform MODULE generate_waveform.cpp)
-target_link_libraries(generate_waveform PRIVATE phlex::module phlex::form form_test_data_products)
+target_link_libraries(
+  generate_waveform
+  PRIVATE phlex::module phlex::source phlex::form form_test_data_products
+)
 
 cet_test(
   job:form_source_coverage_write_ttree
@@ -503,7 +506,7 @@ cet_test(
 )
 
 add_library(cell_number_vector MODULE cell_number_vector.cpp)
-target_link_libraries(cell_number_vector PRIVATE phlex::module)
+target_link_libraries(cell_number_vector PRIVATE phlex::module phlex::source)
 
 foreach(case unordered offset)
   cet_test(

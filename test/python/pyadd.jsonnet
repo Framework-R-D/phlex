@@ -33,7 +33,7 @@
       operation: 'eq',
       input: [
         {
-          creator: 'iadd',
+          creator: 'pyadd:iadd',
           layer: 'event',
           suffix: 'sum',
         },
@@ -78,7 +78,7 @@
       operation: 'min',
       input: [
         {
-          creator: 'iadd_layerless',
+          creator: 'pyadd_layerless:iadd_layerless',
           suffix: 'sum_layerless',
         },
       ],
@@ -109,7 +109,7 @@
       operation: 'eq',
       input: [
         {
-          creator: 'iadd',
+          creator: 'pyadd:iadd',
           layer: 'event',
         },
       ],

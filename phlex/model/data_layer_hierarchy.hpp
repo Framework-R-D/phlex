@@ -1,10 +1,10 @@
 #ifndef PHLEX_MODEL_DATA_LAYER_HIERARCHY_HPP
 #define PHLEX_MODEL_DATA_LAYER_HIERARCHY_HPP
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/fwd.hpp"
 #include "phlex/model/layer_path.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <oneapi/tbb/concurrent_unordered_map.h>
 
@@ -16,7 +16,7 @@
 
 namespace phlex::detail {
 
-  class PHLEX_MODEL_EXPORT data_layer_hierarchy {
+  class PHLEX_EXPORT_MODEL data_layer_hierarchy {
   public:
     ~data_layer_hierarchy();
     data_layer_hierarchy() = default;
@@ -33,14 +33,12 @@ namespace phlex::detail {
 
   private:
     struct layer_entry {
-      layer_entry(phlex::experimental::identifier n,
-                  phlex::experimental::layer_path path,
-                  std::size_t par_hash) :
+      layer_entry(identifier n, phlex::experimental::layer_path path, std::size_t par_hash) :
         name{std::move(n)}, layer_path{std::move(path)}, parent_hash{par_hash}
       {
       }
 
-      phlex::experimental::identifier name;
+      identifier name;
       phlex::experimental::layer_path layer_path;
       std::size_t parent_hash;
       std::atomic<std::size_t> count;

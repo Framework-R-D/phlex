@@ -15,7 +15,6 @@
 #include "persistence/navigation_catalog.hpp"
 #include "persistence/navigation_naming.hpp"
 #include "persistence/navigation_rows.hpp"
-#include "persistence/persistence_reader.hpp"
 #include "persistence/persistence_writer.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/type_id.hpp"

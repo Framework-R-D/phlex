@@ -19,8 +19,9 @@
 #include <tuple>
 #include <vector>
 
+using phlex::node_name;
 using namespace phlex::experimental;
-using namespace phlex::experimental::literals;
+using namespace phlex::literals;
 
 TEST_CASE("Product store default source", "[data model]")
 {

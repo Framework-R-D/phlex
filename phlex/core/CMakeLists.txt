@@ -5,29 +5,29 @@ cet_make_library(
   SOURCE
   concurrency.cpp
   consumer.cpp
-  declared_fold.cpp
-  declared_observer.cpp
   declared_output.cpp
-  declared_predicate.cpp
-  declared_transform.cpp
-  declared_unfold.cpp
   detail/filter_impl.cpp
   detail/make_node_name.cpp
   detail/maybe_predicates.cpp
   detail/repeater_node.cpp
   filter.cpp
+  fold.cpp
   framework_graph.cpp
   index_router.cpp
   input_arguments.cpp
   make_computational_edges.cpp
   message.cpp
   node_catalog.cpp
+  observer.cpp
+  predicate.cpp
   producer_catalog.cpp
   product_selector.cpp
   provider_node.cpp
   registrar.cpp
   registration_api.cpp
   resource/entries.cpp
+  transform.cpp
+  unfold.cpp
   LIBRARIES
   PUBLIC
   TBB::tbb
@@ -46,12 +46,8 @@ install(
   FILES
     concepts.hpp
     consumer.hpp
-    declared_fold.hpp
-    declared_observer.hpp
     declared_output.hpp
-    declared_predicate.hpp
-    declared_transform.hpp
-    declared_unfold.hpp
+    fold.hpp
     fold_join_node.hpp
     fold_node.hpp
     producer.hpp
@@ -69,15 +65,20 @@ install(
     index_router.hpp
     node_builder.hpp
     node_catalog.hpp
+    observer.hpp
     observer_node.hpp
+    predicate.hpp
     predicate_node.hpp
     product_selector.hpp
+    provider_bundle.hpp
     provider_node.hpp
     registrar.hpp
     registration_api.hpp
     resource_api.hpp
     source.hpp
+    transform.hpp
     transform_node.hpp
+    unfold.hpp
     unfold_node.hpp
     upstream_predicates.hpp
   DESTINATION include/phlex/core
@@ -99,6 +100,7 @@ install(
     detail/make_node_name.hpp
     detail/maybe_predicates.hpp
     detail/repeater_node.hpp
+    detail/unfold_adapters.hpp
   DESTINATION include/phlex/core/detail
 )
 target_include_directories(phlex_core PRIVATE ${PROJECT_SOURCE_DIR})

@@ -6,12 +6,12 @@
 // resource_usage object.  The destructor will also report the maximum RSS of the process.
 // =======================================================================================
 
-#include "phlex/phlex_utilities_export.hpp"
+#include "phlex/export/utilities.hpp"
 
 #include <chrono>
 
 namespace phlex::detail {
-  class PHLEX_UTILITIES_EXPORT resource_usage {
+  class PHLEX_EXPORT_UTILITIES resource_usage {
   public:
     resource_usage() noexcept;
     ~resource_usage();
