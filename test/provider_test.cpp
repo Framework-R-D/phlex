@@ -1,7 +1,11 @@
 #include "phlex/concurrency.hpp"
 #include "phlex/configuration.hpp"
 #include "phlex/core/framework_graph.hpp"
+#include "phlex/core/make_computational_edges.hpp"
+#include "phlex/core/node_catalog.hpp"
+#include "phlex/core/observer_node.hpp"
 #include "phlex/core/provider_node.hpp"
+#include "phlex/core/resource/catalog.hpp"
 #include "phlex/data_cell_index.hpp"
 #include "phlex/experimental/product.hpp"
 #include "phlex/experimental/product_specification.hpp"
@@ -9,6 +13,7 @@
 #include "phlex/experimental/type_id.hpp"
 #include "phlex/handle.hpp"
 #include "phlex/identifier.hpp"
+#include "phlex/metaprogramming/delegate.hpp"
 #include "phlex/node_name.hpp"
 #include "phlex/product_selector.hpp"
 #include "phlex/provider_bundle.hpp"
@@ -24,6 +29,8 @@
 
 #include <atomic>
 #include <cstddef>
+#include <map>
+#include <memory>
 #include <ranges>
 #include <set>
 #include <string>
@@ -365,6 +372,9 @@ TEST_CASE("Provider nodes preserve the bundle origin and advertised product crea
     node.origin(),
     ContainsSubstring("provider_test.cpp:" + std::to_string(bundle.location.line()) + ":"));
   CHECK(node.output_product() == spec);
+
+  detail::provider_node const same_name{graph, bundle, "reader", "reader"};
+  CHECK_THAT(same_name.origin(), ContainsSubstring("Source plugin 'reader', source location "));
 }
 
 TEST_CASE("Explicit providers")
@@ -692,7 +702,7 @@ TEST_CASE("Throw when two implicit providers are found for the same product")
       ContainsSubstring("stage: previous_process"));
 }
 
-TEST_CASE("A source cannot return a duplicate implicit candidate for one input")
+TEST_CASE("A single source can return duplicate or ambiguous implicit candidates")
 {
   auto g = phlex::detail::framework_graph::with_default_driver("test");
   provider_bundle const bundle{
@@ -701,13 +711,57 @@ TEST_CASE("A source cannot return a duplicate implicit candidate for one input")
     .spec = {"reco:vertices", "happy_vertices", experimental::make_type_id<vertex_collection>()},
     .layer = "job",
     .stage = "previous_process"};
-  g.add_source<fixed_reply_source>("duplicate_source", provider_bundles{bundle, bundle});
-  g.observe("observer", [](vertex_collection const&) {}).input_family({.layer = "job"});
+  g.observe("observer", [](vertex_collection const&) {}).input_family({.creator = "reco:vertices"});
 
-  CHECK_THROWS_WITH(
-    g.execute(),
-    ContainsSubstring("duplicate implicit candidate") && ContainsSubstring("provider_test.cpp:") &&
-      ContainsSubstring("duplicate_source") && ContainsSubstring("reco:vertices/happy_vertices"));
+  SECTION("Identical candidates are duplicates")
+  {
+    g.add_source<fixed_reply_source>("duplicate_source", provider_bundles{bundle, bundle});
+    CHECK_THROWS_WITH(g.execute(),
+                      ContainsSubstring("duplicate implicit candidate") &&
+                        ContainsSubstring("provider_test.cpp:") &&
+                        ContainsSubstring("duplicate_source") &&
+                        ContainsSubstring("reco:vertices/happy_vertices"));
+  }
+
+  SECTION("Distinct candidates are ambiguous")
+  {
+    auto other = bundle;
+    SECTION("Different layers") { other.layer = "spill"; }
+    SECTION("Different stages") { other.stage = "another_process"; }
+    g.add_source<fixed_reply_source>("source", provider_bundles{bundle, other});
+    CHECK_THROWS_WITH(g.execute(), ContainsSubstring("Multiple implicit providers found"));
+  }
+}
+
+TEST_CASE("An untyped selector distinguishes implicit candidates by exact C++ type")
+{
+  exact_count_source counts;
+  auto const enums = counts.create_providers({.type = experimental::make_type_id<small_count>()});
+  auto const bytes = counts.create_providers({.type = experimental::make_type_id<unsigned char>()});
+  REQUIRE(enums.size() == 1u);
+  REQUIRE(bytes.size() == 1u);
+  REQUIRE(enums.front().spec == bytes.front().spec);
+
+  tbb::flow::graph graph;
+  detail::resource_catalog resources;
+  detail::node_catalog nodes;
+  nodes.sources["counts"].instance =
+    std::make_unique<fixed_reply_source>(provider_bundles{enums.front(), bytes.front()});
+
+  // Normal registration would infer the selector's exact type from the observer parameter.
+  detail::algorithm_bits alg{std::shared_ptr<detail::void_tag>{}, [](small_count) {}};
+  nodes.observers.try_emplace("observer",
+                              std::make_unique<detail::observer_node<decltype(alg)>>(
+                                "observer",
+                                1u,
+                                std::vector<std::string>{},
+                                graph,
+                                std::move(alg),
+                                product_selectors{{.creator = "input:count", .layer = "job"}},
+                                resources));
+  std::map<std::string, detail::filter> filters;
+  CHECK_THROWS_WITH(detail::make_computational_edges(nodes, filters, graph, "test"),
+                    ContainsSubstring("Multiple implicit providers found"));
 }
 
 TEST_CASE("An unused explicit provider stays idle alongside an implicit provider")
