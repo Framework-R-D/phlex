@@ -14,9 +14,9 @@
 namespace phlex {
   /// @brief Declares that an algorithm uses the registered resource of type @p T.
   ///
-  /// Pass @c resource<T>{} to @c input_family(...) after all product selectors; each type
-  /// may appear only once.  The algorithm receives one extra parameter per resource, after
-  /// its product parameters and in the same order: @c T @c const* for a resource registered
+  /// Pass @c resource<T>{} after the selectors in @c input_family(...) or after the layer
+  /// in a provider's @c index_set(...). Each type may appear only once. The algorithm
+  /// receives trailing arguments in declaration order: @c T @c const* for a resource registered
   /// with @c add_unlimited_resource, and @c T::token_type for one registered with
   /// @c add_serialized_resource.
   template <typename T>

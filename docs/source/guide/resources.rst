@@ -111,7 +111,7 @@ This algorithm uses ``phlex::module``; it does not need the resource
 registration header or target unless it also registers resources.
 The algorithm receives one extra parameter per resource, after its product
 parameters and in the same order.
-Each resource type may appear only once in a node's ``input_family(...)``;
+Each resource type may appear only once per node;
 use the non-const resource type for ``T``:
 
 .. code-block:: cpp
@@ -145,6 +145,9 @@ limited resource it declares. A serialized resource supplies one token;
 a pooled resource supplies as many tokens as its registered range contains.
 These limits still apply with ``concurrency::unlimited``.
 Using a resource type that no plugin registered is an error.
+
+Explicit providers declare resources after the layer in ``index_set(...)`` and receive them after the data-cell index.
+See :doc:`sources_and_providers` for an example.
 
 Resource type requirements
 --------------------------
@@ -193,8 +196,7 @@ Pooled resources
 Limitations
 -----------
 
-- Providers cannot use resources
-  (`issue #945 <https://github.com/Framework-R-D/phlex/issues/945>`_).
+- Implicit providers returned by a source cannot declare resources.
 - Output modules registered with ``output(...)`` cannot use resources,
   because they have no ``input_family(...)``.
 - Algorithms written in Python cannot use resources.

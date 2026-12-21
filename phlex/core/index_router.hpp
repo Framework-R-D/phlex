@@ -88,7 +88,7 @@ namespace phlex::detail {
     void finalize(tbb::flow::graph& g,
                   std::vector<phlex::experimental::layer_path> const& layer_paths_from_driver,
                   unfold_data const& unfolds,
-                  provider_input_ports_t provider_input_ports,
+                  provider_input_ports_t const& provider_input_ports,
                   std::map<std::string, join_registration> const& multilayer_join_ports);
     void drain(index_flushes const& flushes);
 

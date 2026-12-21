@@ -333,7 +333,7 @@ cet_test(
   graph_resources
   USE_CATCH2_MAIN
   SOURCE graph_resources_test.cpp
-  LIBRARIES phlex::core_internal
+  LIBRARIES phlex::core_internal layer_generator
 )
 cet_test(
   type_distinction

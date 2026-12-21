@@ -282,7 +282,7 @@ namespace phlex::detail {
             continue;
           }
           auto const max_concurrency = bundle.max_concurrency.value;
-          auto node = std::make_unique<provider_node>(
+          auto node = std::make_unique<implicit_provider_node>(
             g, std::move(bundle), src->plugin_label, std::string{source_name});
           auto const [it, _] = provider_input_ports.try_emplace(node->input_port(), input_product);
           // Rewrite the stored layer if it's empty
