@@ -1,6 +1,6 @@
 #include "phlex/core/framework_graph.hpp"
-#include "phlex/model/data_cell_index.hpp"
-#include "phlex/model/layer_path.hpp"
+#include "phlex/data_cell_index.hpp"
+#include "phlex/experimental/layer_path.hpp"
 #include "plugins/layer_generator.hpp"
 
 #include <catch2/catch_test_macros.hpp>

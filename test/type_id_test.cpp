@@ -1,5 +1,5 @@
-#include "phlex/model/handle.hpp"
-#include "phlex/model/type_id.hpp"
+#include "phlex/experimental/type_id.hpp"
+#include "phlex/handle.hpp"
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>

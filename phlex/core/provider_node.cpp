@@ -2,6 +2,7 @@
 
 #include "phlex/core/message.hpp"
 #include "phlex/core/provider_bundle.hpp"
+#include "phlex/experimental/provider_function.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"

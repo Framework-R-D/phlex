@@ -1,5 +1,5 @@
-#include "phlex/model/identifier.hpp"
-#include "phlex/model/layer_path.hpp"
+#include "phlex/experimental/layer_path.hpp"
+#include "phlex/identifier.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

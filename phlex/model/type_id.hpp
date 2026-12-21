@@ -1,6 +1,8 @@
 #ifndef PHLEX_MODEL_TYPE_ID_HPP
 #define PHLEX_MODEL_TYPE_ID_HPP
 
+// IWYU pragma: private, include "phlex/experimental/type_id.hpp"
+
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/fwd.hpp"
 

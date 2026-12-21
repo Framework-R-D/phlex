@@ -4,6 +4,7 @@
 #include "phlex/export/model.hpp"
 #include "phlex/model/data_cell_counts.hpp"
 #include "phlex/model/data_cell_index.hpp"
+#include "phlex/model/fwd.hpp"
 
 #include <cstddef>
 #include <vector>

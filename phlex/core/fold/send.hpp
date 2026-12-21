@@ -1,6 +1,8 @@
 #ifndef PHLEX_CORE_FOLD_SEND_HPP
 #define PHLEX_CORE_FOLD_SEND_HPP
 
+// IWYU pragma: private, include "phlex/experimental/send.hpp"
+
 // =======================================================================================
 // Phlex requires fold results to be "sendable", where the result can be represented as a
 // data product that is at least moveable. For some types, notably std::atomic<T>
@@ -10,6 +12,7 @@
 // For non-moveable types, an overload of 'T send(U const&)' (or `T send (U&&)`) is
 // required, where U is the unmoveable type, and T is the type that can be a represented
 // as a data product.
+// Define the overload in U's namespace so argument-dependent lookup can find it.
 //
 // If a type both has a 'send(...)' overload and is move-constructible, the 'send(...)'
 // overload takes precedence.

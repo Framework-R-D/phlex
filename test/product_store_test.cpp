@@ -1,12 +1,12 @@
 #include "phlex/core/input_arguments.hpp"
 #include "phlex/core/message.hpp"
-#include "phlex/core/product_selector.hpp"
-#include "phlex/model/handle.hpp"
-#include "phlex/model/identifier.hpp"
-#include "phlex/model/node_name.hpp"
-#include "phlex/model/product_specification.hpp"
-#include "phlex/model/product_store.hpp"
-#include "phlex/model/type_id.hpp"
+#include "phlex/experimental/product_specification.hpp"
+#include "phlex/experimental/product_store.hpp"
+#include "phlex/experimental/type_id.hpp"
+#include "phlex/handle.hpp"
+#include "phlex/identifier.hpp"
+#include "phlex/node_name.hpp"
+#include "phlex/product_selector.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>

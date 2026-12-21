@@ -1,6 +1,8 @@
 #ifndef PHLEX_MODEL_PRODUCTS_HPP
 #define PHLEX_MODEL_PRODUCTS_HPP
 
+// IWYU pragma: private, include "phlex/experimental/product.hpp"
+
 #include "phlex/export/model.hpp"
 #include "phlex/model/product_specification.hpp"
 

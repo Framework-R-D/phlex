@@ -2,8 +2,8 @@
 
 #include "phlex/concurrency.hpp"
 #include "phlex/configuration.hpp"
+#include "phlex/experimental/product_store.hpp"
 #include "phlex/handle.hpp"
-#include "phlex/model/product_store.hpp"
 #include "phlex/product_selector.hpp"
 #include "require_cxx23.hpp"
 

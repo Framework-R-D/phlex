@@ -60,6 +60,10 @@ role_plugin(source source create_source)
 role_plugin(resource resource create_resources)
 role_plugin(driver driver create_driver)
 
+# Compile the remaining experimental entry points without adding plugin behavior.
+add_library(experimental_headers OBJECT experimental_headers.cpp)
+target_link_libraries(experimental_headers PRIVATE phlex::module)
+
 # This consumer links only phlex::model and checks its GSL usage transitively.
 add_executable(phlex_model_only model_only.cpp)
 target_link_libraries(phlex_model_only PRIVATE phlex::model)

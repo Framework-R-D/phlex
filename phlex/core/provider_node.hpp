@@ -3,6 +3,7 @@
 
 #include "phlex/core/message.hpp"
 #include "phlex/core/provider_bundle.hpp"
+#include "phlex/experimental/provider_function.hpp"
 #include "phlex/export/core.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"

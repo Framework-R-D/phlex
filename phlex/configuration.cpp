@@ -3,6 +3,7 @@
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/node_name.hpp"
+#include "phlex/model/product_specification.hpp"
 
 #include <boost/json/conversion.hpp>
 #include <boost/json/object.hpp>
@@ -20,9 +21,7 @@
 
 namespace phlex::experimental {
   inline namespace {
-    // Boost.JSON conversion to suffix_t, used when reading a product selector's "suffix" field.
-    // boost::json::value_to finds tag_invoke overloads by argument-dependent lookup, which
-    // searches phlex::experimental, the namespace of suffix_t, and its inline namespaces.
+    // Boost.JSON finds this suffix converter via ADL in the namespace of the underlying type.
     suffix_t tag_invoke(boost::json::value_to_tag<suffix_t> const&, boost::json::value const& jv)
     {
       return suffix_t{std::string_view{jv.as_string()}};

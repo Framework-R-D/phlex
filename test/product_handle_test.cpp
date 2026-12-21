@@ -1,7 +1,7 @@
-#include "phlex/model/data_cell_index.hpp"
-#include "phlex/model/handle.hpp"
-#include "phlex/model/identifier.hpp"
-#include "phlex/model/product_specification.hpp"
+#include "phlex/data_cell_index.hpp"
+#include "phlex/experimental/product_specification.hpp"
+#include "phlex/handle.hpp"
+#include "phlex/identifier.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <gsl/pointers>
