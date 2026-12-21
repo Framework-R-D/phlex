@@ -48,6 +48,7 @@ TEST_DEPENDENCIES = {
     "scripts/test/test_clang_tidy_diff_issues.py": ("scripts/clang_tidy_diff_issues.py",),
     "scripts/test/test_workflow_cleanup.py": (".github/workflows/**",),
     "scripts/test/test_coverage_scripts.py": (
+        "scripts/coverage.sh",
         "scripts/create_coverage_symlinks.py",
         "scripts/export_llvm_lcov.py",
         "scripts/normalize_coverage_lcov.py",

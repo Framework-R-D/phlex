@@ -2,7 +2,6 @@
 
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/handle.hpp"
-#include "phlex/model/identifier.hpp"
 #include "test/plugins/add.hpp"
 
 #include <cassert>
@@ -18,7 +17,7 @@ PHLEX_REGISTER_ALGORITHMS(m)
     .output_product_suffixes("sum");
   m.observe(
      "verify", [](int actual) { assert(actual == 0); }, concurrency::unlimited)
-    .input_family(product_selector{.creator = "add", .layer = "event", .suffix = "sum"});
+    .input_family(product_selector{.creator = "add:add", .layer = "event", .suffix = "sum"});
   m.observe(
      "verify_provider_stage",
      [](handle<int> const value) {
@@ -27,5 +26,5 @@ PHLEX_REGISTER_ALGORITHMS(m)
        }
      },
      concurrency::unlimited)
-    .input_family({.creator = "input", .layer = "event", .suffix = "i", .stage = "test"_id});
+    .input_family({.creator = "input", .layer = "event", .suffix = "i", .stage = "test"});
 }

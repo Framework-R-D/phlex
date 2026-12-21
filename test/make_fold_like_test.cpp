@@ -13,7 +13,7 @@
 
 using namespace phlex;
 using namespace phlex::detail;
-using namespace phlex::experimental::literals;
+using namespace phlex::literals;
 
 namespace {
   /// Value type that counts how often it is copied or moved.

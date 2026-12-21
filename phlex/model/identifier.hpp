@@ -1,7 +1,9 @@
 #ifndef PHLEX_MODEL_IDENTIFIER_HPP
 #define PHLEX_MODEL_IDENTIFIER_HPP
 
-#include "phlex/phlex_model_export.hpp"
+// IWYU pragma: private, include "phlex/identifier.hpp"
+
+#include "phlex/export/model.hpp"
 
 #include <boost/hash2/hash_append.hpp>
 #include <boost/hash2/xxhash.hpp>
@@ -37,11 +39,11 @@ namespace phlex::detail {
   }
 }
 
-namespace phlex::experimental {
+namespace phlex {
   /// If you're comparing to an identifier you know at compile time, you're probably not going to need
   /// to print it.
   class identifier;
-  struct PHLEX_MODEL_EXPORT identifier_query {
+  struct PHLEX_EXPORT_MODEL identifier_query {
     std::uint64_t hash;
     // This means an identifier_query can be used as a callable to check if it compares equal to an identifier
     bool operator()(identifier const& id) const noexcept;
@@ -50,7 +52,7 @@ namespace phlex::experimental {
   /// A non-empty ASCII name beginning with a letter and containing only letters, digits,
   /// and underscores, together with a precomputed hash.
   /// Moved-from identifiers are only guaranteed to be safely destructible.
-  class PHLEX_MODEL_EXPORT identifier {
+  class PHLEX_EXPORT_MODEL identifier {
   public:
     static constexpr std::uint64_t hash_string(std::string_view str)
     {
@@ -91,8 +93,8 @@ namespace phlex::experimental {
     std::string const& trans_get_string() const noexcept { return content_; }
 
     // Comparison operators with _id queries
-    friend PHLEX_MODEL_EXPORT bool operator==(identifier const& lhs, identifier_query rhs);
-    friend PHLEX_MODEL_EXPORT std::strong_ordering operator<=>(identifier const& lhs,
+    friend PHLEX_EXPORT_MODEL bool operator==(identifier const& lhs, identifier_query rhs);
+    friend PHLEX_EXPORT_MODEL std::strong_ordering operator<=>(identifier const& lhs,
                                                                identifier_query rhs);
     friend struct std::hash<identifier>;
 
@@ -103,10 +105,10 @@ namespace phlex::experimental {
 
   // Identifier UDL
   namespace literals {
-    PHLEX_MODEL_EXPORT identifier operator""_id(char const* lit, std::size_t len);
-    consteval PHLEX_MODEL_EXPORT identifier_query operator""_idq(char const* lit, std::size_t len)
+    PHLEX_EXPORT_MODEL identifier operator""_id(char const* lit, std::size_t len);
+    consteval PHLEX_EXPORT_MODEL identifier_query operator""_idq(char const* lit, std::size_t len)
     {
-      if (!phlex::detail::valid_identifier(std::string_view(lit, len))) {
+      if (!detail::valid_identifier(std::string_view(lit, len))) {
         throw "Invalid identifier query";
       }
       return {identifier::hash_string(std::string_view(lit, len))};
@@ -117,7 +119,9 @@ namespace phlex::experimental {
   // Really trying to avoid the extra function call here
   inline std::string_view format_as(identifier const& id) { return std::string_view(id); }
   inline std::size_t hash_value(identifier const& id) { return id.hash(); }
+}
 
+namespace phlex::experimental {
   /// The explicit representation of a meaningful empty textual value (for example, an empty
   /// product suffix). It is distinct from an omitted value (`std::nullopt` in a selector) and
   /// from any named `identifier`.
@@ -147,7 +151,7 @@ namespace phlex::experimental {
   /// `empty_string`; non-empty text is validated as an `identifier`.
   /// C strings must be non-null and null-terminated; only text before the first NUL is consumed.
   /// Length-bearing inputs retain their full length and are never routed through a C-string boundary.
-  class PHLEX_MODEL_EXPORT identifier_or_empty {
+  class PHLEX_EXPORT_MODEL identifier_or_empty {
   public:
     identifier_or_empty() noexcept = default;
 
@@ -231,11 +235,8 @@ namespace phlex::experimental {
 }
 
 template <>
-struct std::hash<phlex::experimental::identifier> {
-  std::size_t operator()(phlex::experimental::identifier const& id) const noexcept
-  {
-    return id.hash_;
-  }
+struct std::hash<phlex::identifier> {
+  std::size_t operator()(phlex::identifier const& id) const noexcept { return id.hash_; }
 };
 
 template <>

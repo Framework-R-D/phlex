@@ -1,10 +1,10 @@
 #include "phlex/core/framework_graph.hpp"
 
-#include "phlex/core/declared_predicate.hpp"
-#include "phlex/core/declared_unfold.hpp"
 #include "phlex/core/filter.hpp"
 #include "phlex/core/index_router.hpp"
 #include "phlex/core/make_computational_edges.hpp"
+#include "phlex/core/predicate.hpp"
+#include "phlex/core/unfold.hpp"
 #include "phlex/driver.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/flush_messages.hpp"
@@ -32,7 +32,7 @@ namespace phlex::detail {
   namespace {
     template <typename T>
     auto internal_edges_for_predicates(oneapi::tbb::flow::graph& g,
-                                       declared_predicates& all_predicates,
+                                       predicate_map& all_predicates,
                                        T const& consumers)
     {
       std::map<std::string, filter> result;
@@ -57,12 +57,11 @@ namespace phlex::detail {
 
     // Keep each unfold's inputs together: only their most-derived cell parents the children
     // and receives the unfold flush. Finalization resolves that parent on each applicable branch.
-    index_router::unfold_data unfold_layers(declared_unfolds const& unfolds)
+    index_router::unfold_data unfold_layers(unfold_map const& unfolds)
     {
       index_router::unfold_data result;
       result.reserve(unfolds.size());
 
-      using phlex::experimental::identifier;
       for (auto const& [name, n] : unfolds) {
         index_router::unfold_layer_spec spec{
           .name = name,

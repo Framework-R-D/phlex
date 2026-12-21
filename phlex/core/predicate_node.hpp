@@ -3,7 +3,6 @@
 
 #include "phlex/core/concepts.hpp"
 #include "phlex/core/consumer.hpp"
-#include "phlex/core/declared_predicate.hpp"
 #include "phlex/core/detail/filter_impl.hpp"
 #include "phlex/core/fwd.hpp"
 #include "phlex/core/input_arguments.hpp"
@@ -11,14 +10,15 @@
 #include "phlex/core/message.hpp"
 #include "phlex/core/multilayer_join_node.hpp"
 #include "phlex/core/node_builder.hpp"
+#include "phlex/core/predicate.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource_api.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_store.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
@@ -40,7 +40,7 @@
 namespace phlex::detail {
 
   template <typename AlgorithmBits, typename... Resources>
-  class predicate_node : public declared_predicate {
+  class predicate_node : public predicate {
     using function_t = AlgorithmBits::algorithm_type;
     static constexpr auto num_resources = sizeof...(Resources);
     static constexpr auto num_products = AlgorithmBits::number_inputs - num_resources;
@@ -53,14 +53,14 @@ namespace phlex::detail {
   public:
     static constexpr auto number_output_products = 0ull;
 
-    predicate_node(phlex::experimental::node_name algo_name,
+    predicate_node(node_name algo_name,
                    std::size_t concurrency,
                    std::vector<std::string> predicates,
                    tbb::flow::graph& g,
                    AlgorithmBits alg,
                    product_selectors input_products,
                    resource_catalog& resources) :
-      declared_predicate{std::move(algo_name), std::move(predicates), std::move(input_products), g},
+      predicate{std::move(algo_name), std::move(predicates), std::move(input_products), g},
       join_{make_join_or_none<num_products>(g, name().to_string(), layers())},
       predicate_{builder::make(
         g,

@@ -4,7 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 using namespace phlex;
-using namespace phlex::experimental::literals;
+using namespace phlex::literals;
 
 TEST_CASE("Verify independent hashes", "[data model]")
 {

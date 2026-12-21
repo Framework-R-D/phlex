@@ -4,7 +4,7 @@
 #include "phlex/concurrency.hpp"
 #include "phlex/core/concepts.hpp"
 #include "phlex/core/consumer.hpp"
-#include "phlex/core/declared_fold.hpp"
+#include "phlex/core/fold.hpp"
 #include "phlex/core/fold/send.hpp"
 #include "phlex/core/fold_join_node.hpp"
 #include "phlex/core/fwd.hpp"
@@ -14,13 +14,13 @@
 #include "phlex/core/node_builder.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource_api.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/metaprogramming/type_deduction.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/handle.hpp"
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
-#include "phlex/phlex_core_export.hpp"
 #include "phlex/utilities/simple_ptr_map.hpp"
 
 #include <oneapi/tbb/concurrent_unordered_map.h>
@@ -59,7 +59,7 @@ namespace phlex::detail {
   // =====================================================================================
 
   template <typename AlgorithmBits, typename InitTuple, typename... Resources>
-  class fold_node : public declared_fold {
+  class fold_node : public fold {
     using all_parameter_types = AlgorithmBits::input_parameter_types;
     using result_type = std::decay_t<std::tuple_element_t<0, all_parameter_types>>;
     using non_result_parameter_types = skip_first_type<all_parameter_types>;
@@ -77,8 +77,8 @@ namespace phlex::detail {
     using node_t = builder::node_t;
 
   public:
-    fold_node(phlex::experimental::node_name algo_name,
-              phlex::experimental::identifier const& stage,
+    fold_node(node_name algo_name,
+              identifier const& stage,
               std::size_t concurrency,
               std::vector<std::string> predicates,
               tbb::flow::graph& g,
@@ -88,11 +88,11 @@ namespace phlex::detail {
               std::vector<std::string> output,
               std::string partition_layer,
               resource_catalog& resources) :
-      declared_fold{std::move(algo_name),
-                    std::move(predicates),
-                    std::move(input_products),
-                    g,
-                    std::move(partition_layer)},
+      fold{std::move(algo_name),
+           std::move(predicates),
+           std::move(input_products),
+           g,
+           std::move(partition_layer)},
       output_{to_product_specifications(name(), std::move(output), make_type_ids<result_type>())},
       join_{g,
             name(),

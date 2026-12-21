@@ -47,7 +47,7 @@ namespace {
   // Each path must be non-empty and may only contain "job" as the first element.
   std::set<std::size_t> build_hashes(std::vector<layer_path> const& layer_paths)
   {
-    using namespace phlex::experimental::literals;
+    using namespace phlex::literals;
     std::set<std::size_t> hashes{"job"_idq.hash};
     for (layer_path const& path : layer_paths) {
       // "job" was added explicitly so it doesn't matter whether it does or does not appear in path.hashes()
@@ -62,10 +62,10 @@ namespace {
     std::vector<layer_path> layer_paths;
     layer_paths.reserve(layer_path_strings.size());
     for (auto& lp : layer_path_strings) {
-      auto lp_as_ids = lp | std::views::as_rvalue | std::views::transform([](std::string&& str) {
-                         return phlex::experimental::identifier(std::move(str));
-                       }) |
-                       std::ranges::to<std::vector>();
+      auto lp_as_ids =
+        lp | std::views::as_rvalue |
+        std::views::transform([](std::string&& str) { return phlex::identifier(std::move(str)); }) |
+        std::ranges::to<std::vector>();
       layer_paths.emplace_back(std::move(lp_as_ids));
     }
     return unique_paths(std::move(layer_paths));

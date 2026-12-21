@@ -34,7 +34,7 @@ namespace {
   class test_consumer : public phlex::detail::consumer {
   public:
     test_consumer(oneapi::tbb::flow::graph& graph, phlex::product_selectors inputs) :
-      consumer{phlex::experimental::node_name{"test_consumer"},
+      consumer{phlex::node_name{"test_consumer"},
                {},
                std::move(inputs),
                graph,
@@ -82,9 +82,10 @@ namespace {
 
 TEST_CASE("node_name tests", "[model]")
 {
+  using phlex::identifier;
+  using phlex::node_name;
   using namespace phlex::detail;
-  using namespace phlex::experimental;
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
 
   SECTION("Create from string with colon")
   {
@@ -316,7 +317,7 @@ TEST_CASE("consumer shares acceptance across registrations and ports per input",
 TEST_CASE("make_node_name tests", "[core]")
 {
   using namespace phlex::experimental;
-  using namespace phlex::experimental::literals;
+  using namespace phlex::literals;
   using internal::make_node_name;
 
   SECTION("Without configuration the plugin is absent")
@@ -401,11 +402,8 @@ TEST_CASE("Moving a registrar transfers node creation", "[core]")
   int creations = 0;
   auto creator = [&](auto const&, auto const&) -> declared_output_ptr {
     ++creations;
-    return std::make_unique<declared_output>(phlex::experimental::node_name{"output"},
-                                             1,
-                                             std::vector<std::string>{},
-                                             graph,
-                                             [](auto const&) {});
+    return std::make_unique<declared_output>(
+      phlex::node_name{"output"}, 1, std::vector<std::string>{}, graph, [](auto const&) {});
   };
 
   SECTION("Move construction")

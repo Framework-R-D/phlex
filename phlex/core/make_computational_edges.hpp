@@ -17,7 +17,7 @@
 #include "phlex/core/index_router.hpp"
 #include "phlex/core/join_registration.hpp"
 #include "phlex/core/node_catalog.hpp"
-#include "phlex/phlex_core_export.hpp"
+#include "phlex/export/core.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
@@ -28,13 +28,12 @@
 
 namespace phlex::detail {
 
-  PHLEX_CORE_EXPORT
+  PHLEX_EXPORT_CORE
   std::tuple<index_router::provider_input_ports_t, std::map<std::string, join_registration>>
   make_computational_edges(node_catalog& nodes,
                            std::map<std::string, filter>& filters,
                            tbb::flow::graph& g,
-                           phlex::experimental::identifier const& stage);
-
+                           identifier const& stage);
 }
 
 #endif // PHLEX_CORE_MAKE_COMPUTATIONAL_EDGES_HPP
