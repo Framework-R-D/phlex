@@ -1,6 +1,9 @@
 #include "phlex/source.hpp"
 
 #include "phlex/data_cell_index.hpp"
+#include "phlex/experimental/product.hpp"
+#include "phlex/experimental/product_specification.hpp"
+#include "phlex/experimental/type_id.hpp"
 #include "phlex/provider_bundle.hpp"
 #include "require_cxx23.hpp"
 

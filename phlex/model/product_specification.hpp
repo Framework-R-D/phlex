@@ -4,7 +4,7 @@
 // IWYU pragma: private, include "phlex/experimental/product_specification.hpp"
 
 #include "phlex/export/model.hpp"
-#include "phlex/model/identifier_or_empty.hpp"
+#include "phlex/model/identifier_or_empty.hpp" // IWYU pragma: export
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/type_id.hpp"
 
@@ -18,7 +18,7 @@
 namespace phlex::experimental {
   /// A product suffix is either explicitly empty or a named identifier.
   /// An omitted suffix criterion is represented by `std::nullopt` in a product selector.
-  using suffix_t = phlex::detail::identifier_or_empty;
+  using suffix_t = identifier_or_empty;
 
   /// Describes a product supplied by an algorithm.
   ///

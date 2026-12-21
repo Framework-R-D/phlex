@@ -1,5 +1,5 @@
+#include "phlex/experimental/product_store.hpp"
 #include "phlex/identifier.hpp"
-#include "phlex/model/product_store.hpp"
 #include "phlex/node_name.hpp"
 
 #include <gsl/pointers>

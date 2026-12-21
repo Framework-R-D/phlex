@@ -1,6 +1,8 @@
 #ifndef PHLEX_MODEL_IDENTIFIER_OR_EMPTY_HPP
 #define PHLEX_MODEL_IDENTIFIER_OR_EMPTY_HPP
 
+// IWYU pragma: private, include "phlex/experimental/product_specification.hpp"
+
 #include "phlex/export/model.hpp"
 #include "phlex/model/identifier.hpp"
 
@@ -12,7 +14,7 @@
 #include <utility>
 #include <variant>
 
-namespace phlex::detail {
+namespace phlex::experimental {
   /// The explicit representation of a meaningful empty textual value (for example, an empty
   /// product suffix). It is distinct from an omitted value (`std::nullopt` in a selector) and
   /// from any named `identifier`.
@@ -120,8 +122,8 @@ namespace phlex::detail {
 }
 
 template <>
-struct std::hash<phlex::detail::identifier_or_empty> {
-  std::size_t operator()(phlex::detail::identifier_or_empty const& value) const noexcept
+struct std::hash<phlex::experimental::identifier_or_empty> {
+  std::size_t operator()(phlex::experimental::identifier_or_empty const& value) const noexcept
   {
     return value.hash();
   }
