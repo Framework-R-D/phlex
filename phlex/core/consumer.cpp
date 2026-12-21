@@ -19,9 +19,9 @@
 #include <vector>
 
 namespace {
-  std::vector<phlex::experimental::identifier> layers_from(phlex::product_selectors const& queries)
+  std::vector<phlex::identifier> layers_from(phlex::product_selectors const& queries)
   {
-    std::vector<phlex::experimental::identifier> result;
+    std::vector<phlex::identifier> result;
     result.reserve(queries.size());
     for (auto const& query : queries) {
       if (query.layer) {
@@ -33,7 +33,7 @@ namespace {
 
   void validate_layers(phlex::detail::require_layers layers_required,
                        phlex::product_selectors const& inputs,
-                       phlex::experimental::node_name const& algo)
+                       phlex::node_name const& algo)
   {
     using namespace phlex::detail;
     if (layers_required == require_layers::multi_input_only && inputs.size() <= 1) {
@@ -57,7 +57,7 @@ namespace {
 }
 
 namespace phlex::detail {
-  consumer::consumer(phlex::experimental::node_name name,
+  consumer::consumer(node_name name,
                      std::vector<std::string> predicates,
                      product_selectors input_products,
                      tbb::flow::graph& graph,
@@ -74,7 +74,7 @@ namespace phlex::detail {
 
   consumer::~consumer() = default;
 
-  phlex::experimental::node_name const& consumer::name() const noexcept { return name_; }
+  node_name const& consumer::name() const noexcept { return name_; }
 
   std::vector<std::string> const& consumer::when() const noexcept { return predicates_; }
 
@@ -115,8 +115,5 @@ namespace phlex::detail {
   }
 
   product_selectors const& consumer::input() const noexcept { return input_products_; }
-  std::vector<phlex::experimental::identifier> const& consumer::layers() const noexcept
-  {
-    return layers_;
-  }
+  std::vector<identifier> const& consumer::layers() const noexcept { return layers_; }
 }

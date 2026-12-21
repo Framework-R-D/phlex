@@ -17,7 +17,7 @@
     read_index: {
       cpp: 'read_index',
       consumes: {
-        creator: 'a_creator',
+        creator: 'a_creator:last_index',
         suffix: 'a',
         layer: 'event',
       },

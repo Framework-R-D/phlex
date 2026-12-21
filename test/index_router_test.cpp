@@ -34,15 +34,15 @@ namespace {
     }
 
     std::string name{"placeholder_fold_join"};
-    std::vector<experimental::identifier> input_layers;
+    std::vector<identifier> input_layers;
 
-    detail::join_participant& add_participant(experimental::identifier layer)
+    detail::join_participant& add_participant(identifier layer)
     {
       return add_participant(std::move(layer), placeholder_indices_, placeholder_tokens_);
     }
 
     detail::join_participant& add_participant(
-      experimental::identifier layer,
+      identifier layer,
       tbb::flow::receiver<detail::index_message>& indices,
       tbb::flow::receiver<detail::indexed_end_token>& completions)
     {
@@ -183,7 +183,6 @@ TEST_CASE("Index routing roots relative driver paths at the job layer", "[graph]
 
 TEST_CASE("Index routing accepts data cells from chained unfolds", "[graph][unfold]")
 {
-  using namespace phlex::experimental::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
   tbb::flow::queue_node<detail::indexed_end_token> tokens{graph};
@@ -192,13 +191,12 @@ TEST_CASE("Index routing accepts data cells from chained unfolds", "[graph][unfo
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/spill"}};
   // The dependent comes first both in this list and in lexical node-name order.
-  router.unfolds = {
-    {.name = "a_split_b", .input_layers = {"a"_id, "spill"_id}, .output_layer = "b"_id},
-    {.name = "z_split_a", .input_layers = {"spill"_id}, .output_layer = "a"_id}};
+  router.unfolds = {{.name = "a_split_b", .input_layers = {"a", "spill"}, .output_layer = "b"},
+                    {.name = "z_split_a", .input_layers = {"spill"}, .output_layer = "a"}};
   router.provider = {.input_product = {.layer = "spill"}, .port = &placeholder_indices};
-  router.join.input_layers = {"b"_id};
-  router.join.add_participant("spill"_id, placeholder_indices, tokens);
-  router.join.add_participant("b"_id, placeholder_indices, data_tokens);
+  router.join.input_layers = {"b"};
+  router.join.add_participant("spill", placeholder_indices, tokens);
+  router.join.add_participant("b", placeholder_indices, data_tokens);
   router.finalize();
 
   auto spill = data_cell_index::job()->make_child("spill", 0);
@@ -227,7 +225,6 @@ TEST_CASE("Index routing accepts data cells from chained unfolds", "[graph][unfo
 
 TEST_CASE("Join participants share partition-constrained invocation accounting", "[graph][fold]")
 {
-  using namespace phlex::experimental::literals;
   auto const count = GENERATE(0u, 3u);
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
@@ -242,10 +239,10 @@ TEST_CASE("Join participants share partition-constrained invocation accounting",
   router.driver_paths = {experimental::layer_path{"/job/run/event/subevent"},
                          experimental::layer_path{"/job/event/subevent"}};
   router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
-  router.join.input_layers = {"event"_id, "subevent"_id};
-  router.join.add_participant("run"_id, accumulator_indices, accumulator_tokens);
-  router.join.add_participant("event"_id, parent_indices, parent_tokens);
-  router.join.add_participant("subevent"_id, child_indices, child_tokens);
+  router.join.input_layers = {"event", "subevent"};
+  router.join.add_participant("run", accumulator_indices, accumulator_tokens);
+  router.join.add_participant("event", parent_indices, parent_tokens);
+  router.join.add_participant("subevent", child_indices, child_tokens);
   router.finalize();
 
   auto job = data_cell_index::job();
@@ -306,9 +303,8 @@ TEST_CASE("Join participants share partition-constrained invocation accounting",
 
 TEST_CASE("Fold rejects partitions without strict descendant invocations", "[graph][fold]")
 {
-  using namespace phlex::experimental::literals;
   // The partition is on a sibling branch, absent, or equal to the invocation layer.
-  phlex::experimental::identifier const partition = GENERATE("run", "spill", "event");
+  identifier const partition = GENERATE("run", "spill", "event");
   CAPTURE(partition);
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
@@ -317,9 +313,9 @@ TEST_CASE("Fold rejects partitions without strict descendant invocations", "[gra
   router.driver_paths = {experimental::layer_path{"/job/event"},
                          experimental::layer_path{"/job/run"}};
   router.join.name = "fold_join";
-  router.join.input_layers = {"event"_id};
+  router.join.input_layers = {"event"};
   router.join.add_participant(partition).partition_port = &placeholder_indices;
-  router.join.add_participant("event"_id);
+  router.join.add_participant("event");
   CHECK_THROWS_WITH(
     router.finalize(),
     fmt::format("Fold 'fold_join' partition layer '{}' is not a strict ancestor of any eligible "
@@ -329,7 +325,6 @@ TEST_CASE("Fold rejects partitions without strict descendant invocations", "[gra
 
 TEST_CASE("Empty folds accept a partition shared with an ancestor input", "[graph][fold]")
 {
-  using namespace phlex::experimental::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> indices{graph};
   tbb::flow::queue_node<detail::index_message> partition_indices{graph};
@@ -337,10 +332,10 @@ TEST_CASE("Empty folds accept a partition shared with an ancestor input", "[grap
 
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/run/event"}};
-  router.join.input_layers = {"run"_id, "event"_id};
-  router.join.add_participant("run"_id, indices, tokens).partition_port = &partition_indices;
-  router.join.add_participant("run"_id, indices, tokens);
-  router.join.add_participant("event"_id, indices, tokens);
+  router.join.input_layers = {"run", "event"};
+  router.join.add_participant("run", indices, tokens).partition_port = &partition_indices;
+  router.join.add_participant("run", indices, tokens);
+  router.join.add_participant("event", indices, tokens);
   router.finalize();
 
   auto const run = data_cell_index::job()->make_child("run", 0);
@@ -369,7 +364,6 @@ TEST_CASE("Empty folds accept a partition shared with an ancestor input", "[grap
 TEST_CASE("Cells outside a participant's storage paths get no completion or partition message",
           "[graph]")
 {
-  using namespace phlex::experimental::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
   tbb::flow::queue_node<detail::index_message> cached_indices{graph};
@@ -382,10 +376,10 @@ TEST_CASE("Cells outside a participant's storage paths get no completion or part
   router.driver_paths = {experimental::layer_path{"/job/run/event"},
                          experimental::layer_path{"/job/other/run"}};
   router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
-  router.join.input_layers = {"event"_id};
-  router.join.add_participant("run"_id, cached_indices, cached_tokens).partition_port =
+  router.join.input_layers = {"event"};
+  router.join.add_participant("run", cached_indices, cached_tokens).partition_port =
     &partition_indices;
-  router.join.add_participant("event"_id, child_indices, child_tokens);
+  router.join.add_participant("event", child_indices, child_tokens);
   router.finalize();
 
   auto job = data_cell_index::job();
@@ -425,7 +419,6 @@ TEST_CASE("Cells outside a participant's storage paths get no completion or part
 TEST_CASE("Join participants filter cells only when same-named paths exist elsewhere",
           "[graph][fold]")
 {
-  using namespace phlex::experimental::literals;
   auto const [foreign_path, filter_cached, filter_child] = GENERATE(
     Catch::Generators::table<char const*, bool, bool>({{"/placeholder/for/test", false, false},
                                                        {"/job/other/run", true, false},
@@ -442,12 +435,12 @@ TEST_CASE("Join participants filter cells only when same-named paths exist elsew
     router.driver_paths.emplace_back(foreign_path);
   }
   router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
-  router.join.input_layers = {"event"_id};
-  router.join.add_participant("run"_id).accept_cells =
+  router.join.input_layers = {"event"};
+  router.join.add_participant("run").accept_cells =
     [&cached_accepted](std::unordered_set<std::size_t> cells) {
       cached_accepted = std::move(cells);
     };
-  router.join.add_participant("event"_id).accept_cells =
+  router.join.add_participant("event").accept_cells =
     [&child_accepted](std::unordered_set<std::size_t> cells) { child_accepted = std::move(cells); };
   router.finalize();
 
@@ -466,7 +459,6 @@ TEST_CASE("Join participants filter cells only when same-named paths exist elsew
 
 TEST_CASE("Join rejects an ambiguous configuration", "[graph]")
 {
-  using namespace phlex::experimental::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
   router_fixture router{graph};
@@ -474,9 +466,9 @@ TEST_CASE("Join rejects an ambiguous configuration", "[graph]")
                          experimental::layer_path{"/job/b/a"}};
   router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
   router.join.name = "join";
-  router.join.input_layers = {"a"_id, "b"_id};
-  router.join.add_participant("a"_id);
-  router.join.add_participant("b"_id);
+  router.join.input_layers = {"a", "b"};
+  router.join.add_participant("a");
+  router.join.add_participant("b");
   CHECK_THROWS_WITH(
     router.finalize(),
     "The join for 'join' has an ambiguous configuration: input layers [a, b] match paths "
@@ -485,7 +477,6 @@ TEST_CASE("Join rejects an ambiguous configuration", "[graph]")
 
 TEST_CASE("Join completion follows nearest repeated ancestor", "[graph]")
 {
-  using namespace phlex::experimental::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
   tbb::flow::queue_node<detail::index_message> parent_indices{graph};
@@ -496,9 +487,9 @@ TEST_CASE("Join completion follows nearest repeated ancestor", "[graph]")
   router.driver_paths = {experimental::layer_path{"/job/a/a/b"}};
   router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
   router.join.name = "placeholder_join";
-  router.join.input_layers = {"a"_id, "b"_id};
-  router.join.add_participant("a"_id, parent_indices, parent_tokens);
-  router.join.add_participant("b"_id, placeholder_indices, child_tokens);
+  router.join.input_layers = {"a", "b"};
+  router.join.add_participant("a", parent_indices, parent_tokens);
+  router.join.add_participant("b", placeholder_indices, child_tokens);
   router.finalize();
 
   auto job = data_cell_index::job();
@@ -535,7 +526,6 @@ TEST_CASE("Join completion follows nearest repeated ancestor", "[graph]")
 
 TEST_CASE("Unfold hierarchy rejects cyclic layer production", "[graph][unfold]")
 {
-  using namespace phlex::experimental::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
 
@@ -546,7 +536,7 @@ TEST_CASE("Unfold hierarchy rejects cyclic layer production", "[graph][unfold]")
 
   SECTION("Self-cycle")
   {
-    router.unfolds = {{.name = "split_run", .input_layers = {"run"_id}, .output_layer = "run"_id}};
+    router.unfolds = {{.name = "split_run", .input_layers = {"run"}, .output_layer = "run"}};
     expected_error =
       "Unfold layer hierarchy expansion exceeded max depth 3 (initial deepest 2 + 1 unfold "
       "node(s)). Offending unfold: split_run";
@@ -554,9 +544,8 @@ TEST_CASE("Unfold hierarchy rejects cyclic layer production", "[graph][unfold]")
 
   SECTION("Two-unfold cycle")
   {
-    router.unfolds = {
-      {.name = "split_spill", .input_layers = {"run"_id}, .output_layer = "spill"_id},
-      {.name = "split_run", .input_layers = {"spill"_id}, .output_layer = "run"_id}};
+    router.unfolds = {{.name = "split_spill", .input_layers = {"run"}, .output_layer = "spill"},
+                      {.name = "split_run", .input_layers = {"spill"}, .output_layer = "run"}};
     expected_error =
       "Unfold layer hierarchy expansion exceeded max depth 4 (initial deepest 2 + 2 unfold "
       "node(s)). Offending unfold: split_spill";
@@ -567,7 +556,6 @@ TEST_CASE("Unfold hierarchy rejects cyclic layer production", "[graph][unfold]")
 
 TEST_CASE("Unfold hierarchy rejects driver output layer collisions", "[graph][unfold]")
 {
-  using namespace phlex::experimental::literals;
   using experimental::layer_path;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
@@ -577,7 +565,7 @@ TEST_CASE("Unfold hierarchy rejects driver output layer collisions", "[graph][un
 
   router_fixture router{graph};
   router.driver_paths = {driver_path};
-  router.unfolds = {{.name = "split", .input_layers = {"run"_id}, .output_layer = "spill"_id}};
+  router.unfolds = {{.name = "split", .input_layers = {"run"}, .output_layer = "spill"}};
   router.provider = {.input_product = {.layer = "run"}, .port = &placeholder_indices};
   CHECK_THROWS_WITH(
     router.finalize(),
@@ -586,7 +574,6 @@ TEST_CASE("Unfold hierarchy rejects driver output layer collisions", "[graph][un
 
 TEST_CASE("Unfold hierarchy rejects duplicate output layers", "[graph][unfold]")
 {
-  using namespace phlex::experimental::literals;
   using experimental::layer_path;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> placeholder_indices{graph};
@@ -597,11 +584,10 @@ TEST_CASE("Unfold hierarchy rejects duplicate output layers", "[graph][unfold]")
   router_fixture router{graph};
   router.driver_paths = {driver_path};
   router.provider = {.input_product = {.layer = "run"}, .port = &placeholder_indices};
-  router.unfolds = {{.name = "split_a", .input_layers = {"run"_id}, .output_layer = "spill"_id},
-                    {.name = "split_b", .input_layers = {"run"_id}, .output_layer = "spill"_id}};
+  router.unfolds = {{.name = "split_a", .input_layers = {"run"}, .output_layer = "spill"},
+                    {.name = "split_b", .input_layers = {"run"}, .output_layer = "spill"}};
   if (driver_path == layer_path{"/job"}) {
-    router.unfolds.push_back(
-      {.name = "split_run", .input_layers = {"job"_id}, .output_layer = "run"_id});
+    router.unfolds.push_back({.name = "split_run", .input_layers = {"job"}, .output_layer = "run"});
   }
 
   CHECK_THROWS_WITH(
@@ -611,7 +597,6 @@ TEST_CASE("Unfold hierarchy rejects duplicate output layers", "[graph][unfold]")
 
 TEST_CASE("Counting layers on other branches do not produce end tokens", "[graph]")
 {
-  using namespace phlex::experimental::literals;
   tbb::flow::graph graph;
   tbb::flow::queue_node<detail::index_message> indices{graph};
   tbb::flow::queue_node<detail::indexed_end_token> tokens{graph};
@@ -619,9 +604,9 @@ TEST_CASE("Counting layers on other branches do not produce end tokens", "[graph
   router_fixture router{graph};
   router.driver_paths = {experimental::layer_path{"/job/run/calib"},
                          experimental::layer_path{"/job/spill/event"}};
-  router.join.input_layers = {"event"_id};
-  router.join.add_participant("run"_id, indices, tokens);
-  router.join.add_participant("event"_id, indices, tokens);
+  router.join.input_layers = {"event"};
+  router.join.add_participant("run", indices, tokens);
+  router.join.add_participant("event", indices, tokens);
   router.finalize();
 
   auto const job = data_cell_index::job();
@@ -647,7 +632,6 @@ TEST_CASE("Counting layers on other branches do not produce end tokens", "[graph
 
 TEST_CASE("Duplicate counting paths deliver one combined end token", "[graph][issue955]")
 {
-  using namespace phlex::experimental::literals;
   auto const [description, top_count, nested_count] =
     GENERATE(Catch::Generators::table<char const*, unsigned int, unsigned int>(
       {{"Both event paths populated", 2u, 3u},
@@ -665,9 +649,9 @@ TEST_CASE("Duplicate counting paths deliver one combined end token", "[graph][is
   router.driver_paths = {experimental::layer_path{"/job/event"},
                          experimental::layer_path{"/job/run/event"}};
   router.provider = {.input_product = {.layer = "job"}, .port = &placeholder_indices};
-  router.join.input_layers = {"event"_id};
-  router.join.add_participant("job"_id, placeholder_indices, tokens);
-  router.join.add_participant("event"_id, placeholder_indices, data_tokens);
+  router.join.input_layers = {"event"};
+  router.join.add_participant("job", placeholder_indices, tokens);
+  router.join.add_participant("event", placeholder_indices, data_tokens);
   router.finalize();
 
   auto job = data_cell_index::job();

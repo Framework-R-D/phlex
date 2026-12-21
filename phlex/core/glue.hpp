@@ -10,9 +10,9 @@
 #include "phlex/core/resource_api.hpp"
 #include "phlex/core/source.hpp"
 #include "phlex/core/transform_node.hpp"
+#include "phlex/export/core.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
 #include "phlex/metaprogramming/make_fold_like.hpp"
-#include "phlex/phlex_core_export.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
@@ -46,7 +46,7 @@ namespace phlex::detail {
   class glue {
   public:
     glue(tbb::flow::graph& g,
-         phlex::experimental::identifier const& stage,
+         identifier const& stage,
          node_catalog& nodes,
          std::shared_ptr<T> bound_obj,
          std::vector<std::string>& errors,
@@ -91,7 +91,7 @@ namespace phlex::detail {
                  FT f, // NOLINT(performance-unnecessary-value-param)
                  concurrency c)
     {
-      return make_registration<observer_node, declared_observer_ptr>(
+      return make_registration<observer_node, observer_ptr>(
         config_,
         name,
         stage_,
@@ -128,7 +128,7 @@ namespace phlex::detail {
                    FT f, // NOLINT(performance-unnecessary-value-param)
                    concurrency c)
     {
-      return make_registration<transform_node, declared_transform_ptr>(
+      return make_registration<transform_node, transform_ptr>(
         config_,
         name,
         stage_,
@@ -147,7 +147,7 @@ namespace phlex::detail {
                    FT f, // NOLINT(performance-unnecessary-value-param)
                    concurrency c)
     {
-      return make_registration<predicate_node, declared_predicate_ptr>(
+      return make_registration<predicate_node, predicate_ptr>(
         config_,
         name,
         stage_,
@@ -204,7 +204,7 @@ namespace phlex::detail {
     // Non-owning references to framework-owned resources; glue<T> is a short-lived builder.
     // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members)
     tbb::flow::graph& graph_;
-    phlex::experimental::identifier const& stage_;
+    identifier const& stage_;
     node_catalog& nodes_;
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
     std::shared_ptr<T> bound_obj_;

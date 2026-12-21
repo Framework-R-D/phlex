@@ -3,10 +3,13 @@
 
 #include "phlex/concurrency.hpp"
 #include "phlex/core/concepts.hpp"
+#include "phlex/core/detail/make_node_name.hpp"
 #include "phlex/core/glue.hpp"
 #include "phlex/core/node_catalog.hpp"
 #include "phlex/core/registrar.hpp"
 #include "phlex/metaprogramming/delegate.hpp"
+#include "phlex/model/identifier.hpp"
+#include "phlex/model/node_name.hpp"
 
 #include <oneapi/tbb/flow_graph.h>
 
@@ -27,7 +30,7 @@ namespace phlex::detail {
     // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members)
     configuration const& config;
     tbb::flow::graph& graph;
-    phlex::experimental::identifier const& stage;
+    identifier const& stage;
     node_catalog& nodes;
     resource_catalog& resources;
     std::vector<std::string>& registration_errors;
@@ -50,7 +53,7 @@ namespace phlex::detail {
 
     graph_proxy(configuration const& config,
                 tbb::flow::graph& g,
-                phlex::experimental::identifier stage,
+                identifier stage,
                 node_catalog& nodes,
                 std::vector<std::string>& errors,
                 resource_catalog& resources)
@@ -144,13 +147,16 @@ namespace phlex::detail {
                 concurrency c = concurrency::serial) const;
 
   protected:
+    /// @brief Qualifies @p name with this proxy's configured plugin label, if any.
+    node_name make_node_name(std::string_view name) const;
+
     template <template <typename> typename Proxy, typename U, typename... Args>
     Proxy<U> bind_to(Args&&... args) const
       requires(not is_bound_object<T>);
 
     graph_proxy(configuration const* config,
                 tbb::flow::graph& g,
-                phlex::experimental::identifier stage,
+                identifier stage,
                 node_catalog& nodes,
                 std::shared_ptr<T> bound_obj,
                 std::vector<std::string>& errors,
@@ -167,7 +173,7 @@ namespace phlex::detail {
     tbb::flow::graph& graph_;
     node_catalog& nodes_;
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
-    phlex::experimental::identifier stage_;
+    identifier stage_;
     std::shared_ptr<T> bound_obj_;
     std::vector<std::string>& errors_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
     resource_catalog& resources_;      // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
@@ -176,7 +182,7 @@ namespace phlex::detail {
   template <typename T>
   graph_proxy<T>::graph_proxy(configuration const& config,
                               tbb::flow::graph& g,
-                              phlex::experimental::identifier stage,
+                              identifier stage,
                               node_catalog& nodes,
                               std::vector<std::string>& errors,
                               resource_catalog& resources)
@@ -189,6 +195,12 @@ namespace phlex::detail {
     errors_{errors},
     resources_{resources}
   {
+  }
+
+  template <typename T>
+  node_name graph_proxy<T>::make_node_name(std::string_view name) const
+  {
+    return phlex::experimental::internal::make_node_name(config_, name);
   }
 
   template <typename T>
@@ -284,7 +296,7 @@ namespace phlex::detail {
   template <typename T>
   graph_proxy<T>::graph_proxy(configuration const* config,
                               tbb::flow::graph& g,
-                              phlex::experimental::identifier stage,
+                              identifier stage,
                               node_catalog& nodes,
                               std::shared_ptr<T> bound_obj,
                               std::vector<std::string>& errors,

@@ -2,7 +2,6 @@
 #include "form/form_source_type_registry.hpp"
 #include "phlex/core/product_selector.hpp"
 #include "phlex/model/data_cell_index.hpp"
-#include "phlex/model/identifier.hpp"
 #include "phlex/module.hpp"
 #include "phlex/source.hpp"
 
@@ -39,9 +38,7 @@ PHLEX_REGISTER_PROVIDERS(graph, config)
 
         return waveforms;
       })
-    .output_product("test_waveforms",
-                    phlex::experimental::identifier("test_waveforms"),
-                    phlex::experimental::identifier("apa"));
+    .output_product("test_waveforms", "test_waveforms", "apa");
 }
 
 PHLEX_REGISTER_ALGORITHMS(graph)

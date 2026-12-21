@@ -215,8 +215,9 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
 
     for name, list_collect, arr_collect, list_sum, arr_sum, in_key, out_key, sum_name in specs:
         arr_name = f"arr_{name}"
+        collect = list_collect if use_lists else arr_collect
         m.transform(
-            list_collect if use_lists else arr_collect,
+            collect,
             input_family=config[in_key],
             output_product_suffixes=[arr_name],
         )
@@ -224,7 +225,7 @@ def PHLEX_REGISTER_ALGORITHMS(m, config):
         sum_kwargs = {
             "input_family": [
                 {
-                    "creator": list_collect.__name__ if use_lists else arr_collect.__name__,
+                    "creator": f"{config['module_label']}:{collect.__name__}",
                     "layer": "event",
                     "suffix": arr_name,
                 }

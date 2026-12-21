@@ -322,7 +322,7 @@ Calls all individual formatter fix workflows in parallel against one automatical
 The repository also contains several workflows that are **not** intended for `workflow_call` reuse. They are used internally by the CI pipeline or for special purposes:
 
 * `clang-tidy-check.yaml` – runs clang-tidy analysis; only triggered by `issue_comment`, `pull_request`, `push`, `workflow_dispatch`.
-* `clang-tidy-fix.yaml` – applies clang-tidy fixes; triggered by `issue_comment` or `workflow_dispatch`.
+* `clang-tidy-fix.yaml` – produces clang-tidy patch artifacts; triggered by `issue_comment` or `workflow_dispatch`.
 * `clang-tidy-report.yaml` – posts clang-tidy results as PR comments; internal companion to the check workflow.
 * `codeql-comment.yaml` – posts CodeQL findings as PR comments; used by `codeql-analysis.yaml`.
 * `coverage.yaml` – generates code coverage reports; triggers via `issue_comment` and `workflow_dispatch`. It is **not** reusable via `workflow_call`.
@@ -342,19 +342,21 @@ The repository also contains several workflows that are **not** intended for `wo
 
 ## Bot Command Summary
 
+See the [Phlexbot command table](../../.agents/skills/phlex-pr-workflow/references/review-and-automation.md#bot-commands) for authorization and patch handling.
+
 | Command | Description |
 | --------- | ------------- |
-| `@phlexbot clang-fix` | Run the Clang-Format fix workflow on the PR head branch. |
-| `@phlexbot tidy-fix [checks]` | Generate Clang-Tidy fixes, optionally scoped to checks. |
+| `@phlexbot clang-fix` | Generate a Clang-Format patch for the PR head snapshot. |
+| `@phlexbot tidy-fix [checks]` | Generate a Clang-Tidy patch; optionally append a comma-separated list of checks without brackets. |
 | `@phlexbot cmake-fix` | Run the CMake-Format fix workflow. |
 | `@phlexbot header-guards-fix` | Run the Header-Guards fix workflow. |
 | `@phlexbot jsonnet-fix` | Run the Jsonnet-Format fix workflow. |
 | `@phlexbot markdown-fix` | Run the Markdown-Fix workflow. |
 | `@phlexbot python-fix` | Run the Python-Fix workflow. |
 | `@phlexbot yaml-fix` | Run the YAML-Fix workflow. |
-| `@phlexbot format` | Run **all** formatter fix workflows (calls `format-all.yaml`). |
-| `@phlexbot tidy-check` | Run the Clang-Tidy **check** workflow. |
-| `@phlexbot build [combinations]` | Run CMake build and tests for the current PR head. |
+| `@phlexbot format` | Generate formatter patches in parallel via `format-all.yaml`; does not run Clang-Tidy or push. |
+| `@phlexbot tidy-check` | Report Clang-Tidy findings for the PR head snapshot without applying fixes. |
+| `@phlexbot build [combinations]` | Run CMake build and tests for the PR head snapshot. |
 | `@phlexbot codeql-check` | Run the CodeQL analysis workflow. |
 | `@phlexbot coverage` | Generate coverage reports. |
 

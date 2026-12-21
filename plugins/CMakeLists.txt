@@ -23,6 +23,6 @@ else()
 endif()
 
 add_library(generate_layers MODULE generate_layers.cpp)
-target_link_libraries(generate_layers PRIVATE phlex::module layer_generator)
+target_link_libraries(generate_layers PRIVATE phlex::driver layer_generator)
 
 install(TARGETS generate_layers LIBRARY DESTINATION lib)

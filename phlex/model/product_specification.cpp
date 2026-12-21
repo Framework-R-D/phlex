@@ -48,7 +48,7 @@ namespace phlex::experimental {
   {
   }
 
-  product_specification::product_specification(experimental::node_name creator,
+  product_specification::product_specification(node_name creator,
                                                experimental::suffix_t suffix,
                                                type_id type) :
     creator_{std::move(creator)}, suffix_{std::move(suffix)}, type_id_{std::move(type)}
@@ -63,9 +63,7 @@ namespace phlex::experimental {
 
 namespace phlex::detail {
   experimental::product_specifications to_product_specifications(
-    experimental::node_name const& algo_name,
-    std::vector<std::string> output_suffixes,
-    type_ids output_types)
+    node_name const& algo_name, std::vector<std::string> output_suffixes, type_ids output_types)
   {
     static std::string const default_product_suffix;
 
