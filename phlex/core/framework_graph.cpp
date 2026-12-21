@@ -257,7 +257,7 @@ namespace phlex::detail {
     index_router_.finalize(graph_,
                            fixed_hierarchy_.layer_paths(),
                            unfold_layers(nodes_.unfolds),
-                           std::move(provider_input_ports),
+                           provider_input_ports,
                            multilayer_join_index_ports);
   }
 }

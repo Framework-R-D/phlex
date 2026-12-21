@@ -180,7 +180,7 @@ TEST_CASE("Stop driver when workflow throws exception", "[graph]")
   CHECK(gen->emitted_cell_count("/job/spill") >= g.seen_cell_count("/job/spill", true));
 
   // A node has not "executed" until it has returned successfully.  For that reason,
-  // neither the "throw_exception" provider nor the "downstream_of_exception" observer
+  // neither the throwing provider nor the "downstream_of_exception" observer
   // will have executed.
   CHECK(provider.execution_count() == 0ull);
   CHECK(g.execution_count("downstream_of_exception") == 0ull);

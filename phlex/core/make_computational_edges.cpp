@@ -70,7 +70,8 @@ namespace phlex::detail {
         return candidates[0];
       default:
         auto items = candidates | std::views::transform([](provider_node* p) {
-                       return fmt::format("spec: {}, layer: {}, stage: {}",
+                       return fmt::format("{}, spec: {}, layer: {}, stage: {}",
+                                          p->origin(),
                                           p->output_product().to_string(),
                                           p->layer(),
                                           p->stage());
@@ -185,8 +186,10 @@ namespace phlex::detail {
             if (!input_product.layer) {
               it->second.layer = matched_provider->layer();
             }
-            spdlog::debug(
-              "Connecting provider to node {} (product: {})", node_name, input_product.to_string());
+            spdlog::debug("Connecting {} to node {} (product: {})",
+                          matched_provider->origin(),
+                          node_name,
+                          input_product.to_string());
             make_edge(matched_provider->output_port(), *port);
           } else {
             unconsumed_head_ports[node_name].push_back(

@@ -3,7 +3,6 @@
 
 #include "phlex/core/message.hpp"
 #include "phlex/core/provider_bundle.hpp"
-#include "phlex/experimental/provider_function.hpp"
 #include "phlex/export/core.hpp"
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/product_specification.hpp"
@@ -41,7 +40,7 @@ namespace phlex::detail {
 
     tbb::flow::receiver<index_message>* input_port() { return &provider_; }
     tbb::flow::sender<message>& output_port() { return provider_; }
-    std::size_t num_calls() const { return calls_.load(); }
+    std::size_t num_calls() const noexcept { return calls_.load(); }
 
   private:
     provider_origin origin_;

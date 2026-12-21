@@ -59,7 +59,7 @@ namespace phlex::detail {
     //      destructor creates the node and inserts it at the end of the
     //      registration statement. For output nodes, an explicit call does
     //      this.
-    //   2. Sources and explicit providers: glue::source() and output_product()
+    //   2. Sources and explicit providers: glue::add_source() and output_product()
     //      insert directly into `sources` and `providers`, bypassing the registrar.
     //   3. Implicit provider_node objects: make_computational_edges() creates
     //      and inserts into `providers` later, during graph finalization, to

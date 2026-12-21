@@ -21,6 +21,8 @@
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 
+#include <gsl/pointers>
+
 #include <array>
 #include <concepts>
 #include <cstddef>
@@ -185,17 +187,19 @@ namespace phlex::detail {
   // ====================================================================================
   // Provider API
 
+  // Non-owning handle for a provider's execution count.
+  // Valid only while the stage's graph exists.
   class provider_handle {
   public:
     explicit provider_handle(provider_node const& node) : node_{&node} {}
-    std::size_t execution_count() const { return node_->num_calls(); }
+    std::size_t execution_count() const noexcept { return node_->num_calls(); }
 
   private:
-    provider_node const* node_;
+    gsl::not_null<provider_node const*> node_;
   };
 
   template <typename AlgorithmBits>
-  class provider_api {
+  class [[nodiscard]] provider_api {
   public:
     provider_api(configuration const* config,
                  identifier const& stage,
@@ -212,12 +216,17 @@ namespace phlex::detail {
     {
     }
 
+    provider_api(provider_api const&) = delete;
+    provider_api(provider_api&&) = default;
+    provider_api& operator=(provider_api const&) = delete;
+    provider_api& operator=(provider_api&&) = delete;
+
     /// @brief Selects the data layer whose indices are passed to the provider.
     template <typename T>
       requires std::constructible_from<identifier, T>
-    [[nodiscard]] auto index_set(T&& layer)
+    auto index_set(T&& layer)
     {
-      return output_api{std::move(*this), identifier{std::forward<T>(layer)}};
+      return provider_output_api{std::move(*this), identifier{std::forward<T>(layer)}};
     }
 
   private:
@@ -230,12 +239,17 @@ namespace phlex::detail {
     tbb::flow::graph& graph_;   // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
     provider_nodes& providers_; // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
 
-    class output_api {
+    class [[nodiscard]] provider_output_api {
     public:
-      output_api(provider_api&& provider, identifier layer) :
+      provider_output_api(provider_api&& provider, identifier layer) :
         provider_{std::move(provider)}, layer_{std::move(layer)}
       {
       }
+
+      provider_output_api(provider_output_api const&) = delete;
+      provider_output_api(provider_output_api&&) = default;
+      provider_output_api& operator=(provider_output_api const&) = delete;
+      provider_output_api& operator=(provider_output_api&&) = delete;
 
       /// @brief Declares the data product delivered by this provider.
       ///

@@ -35,6 +35,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -42,6 +43,10 @@ using namespace phlex;
 using Catch::Matchers::ContainsSubstring;
 
 namespace {
+  template <typename T>
+  concept move_only_builder = std::is_move_constructible_v<T> && !std::is_copy_constructible_v<T> &&
+                              !std::is_copy_assignable_v<T> && !std::is_move_assignable_v<T>;
+
   template <typename Registration>
   concept accepts_output_product = requires(Registration registration) {
     registration.output_product("vertices_maker", "happy_vertices", "previous_process");
@@ -388,9 +393,11 @@ TEST_CASE("Explicit providers")
   g.add_driver(gen);
 
   auto registration = g.provide(give_me_vertices, concurrency::unlimited);
+  static_assert(move_only_builder<decltype(registration)>);
   // A legacy layer argument must not silently become the product stage.
   static_assert(!accepts_output_product<decltype(registration)>);
   auto output = registration.index_set("spill");
+  static_assert(move_only_builder<decltype(output)>);
   static_assert(accepts_output_product<decltype(output)>);
   auto const provider = output.output_product("vertices_maker", "happy_vertices");
 
@@ -460,6 +467,7 @@ TEST_CASE("Explicit Provider Ambiguity")
     g.execute(),
     ContainsSubstring("Multiple explicit providers found for <suffix happy_vertices") &&
       ContainsSubstring("by creator vertices_maker") && ContainsSubstring("in layer job") &&
+      ContainsSubstring("Provider, source location ") && ContainsSubstring("provider_test.cpp:") &&
       ContainsSubstring("spec: vertices_maker/happy_vertices"));
 }
 

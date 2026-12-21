@@ -138,7 +138,7 @@ namespace phlex::detail {
       return make_glue().transform(name, std::move(f), c);
     }
 
-    auto provide(auto f, concurrency c = concurrency::serial)
+    auto provide(is_provider_like auto f, concurrency c = concurrency::serial)
     {
       return make_glue().provide(std::move(f), c);
     }
