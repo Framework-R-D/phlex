@@ -5,7 +5,6 @@
 #include "form/product_with_name.hpp"
 #include "phlex/concurrency.hpp"
 #include "phlex/core/product_selector.hpp"
-#include "phlex/core/provider_node.hpp"
 #include "phlex/core/source.hpp"
 #include "phlex/model/data_cell_index.hpp"
 #include "phlex/model/fwd.hpp"
@@ -14,6 +13,7 @@
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/products.hpp"
+#include "phlex/provider_bundle.hpp"
 #include "phlex/source.hpp"
 
 #include <boost/core/demangle.hpp>
@@ -78,7 +78,7 @@ namespace {
     form_input_source(std::string const& input_file,
                       form::experimental::config::tech_setting_config const& tech_cfg,
                       std::string actual_creator,
-                      phlex::experimental::node_name advertised_creator,
+                      phlex::node_name advertised_creator,
                       std::string stage,
                       std::vector<std::string> const& products) :
       reader_(std::make_shared<form::experimental::form_reader_interface>(
@@ -107,8 +107,8 @@ namespace {
         product_specification spec{advertised_creator_, suffix_t{name}, selector.type};
 
         // Read and provide products at the configured stage.
-        identifier const selector_layer = selector.layer;
-        identifier const product_stage{stage_};
+        phlex::identifier const selector_layer = selector.layer;
+        phlex::identifier const product_stage{stage_};
 
         if (!selector.match(spec, selector_layer, product_stage)) {
           continue;
@@ -122,12 +122,11 @@ namespace {
           return this->read_product_from_form(actual_creator_, name, id, product_type);
         };
 
-        bundles.push_back(
-          phlex::provider_bundle{.provider_function = provider_func,
-                                 .max_concurrency = phlex::concurrency::serial,
-                                 .spec = std::move(spec),
-                                 .layer = std::string(selector_layer.trans_get_string()),
-                                 .stage = stage_});
+        bundles.push_back(phlex::provider_bundle{.provider_function = provider_func,
+                                                 .max_concurrency = phlex::concurrency::serial,
+                                                 .spec = std::move(spec),
+                                                 .layer = selector_layer,
+                                                 .stage = product_stage});
       }
 
       return bundles;
@@ -171,7 +170,7 @@ namespace {
   private:
     std::shared_ptr<form::experimental::form_reader_interface> reader_;
     std::string actual_creator_;
-    phlex::experimental::node_name advertised_creator_;
+    phlex::node_name advertised_creator_;
     std::string stage_;
     std::vector<std::string> products_;
   };
@@ -186,7 +185,7 @@ PHLEX_REGISTER_SOURCE(s, config)
   // Parse the creator once, here, where its parameter name is known.
   auto const advertised_creator = [&creator_text] {
     try {
-      return phlex::experimental::node_name{creator_text};
+      return phlex::node_name{creator_text};
     } catch (std::invalid_argument const& e) {
       throw std::invalid_argument{std::string{"Invalid parameter 'creator': "} + e.what()};
     }

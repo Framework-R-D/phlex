@@ -1,16 +1,18 @@
 #ifndef PHLEX_MODEL_NODE_NAME_HPP
 #define PHLEX_MODEL_NODE_NAME_HPP
 
+// IWYU pragma: private, include "phlex/node_name.hpp"
+
+#include "phlex/export/model.hpp"
 #include "phlex/model/identifier.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 
-namespace phlex::experimental {
-  class PHLEX_MODEL_EXPORT node_name {
+namespace phlex {
+  class PHLEX_EXPORT_MODEL node_name {
   public:
     /// Parse text that is either `algorithm` or `plugin_label:algorithm`.
     ///

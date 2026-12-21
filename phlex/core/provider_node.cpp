@@ -1,6 +1,8 @@
 #include "phlex/core/provider_node.hpp"
 
 #include "phlex/core/message.hpp"
+#include "phlex/core/provider_bundle.hpp"
+#include "phlex/model/node_name.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"
 
@@ -14,24 +16,24 @@
 #include <utility>
 
 namespace phlex::detail {
-  provider_node::provider_node(tbb::flow::graph& g, provider_bundle bundle) :
-    provider_node{bundle.spec.creator(), // copied before the spec is moved below
+  provider_node::provider_node(tbb::flow::graph& g, node_name algo_name, provider_bundle bundle) :
+    provider_node{std::move(algo_name),
                   bundle.max_concurrency.value,
                   g,
                   std::move(bundle.provider_function),
-                  std::move(bundle.spec), // safe: brace-init arguments are evaluated left-to-right
-                  phlex::experimental::identifier{bundle.layer},
-                  phlex::experimental::identifier{bundle.stage}}
+                  std::move(bundle.spec),
+                  std::move(bundle.layer),
+                  std::move(bundle.stage)}
   {
   }
 
-  provider_node::provider_node(phlex::experimental::node_name algo_name,
+  provider_node::provider_node(node_name algo_name,
                                std::size_t concurrency,
                                tbb::flow::graph& g,
                                phlex::experimental::provider_function provider_func,
                                phlex::experimental::product_specification output_spec,
-                               phlex::experimental::identifier output_layer,
-                               phlex::experimental::identifier stage) :
+                               identifier output_layer,
+                               identifier stage) :
     name_{std::move(algo_name)},
     output_{std::move(output_spec)},
     layer_{std::move(output_layer)},
@@ -50,7 +52,10 @@ namespace phlex::detail {
                 products new_products{1uz};
                 new_products.add(output_, std::move(new_product));
                 auto store = std::make_shared<phlex::experimental::product_store>(
-                  index, gsl::not_null{&name_}, gsl::not_null{&stage_}, std::move(new_products));
+                  index,
+                  gsl::not_null{&output_.creator()},
+                  gsl::not_null{&stage_},
+                  std::move(new_products));
 
                 return {.store = std::move(store), .id = msg_id};
               }}
@@ -61,15 +66,14 @@ namespace phlex::detail {
                   layer_);
   }
 
-  phlex::experimental::node_name const& provider_node::name() const noexcept { return name_; }
+  node_name const& provider_node::name() const noexcept { return name_; }
 
   phlex::experimental::product_specification const& provider_node::output_product() const noexcept
   {
     return output_;
   }
 
-  phlex::experimental::identifier const& provider_node::layer() const noexcept { return layer_; }
+  identifier const& provider_node::layer() const noexcept { return layer_; }
 
-  phlex::experimental::identifier const& provider_node::stage() const noexcept { return stage_; }
-
+  identifier const& provider_node::stage() const noexcept { return stage_; }
 }

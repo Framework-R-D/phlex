@@ -41,7 +41,7 @@ namespace phlex {
 
   data_cell_index::data_cell_index(data_cell_index_ptr parent,
                                    std::size_t i,
-                                   experimental::identifier layer_name) :
+                                   identifier layer_name) :
     parent_{std::move(parent)},
     number_{i},
     layer_name_{std::move(layer_name)},
@@ -57,14 +57,11 @@ namespace phlex {
     return job_index;
   }
 
-  experimental::identifier const& data_cell_index::layer_name() const noexcept
-  {
-    return layer_name_;
-  }
+  identifier const& data_cell_index::layer_name() const noexcept { return layer_name_; }
 
   experimental::layer_path data_cell_index::layer_path() const
   {
-    std::vector<experimental::identifier> layers;
+    std::vector<identifier> layers;
     layers.reserve(depth_ + 1);
     auto const* ptr = this;
     while (ptr) {
@@ -82,7 +79,7 @@ namespace phlex {
                                                   std::size_t const data_cell_number) const
   {
     return data_cell_index_ptr{new data_cell_index{
-      shared_from_this(), data_cell_number, experimental::identifier{std::move(child_layer_name)}}};
+      shared_from_this(), data_cell_number, identifier{std::move(child_layer_name)}}};
   }
 
   bool data_cell_index::has_parent() const noexcept { return static_cast<bool>(parent_); }
@@ -112,7 +109,7 @@ namespace phlex {
 
   data_cell_index_ptr data_cell_index::parent() const noexcept { return parent_; }
 
-  data_cell_index_ptr data_cell_index::parent(experimental::identifier const& layer_name) const
+  data_cell_index_ptr data_cell_index::parent(identifier const& layer_name) const
   {
     data_cell_index_ptr parent = parent_;
     while (parent) {

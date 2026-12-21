@@ -25,7 +25,7 @@
     verify_three: {
       py: 'verify',
       input: [
-        { creator: 'test_three_args', layer: 'event', suffix: 'sum_ijk' },
+        { creator: 'test_three_args:sum_three', layer: 'event', suffix: 'sum_ijk' },
       ],
       sum_total: 1,  // 1 event * (0+0+0? wait, i=event_num-1. event1->0. sum=0. )
       // provider generates i, j starting at 0?

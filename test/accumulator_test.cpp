@@ -38,6 +38,7 @@ namespace Catch {
 
 using namespace oneapi;
 using namespace phlex::detail;
+using namespace phlex::literals;
 using phlex::experimental::product_specification;
 using phlex::experimental::product_specifications;
 
@@ -45,7 +46,7 @@ namespace {
   // The single product emitted by the accumulator: its creator is explicit and its suffix is empty.
   product_specification result_specification()
   {
-    return {phlex::experimental::node_name{"accumulator"},
+    return {phlex::node_name{"accumulator"},
             phlex::experimental::suffix_t{},
             phlex::experimental::type_id{}};
   }

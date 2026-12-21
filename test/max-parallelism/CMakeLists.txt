@@ -1,7 +1,7 @@
 include(NProc)
 
 add_library(check_parallelism MODULE check_parallelism.cpp)
-target_link_libraries(check_parallelism PRIVATE Boost::json phlex::core)
+target_link_libraries(check_parallelism PRIVATE phlex::module)
 
 add_library(provide_parallelism MODULE provide_parallelism.cpp)
 target_link_libraries(provide_parallelism PRIVATE phlex::source)

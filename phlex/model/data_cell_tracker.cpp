@@ -29,7 +29,7 @@ namespace {
   {
     std::map<layer_hash_type, std::vector<layer_hash_type>> result;
     for (auto const& path : layer_paths) {
-      auto parent_hash = phlex::experimental::identifier{"job"}.hash();
+      auto parent_hash = phlex::identifier{"job"}.hash();
       auto components = path.components();
       if (path.is_complete()) {
         components = components.subspan(1);

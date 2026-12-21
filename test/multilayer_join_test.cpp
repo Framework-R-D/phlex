@@ -7,6 +7,8 @@
 #include "phlex/model/node_name.hpp"
 #include "phlex/model/product_specification.hpp"
 #include "phlex/model/product_store.hpp"
+#include "test/node_test_products.hpp"
+#include "test/product_store_helpers.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <gsl/pointers>
@@ -26,34 +28,11 @@
 using namespace phlex;
 using namespace phlex::detail;
 using namespace phlex::experimental;
-using namespace phlex::experimental::literals;
+using namespace phlex::literals;
+using namespace phlex::test;
 
 namespace {
   constexpr auto message_id = 42u;
-
-  struct input_type_1 {
-    int value;
-  };
-
-  struct input_type_2 {
-    int value;
-  };
-
-  template <typename T>
-  product_specification spec(node_name const& creator)
-  {
-    return {creator, suffix_t{}, make_type_id<T>()};
-  }
-
-  template <typename T>
-  product_store_ptr store_with_product(gsl::not_null<node_name const*> creator,
-                                       gsl::not_null<identifier const*> stage,
-                                       T value)
-  {
-    auto store = product_store::base(creator, stage);
-    store->add_product(spec<T>(*creator), std::move(value));
-    return store;
-  }
 }
 
 TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
@@ -72,9 +51,7 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
   // Force repeaters by passing distinct layer names.
   // The actual routing is performed by matching index hashes between data, index, and flush.
   auto join = multilayer_join_node<2>{
-    graph,
-    "multilayer_join_test",
-    std::vector<identifier>{identifier{"left_layer"}, identifier{"right_layer"}}};
+    graph, "multilayer_join_test", std::vector<identifier>{"left_layer", "right_layer"}};
 
   oneapi::tbb::flow::queue_node<message_tuple<2>> sink{graph};
   make_edge(output_port<0>(join), sink);
@@ -98,8 +75,8 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
   CHECK(registration.input_layers == std::vector<identifier>{"left_layer", "right_layer"});
   auto const& index_ports = registration.participants;
   REQUIRE(index_ports.size() == 2u);
-  CHECK(index_ports[0].layer == "left_layer"_id);
-  CHECK(index_ports[1].layer == "right_layer"_id);
+  CHECK(index_ports[0].layer == "left_layer");
+  CHECK(index_ports[1].layer == "right_layer");
   CHECK(index_ports[0].input_ordinal == 0u);
   CHECK(index_ports[1].input_ordinal == 1u);
   CHECK_FALSE(index_ports[0].accept_cells);
@@ -132,7 +109,7 @@ TEST_CASE("multilayer_join_node joins multiple input products", "[join]")
 TEST_CASE("Same-layer join receiver lookup and input ordering", "[join]")
 {
   tbb::flow::graph graph;
-  multilayer_join_node<3> join{graph, "same_layer_join", {"event"_id, "event"_id, "event"_id}};
+  multilayer_join_node<3> join{graph, "same_layer_join", {"event", "event", "event"}};
   CHECK(join.index_ports().participants.empty());
 
   auto const left_creator = node_name{"left"};
@@ -176,15 +153,14 @@ TEST_CASE("Same-layer join receiver lookup and input ordering", "[join]")
 
   SECTION("receiver lookup rejects unknown selectors")
   {
-    CHECK_THROWS_AS(receiver_for<3>(join, selectors, {.creator = "missing"_id}),
-                    std::runtime_error);
+    CHECK_THROWS_AS(receiver_for<3>(join, selectors, {.creator = "missing"}), std::runtime_error);
   }
 }
 
 TEST_CASE("Same-layer joins match message IDs rather than arrival order", "[join]")
 {
   tbb::flow::graph graph;
-  multilayer_join_node<3> join{graph, "same_layer_id_join", {"event"_id, "event"_id, "event"_id}};
+  multilayer_join_node<3> join{graph, "same_layer_id_join", {"event", "event", "event"}};
   tbb::flow::queue_node<message_tuple<3>> sink{graph};
   make_edge(output_port<0>(join), sink);
 
@@ -231,9 +207,9 @@ TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
   auto const name = node_name{"fold_join_test"};
   fold_join_node<int, 2> join{graph,
                               name,
-                              "test_stage"_id,
-                              "job"_id,
-                              {"event"_id, "run"_id},
+                              "test_stage",
+                              "job",
+                              {"event", "run"},
                               product_specifications{spec<int>(name)},
                               [](data_cell_index const&) { return std::make_unique<int>(0); }};
   SECTION("data receivers exclude the partition port and reject invalid indices")
@@ -241,7 +217,7 @@ TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
     CHECK_THROWS_AS(receiver_for<1ull>(join, 2u), std::runtime_error);
     CHECK_THROWS_AS(receiver_for<1ull>(join, std::numeric_limits<std::size_t>::max()),
                     std::runtime_error);
-    product_selectors const selectors{{.creator = "left"_id}, {.creator = "right"_id}};
+    product_selectors const selectors{{.creator = "left"}, {.creator = "right"}};
     CHECK(&receiver_for(join, selectors, selectors[0]) == &input_port<1>(join));
     CHECK(&receiver_for(join, selectors, selectors[1]) == &input_port<2>(join));
   }
@@ -249,16 +225,16 @@ TEST_CASE("Fold join receiver lookup and index metadata", "[join]")
   SECTION("registration identifies input layers and accumulator and product participants")
   {
     auto const registration = join.index_ports();
-    CHECK(registration.input_layers == std::vector<identifier>{"event"_id, "run"_id});
+    CHECK(registration.input_layers == std::vector<identifier>{"event", "run"});
     auto const& ports = registration.participants;
     REQUIRE(ports.size() == 3);
-    CHECK(ports[0].layer == "job"_id);
+    CHECK(ports[0].layer == "job");
     CHECK_FALSE(ports[0].input_ordinal.has_value());
     CHECK(ports[0].partition_port != nullptr);
-    CHECK(ports[1].layer == "event"_id);
+    CHECK(ports[1].layer == "event");
     CHECK(ports[1].input_ordinal == 0u);
     CHECK(ports[1].partition_port == nullptr);
-    CHECK(ports[2].layer == "run"_id);
+    CHECK(ports[2].layer == "run");
     CHECK(ports[2].input_ordinal == 1u);
     CHECK(ports[2].partition_port == nullptr);
   }
