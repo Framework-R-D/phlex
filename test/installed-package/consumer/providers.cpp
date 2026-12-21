@@ -3,6 +3,10 @@
 #include "require_cxx23.hpp"
 
 namespace {
+  struct calibration {
+    int offset;
+  };
+
   struct value_provider {
     explicit value_provider(int offset) : offset_{offset} {}
 
@@ -22,7 +26,9 @@ PHLEX_REGISTER_PROVIDERS(s, config)
     .provide(&value_provider::value)
     .index_set("event")
     .output_product("input", "value");
-  s.provide([](phlex::data_cell_index const& index) { return index.number(); })
-    .index_set("event")
+  s.provide([](phlex::data_cell_index const& index, calibration const* calib) {
+     return static_cast<int>(index.number()) + calib->offset;
+   })
+    .index_set("event", phlex::resource<calibration>{})
     .output_product("input", "number");
 }

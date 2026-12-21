@@ -5,7 +5,17 @@ set(
   fold_resource_only_diagnostic
   "A fold requires at least one data product in addition to the accumulator"
 )
-foreach(test_name IN ITEMS fold_accumulator_only fold_resource_only)
+set(provider_resource_arity_diagnostic "Declare one resource in index_set(...)")
+set(provider_duplicate_resource_diagnostic "Each resource type may only be specified once.")
+foreach(
+  test_name
+  IN
+  ITEMS
+    fold_accumulator_only
+    fold_resource_only
+    provider_resource_arity
+    provider_duplicate_resource
+)
   add_library(${test_name}_compile OBJECT EXCLUDE_FROM_ALL ${test_name}_test.cpp)
   # Omit intentionally invalid sources from the compilation database so
   # run-clang-tidy does not analyze them and report expected compiler errors.

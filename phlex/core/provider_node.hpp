@@ -93,7 +93,7 @@ namespace phlex::detail {
         concurrency,
         resources,
         std::move(algorithm),
-        [this](Function const& ft, index_message const& input, auto&... tokens) {
+        [this](Function const& ft, index_message const& input, auto&&... tokens) {
           return make_message(input,
                               experimental::product_for(std::invoke(ft, *input.index, tokens...)));
         })}

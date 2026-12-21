@@ -35,11 +35,31 @@ TEST_CASE("Providers require registered unlimited resources", "[graph][provider]
                     Catch::Matchers::ContainsSubstring("has not been registered"));
   g.add_unlimited_resource<integer_unlimited_resource>(17);
   register_provider();
-  int result{};
-  g.observe("read", [&result](int value) { result = value; })
-    .input_family(product_selector{.creator = "input"});
+  g.observe("read", [](int value) { CHECK(value == 17); }).input_family({});
   g.execute();
-  CHECK(result == 17);
+  CHECK(g.execution_count("read") == 1);
+}
+
+TEST_CASE("A bound provider reads a serialized pointer token", "[graph][provider][resource]")
+{
+  struct input_file {
+    using token_type = input_file*;
+    int value;
+  };
+  struct reader {
+    int offset;
+    int read(data_cell_index const&, input_file* file) const { return file->value + offset; }
+  };
+
+  auto g = framework_graph::with_default_driver("test");
+  g.add_serialized_resource<input_file>(35);
+  g.make<reader>(7)
+    .provide(&reader::read, concurrency::serial)
+    .index_set("job", resource<input_file>{})
+    .output_product("input", "");
+  g.observe("read", [](int value) { CHECK(value == 42); }).input_family({});
+  g.execute();
+  CHECK(g.execution_count("read") == 1);
 }
 
 TEST_CASE("Providers and observers share a serialized resource", "[graph][provider][resource]")
