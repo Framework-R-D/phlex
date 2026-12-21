@@ -37,7 +37,7 @@
                 "ENABLE_COVERAGE": "ON",
                 "CMAKE_BUILD_TYPE": "Coverage",
                 "CMAKE_CXX_COMPILER": "clang++",
-                "CMAKE_CXX_FLAGS_COVERAGE": "-g -O0 -fprofile-instr-generate -fcoverage-mapping"
+                "CMAKE_CXX_FLAGS_COVERAGE": "-g -O0 -fprofile-instr-generate -fcoverage-mapping -fprofile-update=atomic"
             }
         },
         {
