@@ -103,7 +103,7 @@ jobs:
 
       - name: Setup jsonnet
         id: setup-jsonnet
-        uses: zendesk/setup-jsonnet@76fef91403b40b20e4344a88f6c06a85be4f97d4 # v17
+        uses: zendesk/setup-jsonnet@1a3ea897c6893ab4a0f0a683083b8a59e325bc8c # v20
         with:
           version: v0.22.0
           github_token: ${{ github.token }}
