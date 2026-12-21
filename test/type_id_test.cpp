@@ -1,5 +1,7 @@
+#include "phlex/model/handle.hpp"
 #include "phlex/model/type_id.hpp"
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <fmt/format.h>
 
@@ -95,6 +97,37 @@ TEST_CASE("Type ID children detection", "[type_id]")
 {
   CHECK(make_type_id<test_struct>().has_children());
   CHECK_FALSE(make_type_id<char>().has_children());
+}
+
+TEMPLATE_TEST_CASE("Type ID handle qualifiers preserve product identity",
+                   "[type_id]",
+                   int,
+                   std::vector<int>,
+                   test_struct)
+{
+  using product_handle = phlex::handle<TestType>;
+  auto check = []<typename HandleType>() {
+    auto const product = make_type_id<TestType>();
+    auto const handle = make_type_id<HandleType>();
+    REQUIRE(handle.valid());
+    CHECK(handle == product);
+    CHECK(handle.exact_compare(product));
+    CHECK(handle.is_list() == product.is_list());
+    CHECK(handle.has_children() == product.has_children());
+  };
+
+  check.template operator()<product_handle>();
+  check.template operator()<product_handle const>();
+  check.template operator()<product_handle volatile>();
+  check.template operator()<product_handle const volatile>();
+  check.template operator()<product_handle&>();
+  check.template operator()<product_handle const&>();
+  check.template operator()<product_handle volatile&>();
+  check.template operator()<product_handle const volatile&>();
+  check.template operator()<product_handle&&>();
+  check.template operator()<product_handle const&&>();
+  check.template operator()<product_handle volatile&&>();
+  check.template operator()<product_handle const volatile&&>();
 }
 
 TEST_CASE("Type ID output type deduction", "[type_id]")

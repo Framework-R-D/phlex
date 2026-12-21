@@ -2,8 +2,8 @@
 #include "phlex/core/product_selector.hpp"
 #include "phlex/core/resource_api.hpp"
 #include "phlex/model/data_cell_index.hpp"
-#include "phlex/model/identifier.hpp"
 #include "plugins/layer_generator.hpp"
+#include "test/resources_for_testing.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <oneapi/tbb/concurrent_vector.h>
@@ -18,6 +18,7 @@
 
 using namespace phlex;
 using namespace phlex::detail;
+using namespace phlex::test;
 
 namespace {
   // Provider algorithms
@@ -116,11 +117,7 @@ namespace {
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
   };
 
-  struct predicate_resource {
-    using token_type = predicate_resource const*;
-  };
-
-  bool evens_with_resource(unsigned int const value, predicate_resource const*)
+  bool evens_with_resource(unsigned int const value, pointer_token_resource const*)
   {
     return value % 2u == 0u;
   }
@@ -132,12 +129,12 @@ TEST_CASE("Predicate receives a resource token", "[filtering][resource]")
   gen->add_layer("event", {.parent_layer = "job", .count = 10, .start_at = 1});
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
-  g.add_serialized_resource<predicate_resource>();
+  g.add_serialized_resource<pointer_token_resource>();
   g.provide("provide_num", give_me_nums, concurrency::unlimited)
     .output_product("input", "num", "event");
   g.predicate("evens_with_resource", evens_with_resource, concurrency::unlimited)
     .input_family({.creator = "input", .layer = "event", .suffix = "num"},
-                  resource<predicate_resource>{});
+                  resource<pointer_token_resource>{});
   g.observe(
      "collect_evens", [](unsigned int) {}, concurrency::unlimited)
     .input_family({.creator = "input", .layer = "event", .suffix = "num"})
@@ -289,17 +286,15 @@ TEST_CASE("Two predicates in parallel (each with multiple arguments)", "[filteri
      "print_evens",
      [](unsigned int i, unsigned int j) { spdlog::debug("{} is EVEN, j is {}", i, j); },
      concurrency::unlimited)
-    .input_family(
-      product_selector{.creator = "input"_id, .layer = "event"_id, .suffix = "num"_id},
-      product_selector{.creator = "input"_id, .layer = "event"_id, .suffix = "other_num"_id})
+    .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "num"},
+                  product_selector{.creator = "input", .layer = "event", .suffix = "other_num"})
     .experimental_when("evens_only");
   g.observe(
      "print_odds",
      [](unsigned int i, unsigned int j) { spdlog::debug("{} is ODD. j is {}", i, j); },
      concurrency::unlimited)
-    .input_family(
-      product_selector{.creator = "input"_id, .layer = "event"_id, .suffix = "num"_id},
-      product_selector{.creator = "input"_id, .layer = "event"_id, .suffix = "other_num"_id})
+    .input_family(product_selector{.creator = "input", .layer = "event", .suffix = "num"},
+                  product_selector{.creator = "input", .layer = "event", .suffix = "other_num"})
     .experimental_when("odds_only");
   g.execute();
 

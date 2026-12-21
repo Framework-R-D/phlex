@@ -1,8 +1,8 @@
 #ifndef PHLEX_MODEL_DATA_PRODUCT_CONCEPT_REGISTRY_HPP
 #define PHLEX_MODEL_DATA_PRODUCT_CONCEPT_REGISTRY_HPP
 
+#include "phlex/export/model.hpp"
 #include "phlex/model/data_product_concept.hpp"
-#include "phlex/phlex_model_export.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -30,7 +30,7 @@ namespace phlex::experimental {
   // with a registry write, or concurrently with another caller's mutation via
   // a similarly obtained pointer, since such access is not covered by the
   // registry's lock.
-  class PHLEX_MODEL_EXPORT data_product_concept_registry {
+  class PHLEX_EXPORT_MODEL data_product_concept_registry {
   public:
     data_product_concept_registry() = default;
     ~data_product_concept_registry() = default;

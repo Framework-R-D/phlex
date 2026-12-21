@@ -6,53 +6,20 @@ add_subdirectory(utilities)
 add_subdirectory(model)
 add_subdirectory(core)
 
-cet_make_library(
-  LIBRARY_NAME
-  phlex_module
-  EXPORT_NAME
-  module
-  INTERFACE
-  NO_SOURCE
-  LIBRARIES
-  Boost::boost
-  Boost::json
-  phlex::core
-  phlex::configuration
-)
-
-cet_make_library(
-  LIBRARY_NAME
-  phlex_source
-  EXPORT_NAME
-  source
-  INTERFACE
-  NO_SOURCE
-  LIBRARIES
-  Boost::boost
-  Boost::json
-  phlex::core
-  phlex::configuration
-)
-
-cet_make_library(
-  LIBRARY_NAME
-  phlex_resource
-  EXPORT_NAME
-  resource
-  INTERFACE
-  NO_SOURCE
-  LIBRARIES
-  Boost::boost
-  Boost::json
-  phlex::core
-  phlex::configuration
-)
-
-install(
-  FILES concurrency.hpp driver.hpp module.hpp resource.hpp source.hpp
-  DESTINATION include/phlex
-)
-install(FILES detail/plugin_macros.hpp DESTINATION include/phlex/detail)
+# Each registration role supplies the complete framework usage requirements.
+# cetmodules exports phlex_<role> as phlex::<role>.
+foreach(role IN ITEMS module source resource driver)
+  cet_make_library(
+    LIBRARY_NAME
+    phlex_${role}
+    INTERFACE
+    NO_SOURCE
+    LIBRARIES
+    phlex::core
+    phlex::configuration
+  )
+  target_compile_features(phlex_${role} INTERFACE cxx_std_23)
+endforeach()
 
 cet_make_library(
   LIBRARY_NAME
@@ -80,6 +47,25 @@ cet_make_library(
   phlex::core
   phlex_configuration_internal
 )
-install(FILES configuration.hpp DESTINATION include/phlex)
 
 add_subdirectory(app)
+
+install(
+  FILES
+    concurrency.hpp
+    configuration.hpp
+    data_cell_index.hpp
+    driver.hpp
+    fixed_hierarchy.hpp
+    handle.hpp
+    identifier.hpp
+    index_generator.hpp
+    module.hpp
+    node_name.hpp
+    product_selector.hpp
+    provider_bundle.hpp
+    resource.hpp
+    source.hpp
+  DESTINATION include/phlex
+)
+install(FILES detail/plugin_macros.hpp DESTINATION include/phlex/detail)

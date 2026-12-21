@@ -60,6 +60,9 @@ namespace phlex::experimental {
 
     constexpr bool valid() const { return not(id_ == 0xFF); }
 
+    // An exact type can be available even when there is no structural representation.
+    constexpr bool has_exact_type() const { return exact_ != nullptr; }
+
     constexpr bool is_unsigned() const { return valid() && (id_ & 0x10); }
 
     constexpr bool is_list() const { return valid() && (id_ & 0x20); }
@@ -218,9 +221,10 @@ namespace phlex::experimental {
   {
     using namespace phlex::detail::internal;
 
-    // First deal with handles
-    if constexpr (is_handle<T>::value) {
-      return make_type_id<typename T::value_type>();
+    // Handle qualifiers describe access, not the underlying product's identity.
+    using unqualified = std::remove_cvref_t<T>;
+    if constexpr (is_handle<unqualified>::value) {
+      return make_type_id<typename unqualified::value_type>();
     }
 
     type_id result{};

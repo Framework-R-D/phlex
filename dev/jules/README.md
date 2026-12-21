@@ -60,8 +60,4 @@ To test or modify the environment preparation script, you should use the provide
 
 ## Standard Procedure for Jules
 
-When assigning a task to Jules that requires a specific environment, the standard procedure is to instruct Jules to execute the preparation script directly.
-
-For example, the instruction could be:
-
-> Please run `dev/jules/prepare-environment.sh` to set up the development environment before you begin.
+Do not rely on the bootstrap as a standard setup for build-dependent tasks. It passes `ci/spack.yaml` to Spack without rendering the compiler and architecture placeholders used by CI, and hardcodes the `x86_64_v3` target. Use a verified build environment and the [normal verification procedure](../../scripts/README.md#build-and-test-verification), or report that the task could not be built or tested.

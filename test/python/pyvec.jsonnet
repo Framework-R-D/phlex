@@ -31,7 +31,7 @@
       py: 'verify',
       input: [
         {
-          creator: 'sum_array',
+          creator: 'pysum:sum_array',
           layer: 'event',
           suffix: 'sum',
         },

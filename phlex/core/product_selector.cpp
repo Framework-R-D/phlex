@@ -13,28 +13,6 @@
 #include <tuple>
 
 namespace phlex {
-  // Check that all products selected by /other/ would satisfy this query
-  bool product_selector::match(product_selector const& other) const
-  {
-    if (creator && creator != other.creator) {
-      return false;
-    }
-    if (layer && layer != other.layer) {
-      return false;
-    }
-    if (suffix && suffix != other.suffix) {
-      return false;
-    }
-    if (stage && stage != other.stage) {
-      return false;
-    }
-    // Special case. If other has an unset type_id, ignore this in case it just hasn't been set yet
-    if (type.valid() && other.type.valid() && type != other.type) {
-      return false;
-    }
-    return true;
-  }
-
   // Check if a product_specification satisfies this query
   bool product_selector::match(experimental::product_specification const& spec) const
   {
@@ -54,13 +32,13 @@ namespace phlex {
 
   // Check if a product_specification, layer, and stage together satisfies this query
   bool product_selector::match(experimental::product_specification const& spec,
-                               experimental::identifier const& layer,
-                               experimental::identifier const& stage) const
+                               identifier const& layer,
+                               identifier const& stage) const
   {
     if (!match(spec)) {
       return false;
     }
-    if (this->layer && experimental::identifier(this->layer) != layer) {
+    if (this->layer && identifier(this->layer) != layer) {
       return false;
     }
     if (this->stage && this->stage != stage) {
@@ -70,24 +48,22 @@ namespace phlex {
   }
 
   // Check if an algorithm name matches this query's creator
-  bool product_selector::creator_match(experimental::node_name const& alg) const
+  bool product_selector::creator_match(node_name const& alg) const
   {
     if (!creator) {
       return true; // empty creator matches everything
     }
-    experimental::identifier const& creator{*(this->creator)};
-    return alg.plugin() == creator || alg.algorithm() == creator;
+    return *creator == alg;
   }
 
   std::string product_selector::to_string() const
   {
     // Will generate <<suffix>::<concept> by <creator> (of <stage>) in <layer>>
-    using experimental::identifier;
     std::string_view suffix_str = suffix ? suffix->text() : "[ANY]";
     std::string type_str = this->type.valid() ? fmt::format("<{}>", this->type)
                                               : "[UNSET TYPE]"; // will later be concept
     auto layer_str = std::string_view(layer);
-    std::string_view creator_str = creator ? std::string_view(*creator) : "[ANY]";
+    std::string const creator_str = creator ? creator->to_string() : "[ANY]";
     std::string_view stage_str =
       stage.transform(&identifier::operator std::string_view).value_or("[ANY]");
 
@@ -101,13 +77,11 @@ namespace phlex {
 
   bool product_selector::operator==(product_selector const& rhs) const
   {
-    using experimental::identifier;
     return (type == rhs.type) && (creator == rhs.creator) && (layer == rhs.layer) &&
            (suffix == rhs.suffix) && (stage == rhs.stage);
   }
   std::strong_ordering product_selector::operator<=>(product_selector const& rhs) const
   {
-    using experimental::identifier;
     return std::tie(type, creator, layer, suffix, stage) <=>
            std::tie(rhs.type, rhs.creator, rhs.layer, rhs.suffix, rhs.stage);
   }

@@ -1,6 +1,7 @@
 """Tests for coverage-related scripts.
 
 Covers:
+- coverage.sh: test failures and Codecov token selection
 - normalize_coverage_lcov.py: _relative_subpath, _is_repo_content, normalize, main
 - normalize_coverage_xml.py:  _relative_subpath, normalize, main
 - export_llvm_lcov.py:        build_parser, main
@@ -10,6 +11,8 @@ Covers:
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 import textwrap
 import xml.etree.ElementTree as ET
@@ -24,6 +27,143 @@ import create_coverage_symlinks as ccs  # noqa: E402
 import export_llvm_lcov as ell  # noqa: E402
 import normalize_coverage_lcov as ncl  # noqa: E402
 import normalize_coverage_xml as ncx  # noqa: E402
+
+
+@pytest.fixture
+def coverage_sandbox(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    """Isolate the coverage script from real builds, credentials, and uploads."""
+    source = tmp_path / "repo"
+    scripts = source / "scripts"
+    scripts.mkdir(parents=True)
+    script = scripts / "coverage.sh"
+    shutil.copyfile(Path(__file__).parent.parent / script.name, script)
+    (source / "CMakeLists.txt").touch()
+
+    build = source / "gcc coverage build"
+    build.mkdir()
+    (build / "CMakeCache.txt").write_text(
+        "CMAKE_BUILD_TYPE:STRING=Coverage\nENABLE_COVERAGE:BOOL=ON\n", encoding="utf-8"
+    )
+    (build / "sample.gcno").touch()
+    home = tmp_path / "home"
+    home.mkdir()
+
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    for name, body in {
+        "nproc": "echo 2\n",
+        "ctest": (
+            'printf \'%s\\n\' "$@" > "$BUILD_DIR/ctest.args"\n'
+            'touch "$BUILD_DIR/sample.gcda"\n'
+            'exit "${TEST_STATUS:-0}"\n'
+        ),
+        "cmake": (
+            'if [ "$3" = --target ]; then\n'
+            '    printf \'%s\\n\' "$4" >> "$BUILD_DIR/report.targets"\n'
+            "    echo '<source>fixture</source>' > \"$BUILD_DIR/coverage.xml\"\n"
+            "fi\n"
+        ),
+        "git": (
+            'if [ "$1" = -C ]; then\n'
+            "    printf '%s\\n' \"$2\"\n"
+            "else\n"
+            "    echo fixture-commit\n"
+            "fi\n"
+        ),
+        "codecov": 'printf \'%s\\n\' "$@" > "$BUILD_DIR/codecov.args"\n',
+    }.items():
+        tool = tools / name
+        tool.write_text(f"#!/bin/bash\n{body}", encoding="utf-8")
+        tool.chmod(0o755)
+
+    return script, {
+        "BUILD_DIR": str(build),
+        "HOME": str(home),
+        "PATH": f"{tools}{os.pathsep}{os.defpath}",
+    }
+
+
+def _run_coverage(
+    sandbox: tuple[Path, dict[str, str]], preset: str, *commands: str
+) -> subprocess.CompletedProcess[str]:
+    """Run the actual command dispatcher against the sandbox tools."""
+    script, env = sandbox
+    return subprocess.run(
+        ["bash", str(script), "--preset", preset, *commands],
+        cwd=script.parent.parent,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("preset", "commands"),
+    [
+        ("coverage-gcc", ("setup", "test", "xml", "upload")),
+        ("coverage-gcc", ("xml", "upload")),
+        ("coverage-gcc", ("all",)),
+        ("coverage-clang", ("report", "upload")),
+    ],
+)
+def test_coverage_stops_after_failed_tests(
+    coverage_sandbox: tuple[Path, dict[str, str]], preset: str, commands: tuple[str, ...]
+) -> None:
+    """Keep CTest's failure status even if it leaves data that looks usable."""
+    _, env = coverage_sandbox
+    build = Path(env["BUILD_DIR"])
+    env["TEST_STATUS"] = "8"
+
+    result = _run_coverage(coverage_sandbox, preset, *commands)
+
+    assert result.returncode == 8, result.stdout + result.stderr
+    assert "Coverage tests failed (exit status 8)" in result.stderr
+    assert "completed!" not in result.stdout
+    assert "--no-tests=error" in (build / "ctest.args").read_text().splitlines()
+    assert (build / "sample.gcda").is_file()
+    assert not (build / "report.targets").exists()
+    assert not (build / "codecov.args").exists()
+
+
+@pytest.mark.parametrize(
+    ("environment", "home_file", "local_file", "expected"),
+    [
+        ("env-token", "home-token", "local-token", "env-token"),
+        (None, "home-token", "local-token", "home-token"),
+        (None, None, "local-token", "local-token"),
+        (None, None, None, None),
+    ],
+)
+def test_coverage_upload_token_precedence(
+    coverage_sandbox: tuple[Path, dict[str, str]],
+    environment: str | None,
+    home_file: str | None,
+    local_file: str | None,
+    expected: str | None,
+) -> None:
+    """Upload after successful tests with the chosen token or no token at all."""
+    _, env = coverage_sandbox
+    build = Path(env["BUILD_DIR"])
+    if environment is not None:
+        env["CODECOV_TOKEN"] = environment
+    if home_file is not None:
+        (Path(env["HOME"]) / ".codecov_token").write_text(f"{home_file}\n", encoding="utf-8")
+    if local_file is not None:
+        (build / ".codecov_token").write_text(f"{local_file}\n", encoding="utf-8")
+
+    result = _run_coverage(coverage_sandbox, "coverage-gcc", "setup", "test", "xml", "upload")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    args = (build / "codecov.args").read_text().splitlines()
+    assert args[:3] == ["upload-coverage", "--file", "coverage.xml"]
+    assert (build / "report.targets").read_text().splitlines()[0] == "coverage-xml"
+    if expected is None:
+        assert "--token" not in args
+    else:
+        assert args[-2:] == ["--token", expected]
+        assert expected not in result.stdout + result.stderr
+
 
 # ===========================================================================
 # normalize_coverage_lcov
