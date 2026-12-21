@@ -1,12 +1,9 @@
-include(NProc)
-
-add_library(check_parallelism MODULE check_parallelism.cpp)
-target_link_libraries(check_parallelism PRIVATE phlex::module)
+add_library(check_job_settings MODULE check_job_settings.cpp)
+target_link_libraries(check_job_settings PRIVATE phlex::module TBB::tbb)
 
 add_library(provide_parallelism MODULE provide_parallelism.cpp)
 target_link_libraries(provide_parallelism PRIVATE phlex::source)
 
-configure_file(check_parallelism_default.jsonnet.in check_parallelism_default.jsonnet @ONLY)
 cet_test(
   job:check_parallelism_default
   HANDBUILT
@@ -14,14 +11,13 @@ cet_test(
   phlex::phlex
   TEST_ARGS
   -c
-  ${CMAKE_CURRENT_BINARY_DIR}/check_parallelism_default.jsonnet
+  ${CMAKE_CURRENT_SOURCE_DIR}/check_parallelism_default.jsonnet
   --stage test
   TEST_PROPERTIES
   ENVIRONMENT
   "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}"
 )
 
-configure_file(check_parallelism_cli.jsonnet check_parallelism_cli.jsonnet COPYONLY)
 cet_test(
   job:check_parallelism_cli
   HANDBUILT
@@ -29,7 +25,7 @@ cet_test(
   phlex::phlex
   TEST_ARGS
   -c
-  ${CMAKE_CURRENT_BINARY_DIR}/check_parallelism_cli.jsonnet
+  ${CMAKE_CURRENT_SOURCE_DIR}/check_parallelism_cli.jsonnet
   --stage test
   -j
   7
@@ -38,7 +34,6 @@ cet_test(
   "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}"
 )
 
-configure_file(check_parallelism_config.jsonnet check_parallelism_config.jsonnet COPYONLY)
 cet_test(
   job:check_parallelism_config
   HANDBUILT
@@ -46,18 +41,13 @@ cet_test(
   phlex::phlex
   TEST_ARGS
   -c
-  ${CMAKE_CURRENT_BINARY_DIR}/check_parallelism_config.jsonnet
+  ${CMAKE_CURRENT_SOURCE_DIR}/check_parallelism_config.jsonnet
   --stage test
   TEST_PROPERTIES
   ENVIRONMENT
   "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}"
 )
 
-configure_file(
-  check_parallelism_cli_over_config.jsonnet
-  check_parallelism_cli_over_config.jsonnet
-  COPYONLY
-)
 cet_test(
   job:check_parallelism_cli_over_config
   HANDBUILT
@@ -65,7 +55,7 @@ cet_test(
   phlex::phlex
   TEST_ARGS
   -c
-  ${CMAKE_CURRENT_BINARY_DIR}/check_parallelism_cli_over_config.jsonnet
+  ${CMAKE_CURRENT_SOURCE_DIR}/check_parallelism_cli_over_config.jsonnet
   --stage test
   -j
   9
@@ -74,27 +64,25 @@ cet_test(
   "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}"
 )
 
-configure_file(check_stage_config.jsonnet check_stage_config.jsonnet COPYONLY)
 cet_test(
   job:check_stage_config
   HANDBUILT
   TEST_EXEC
   phlex::phlex
   TEST_ARGS
-  -c ${CMAKE_CURRENT_BINARY_DIR}/check_stage_config.jsonnet
+  -c ${CMAKE_CURRENT_SOURCE_DIR}/check_stage_config.jsonnet
   TEST_PROPERTIES
   ENVIRONMENT
   "PHLEX_PLUGIN_PATH=${PROJECT_BINARY_DIR}/${phlex_LIBRARY_DIR}"
 )
 
-configure_file(check_stage_cli_over_config.jsonnet check_stage_cli_over_config.jsonnet COPYONLY)
 cet_test(
   job:check_stage_cli_over_config
   HANDBUILT
   TEST_EXEC
   phlex::phlex
   TEST_ARGS
-  -c ${CMAKE_CURRENT_BINARY_DIR}/check_stage_cli_over_config.jsonnet
+  -c ${CMAKE_CURRENT_SOURCE_DIR}/check_stage_cli_over_config.jsonnet
   --stage command_line_stage
   TEST_PROPERTIES
   ENVIRONMENT

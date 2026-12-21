@@ -359,7 +359,7 @@ cet_test(
 
 add_subdirectory(benchmarks)
 
-add_subdirectory(max-parallelism)
+add_subdirectory(job-settings)
 add_subdirectory(memory-checks)
 add_subdirectory(plugins)
 add_subdirectory(utilities)

@@ -9,8 +9,7 @@
   },
   modules: {
     verify: {
-      cpp: 'check_parallelism',
-      expected_parallelism: @NPROC@,
+      cpp: 'check_job_settings',
     },
   },
 }
