@@ -1,5 +1,6 @@
 // Copyright (C) 2025 ...
 
+#include "core/cell_index.hpp"
 #include "data_products/track_start.hpp"
 #include "form/config.hpp"
 #include "form/form_reader.hpp"
@@ -7,6 +8,7 @@
 #include "test_helpers.hpp"
 
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <fstream>
 #include <iostream>
@@ -66,12 +68,12 @@ namespace {
   template <typename T>
   std::unique_ptr<T const> read_product(form::experimental::form_reader_interface& reader,
                                         std::string const& creator,
-                                        std::string const& index,
+                                        form::detail::experimental::cell_index const& cell,
                                         std::string const& label)
   {
     form::experimental::product_with_name product{
       .label = label, .data = nullptr, .type = &typeid(T)};
-    reader.read(creator, form::test::test_stage, index, product);
+    reader.read(creator, form::test::test_stage, cell, product);
     return std::unique_ptr<T const>{static_cast<T const*>(product.data)};
   }
 
@@ -80,15 +82,19 @@ namespace {
                       int nevent,
                       int nseg)
   {
-    // Must match the canonical format emitted by writer.cpp (phlex data_cell_index format)
+    // The data cell writer.cpp wrote the segment's products for.
     std::string const seg_id_text = std::format("[event:{}, segment:{}]", nevent, nseg);
+    form::detail::experimental::cell_index const cell{
+      .id = seg_id_text,
+      .hierarchy = {{"event", "segment"}},
+      .layer_values = {static_cast<std::uint64_t>(nevent), static_cast<std::uint64_t>(nseg)}};
     std::string const creator = "Toy_Tracker";
     auto const track_start_x =
-      read_product<std::vector<float>>(reader, creator, seg_id_text, "trackStart");
+      read_product<std::vector<float>>(reader, creator, cell, "trackStart");
     auto const track_n_hits =
-      read_product<std::vector<int>>(reader, creator, seg_id_text, "trackNumberHits");
+      read_product<std::vector<int>>(reader, creator, cell, "trackNumberHits");
     auto const start_points =
-      read_product<std::vector<track_start>>(reader, creator, seg_id_text, "trackStartPoints");
+      read_product<std::vector<track_start>>(reader, creator, cell, "trackStartPoints");
 
     float check = 0.0;
     for (float const val : *track_start_x) {
@@ -135,8 +141,12 @@ namespace {
                     int nevent)
   {
     std::string const evt_id_text = std::format("[event:{}]", nevent);
+    form::detail::experimental::cell_index const cell{
+      .id = evt_id_text,
+      .hierarchy = {{"event"}},
+      .layer_values = {static_cast<std::uint64_t>(nevent)}};
     auto const track_x =
-      read_product<std::vector<float>>(reader, "Toy_Tracker_Event", evt_id_text, "trackStartX");
+      read_product<std::vector<float>>(reader, "Toy_Tracker_Event", cell, "trackStartX");
 
     float check = 0.0;
     for (float const val : *track_x) {

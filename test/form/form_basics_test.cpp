@@ -545,8 +545,6 @@ TEST_CASE("storage_reader basic operations", "[form]")
   token const product_token("file.root", "cont", form::technology::id{}, 1);
   void const* read_data = nullptr;
   storage->read_container(product_token, &read_data, typeid(int), settings);
-
-  CHECK_THROWS_AS(storage->get_index(product_token, "[event:1]", settings), std::runtime_error);
 }
 
 TEST_CASE("storage_reader read columns: a backend without rows yields empty columns", "[form]")
@@ -844,7 +842,7 @@ TEST_CASE("persistence_reader basic operations", "[form]")
   SECTION("Full Lifecycle")
   {
     void const* data = nullptr;
-    CHECK_THROWS_AS(p->read("my_creator", test_stage, "prod", "[event:1]", &data, typeid(int)),
+    CHECK_THROWS_AS(p->read("my_creator", test_stage, "prod", event_cell(1), &data, typeid(int)),
                     std::runtime_error);
   }
 }
@@ -990,7 +988,7 @@ TEST_CASE("persistence_reader: throws when no input file is configured", "[form]
   CHECK_THROWS_WITH(reader->list_indices("creator", test_stage, "nonexistent"),
                     ContainsSubstring("no input files are configured"));
   CHECK_THROWS_WITH(
-    reader->read("creator", test_stage, "nonexistent", "[event:1]", &data, typeid(int)),
+    reader->read("creator", test_stage, "nonexistent", event_cell(1), &data, typeid(int)),
     ContainsSubstring("no input files are configured"));
 }
 
@@ -1028,7 +1026,6 @@ TEST_CASE("form_reader_interface::read throws for a product it cannot locate", "
 
   form::experimental::product_with_name product{
     .label = "missing", .data = nullptr, .type = &typeid(int)};
-  CHECK_THROWS_AS(reader.read("creator", test_stage, "segment", product), std::runtime_error);
   CHECK_THROWS_AS(reader.read("creator", test_stage, event_cell(1), product), std::runtime_error);
 }
 

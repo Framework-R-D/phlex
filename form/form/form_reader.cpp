@@ -23,14 +23,6 @@ namespace form::experimental {
 
   void form_reader_interface::read(std::string const& creator,
                                    std::string const& stage,
-                                   std::string const& segment_id,
-                                   product_with_name& product)
-  {
-    pers_reader_->read(creator, stage, product.label, segment_id, &product.data, *product.type);
-  }
-
-  void form_reader_interface::read(std::string const& creator,
-                                   std::string const& stage,
                                    form::detail::experimental::cell_index const& cell,
                                    product_with_name& product)
   {

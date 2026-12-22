@@ -15,7 +15,9 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
+#include <string_view>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -122,20 +124,6 @@ std::vector<T> storage_reader::read_column(
   return values;
 }
 
-std::uint64_t storage_reader::get_index(
-  token const& token,
-  std::string const& id,
-  form::experimental::config::tech_setting_config const& settings)
-{
-  auto const& index = index_map(token, settings);
-  auto const found = index.find(id);
-  if (found == index.end()) {
-    error("Index id not found: " + id + " in container: " + token.container_name() +
-          " of file: " + token.file_name());
-  }
-  return found->second;
-}
-
 void storage_reader::prime(token const& token,
                            std::type_info const& type,
                            form::experimental::config::tech_setting_config const& settings)
@@ -146,41 +134,19 @@ void storage_reader::prime(token const& token,
 std::vector<std::string> storage_reader::list_indices(
   token const& token, form::experimental::config::tech_setting_config const& settings)
 {
-  auto const& index = index_map(token, settings);
-  std::vector<std::string> result(index.size());
-  for (auto const& [id, row] : index) {
-    result[static_cast<std::size_t>(row)] = id;
-  }
-  return result;
-}
-
-std::map<std::string, std::uint64_t> const& storage_reader::index_map(
-  token const& token, form::experimental::config::tech_setting_config const& settings)
-{
-  auto const cont_key = std::make_pair(token.file_name(), token.container_name());
-  {
-    std::scoped_lock const lock{mutex_};
-    if (auto const built = index_maps_.find(cont_key); built != index_maps_.end()) {
-      return built->second;
-    }
-  }
-
-  // Built without the lock: reading the column takes it. Another thread may publish first.
-  std::map<std::string, std::uint64_t> index;
-  std::uint64_t row = 0;
-  for (auto& id : read_column<std::string>(token, settings)) {
-    if (!index.try_emplace(std::move(id), row).second) {
-      error("Index id " + id + " appears more than once in container: " + token.container_name() +
-            " of file: " + token.file_name());
-    }
-    ++row;
-  }
-  if (index.empty()) {
+  auto ids = read_column<std::string>(token, settings);
+  if (ids.empty()) {
     error("Unable to read index data from container: " + token.container_name() +
           " of file: " + token.file_name());
   }
-  std::scoped_lock const lock{mutex_};
-  return index_maps_.try_emplace(cont_key, std::move(index)).first->second;
+  std::set<std::string_view> seen;
+  for (auto const& id : ids) {
+    if (!seen.insert(id).second) {
+      error("Index id " + id + " appears more than once in container: " + token.container_name() +
+            " of file: " + token.file_name());
+    }
+  }
+  return ids;
 }
 
 void storage_reader::read_container(token const& token,

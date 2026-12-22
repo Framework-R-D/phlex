@@ -14,7 +14,6 @@
 #include "storage/istorage.hpp"
 #include "util/error.hpp"
 
-#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -58,20 +57,6 @@ void persistence_reader::configure(std::vector<std::string> const& input_files)
   }
   std::scoped_lock const lock{mutex_};
   input_files_ = input_files;
-}
-
-void persistence_reader::read(std::string const& creator,
-                              std::string const& stage,
-                              std::string const& label,
-                              std::string const& id,
-                              void const** data,
-                              std::type_info const& type)
-{
-  auto const located = [&] {
-    std::scoped_lock const lock{mutex_};
-    return get_token(creator, stage, label, id);
-  }();
-  store_reader_->read_container(*located, data, type, tech_settings_);
 }
 
 void persistence_reader::read(std::string const& creator,
@@ -121,24 +106,6 @@ std::vector<std::string> persistence_reader::list_indices(std::string const& cre
     return token{file_name, full_label, file_technology};
   }();
   return store_reader_->list_indices(index, tech_settings_);
-}
-
-std::unique_ptr<token> persistence_reader::get_token(std::string const& creator,
-                                                     std::string const& stage,
-                                                     std::string const& label,
-                                                     std::string const& id)
-{
-  auto const file_name =
-    file_of(product_identity{.creator = creator, .stage = stage, .label = label});
-  auto const file_technology = technology_for_product(file_name, label);
-
-  std::string const row_space = build_row_space_name(file_technology, creator, stage);
-  std::string const full_label = build_full_label(row_space, label);
-  std::string const index_label = build_full_label(row_space, "index");
-
-  std::uint64_t const row_id =
-    store_reader_->get_index(token{file_name, index_label, file_technology}, id, tech_settings_);
-  return std::make_unique<token>(file_name, full_label, file_technology, row_id);
 }
 
 std::string persistence_reader::file_of(product_identity const& product)
@@ -268,7 +235,6 @@ form::technology::id persistence_reader::technology_for_product(std::string cons
     names += form::technology::on_disk_token(technology);
   }
 
-  // The index-based path reads single-technology files only; navigation reads choose per product.
   error("FORM: file '" + file_name + "' contains multiple storage technologies (" + names +
         "); cannot determine the storage technology for product '" + label + "'");
 }

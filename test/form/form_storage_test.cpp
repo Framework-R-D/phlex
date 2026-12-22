@@ -166,14 +166,13 @@ namespace {
     return token{file_name, build_full_label(row_space(creator), "index"), technology};
   }
 
-  // Locates a cell through the index and reads the "prod" payload stored in its row.
-  std::vector<int> read_cell(storage_reader& reader,
-                             std::string const& file_name,
-                             std::string const& creator,
-                             std::string const& id)
+  // Reads the "prod" payload stored in a row.
+  std::vector<int> read_row(storage_reader& reader,
+                            std::string const& file_name,
+                            std::string const& creator,
+                            std::uint64_t const row)
   {
     form::experimental::config::tech_setting_config const settings{};
-    auto const row = reader.get_index(index_token_of(file_name, creator), id, settings);
     void const* raw = nullptr;
     reader.read_container(
       token{file_name, build_full_label(row_space(creator), "prod"), technology, row},
@@ -763,8 +762,8 @@ TEST_CASE("storage_reader read_descriptor: a written file identifies its layout 
   CHECK(form::technology::from_on_disk_token(token) == technology);
 
   // The file opened for the descriptor is the one the reader goes on to read products from.
-  for (auto const& cell : cells) {
-    CHECK(read_cell(reader, file_name, creator, cell.id) == payload_of(cell));
+  for (std::uint64_t row = 0; row != cells.size(); ++row) {
+    CHECK(read_row(reader, file_name, creator, row) == payload_of(cells[row]));
   }
 }
 
@@ -836,7 +835,7 @@ TEST_CASE("Persistence read: the technology comes from the descriptor, never fro
   CHECK(reader->list_indices(creator, test_stage, "prod") == ids_of(cells));
   for (auto const& cell : cells) {
     void const* raw = nullptr;
-    reader->read(creator, test_stage, "prod", cell.id, &raw, typeid(std::vector<int>));
+    reader->read(creator, test_stage, "prod", cell, &raw, typeid(std::vector<int>));
     std::unique_ptr<std::vector<int> const> const read_back{
       static_cast<std::vector<int> const*>(raw)};
     REQUIRE(read_back != nullptr);
@@ -927,11 +926,6 @@ TEST_CASE("Persistence read: a descriptor naming several technologies is valid",
   CHECK_THROWS_WITH(both->prime("any_creator", test_stage, "prod", typeid(int)),
                     ContainsSubstring("holds no product 'prod'") &&
                       ContainsSubstring(ttree_dictionary) && ContainsSubstring(rntuple_dictionary));
-  // The index-based path also locates the product first, so it reports the same missing product.
-  // Its refusal of several technologies is covered where the product exists (navigation read test).
-  void const* raw = nullptr;
-  CHECK_THROWS_WITH(both->read("any_creator", test_stage, "prod", "[]", &raw, typeid(int)),
-                    ContainsSubstring("holds no product 'prod'"));
 
   // Multiple technologies do not bypass layout version validation.
   auto const future =
@@ -960,7 +954,7 @@ TEST_CASE("Persistence round-trip: every listed cell reads back its own payload"
   CHECK(reader->list_indices(creator, test_stage, "prod") == ids_of(cells));
   for (auto const& cell : cells) {
     void const* raw = nullptr;
-    reader->read(creator, test_stage, "prod", cell.id, &raw, typeid(std::vector<int>));
+    reader->read(creator, test_stage, "prod", cell, &raw, typeid(std::vector<int>));
     std::unique_ptr<std::vector<int> const> const read_back{
       static_cast<std::vector<int> const*>(raw)};
     REQUIRE(read_back != nullptr);
@@ -984,12 +978,13 @@ TEST_CASE("Persistence read: a single input file refuses a product it does not h
   reader->configure({file_name});
   reader->configure_tech_settings(tech_setting_config{});
 
-  // The legacy index container is shared by the stream's products, so the label must be checked.
+  // list_indices reads the index column its stream's products share, so it must still check the
+  // label.
   CHECK_THROWS_WITH(reader->list_indices(creator, test_stage, "missing"),
                     ContainsSubstring("holds no product 'missing'"));
   void const* raw = nullptr;
   CHECK_THROWS_WITH(
-    reader->read(creator, test_stage, "missing", cells.front().id, &raw, typeid(std::vector<int>)),
+    reader->read(creator, test_stage, "missing", cells.front(), &raw, typeid(std::vector<int>)),
     ContainsSubstring("holds no product 'missing'"));
 
   // The product the file holds is unaffected.
@@ -1035,7 +1030,7 @@ TEST_CASE("Persistence read: each product is located in the input file that hold
       reader->read(creator, test_stage, "prod", cell, &raw, typeid(std::vector<int>));
       REQUIRE(read_back(by_cell, raw));
       CHECK(*by_cell == payload_of(cell));
-      reader->read(creator, test_stage, "prod", cell.id, &raw, typeid(std::vector<int>));
+      reader->read(creator, test_stage, "prod", cell, &raw, typeid(std::vector<int>));
       REQUIRE(read_back(by_index, raw));
       CHECK(*by_index == payload_of(cell));
     }
@@ -1051,50 +1046,6 @@ TEST_CASE("Persistence read: each product is located in the input file that hold
   CHECK_THROWS_WITH(ambiguous->prime("creator_a", test_stage, "prod", typeid(std::vector<int>)),
                     ContainsSubstring("several input files hold") && ContainsSubstring(file_a) &&
                       ContainsSubstring(file_c));
-}
-
-TEST_CASE("storage_reader get_index: cells written out of order resolve to their own rows",
-          "[form]")
-{
-  auto const tech = form::technology::to_string(technology);
-  std::string const creator = "unordered_creator";
-
-  // Each cell must resolve to the row it was written to and read back its own payload.
-  auto const check_cells = [&creator](std::string const& file_name,
-                                      std::vector<cell_index> const& cells) {
-    write_cells(file_name, creator, cells);
-    storage_reader reader;
-    form::experimental::config::tech_setting_config const settings{};
-    CHECK(reader.list_indices(index_token_of(file_name, creator), settings) == ids_of(cells));
-    for (std::size_t row = 0; row != cells.size(); ++row) {
-      CHECK(reader.get_index(index_token_of(file_name, creator), cells[row].id, settings) == row);
-      CHECK(read_cell(reader, file_name, creator, cells[row].id) == payload_of(cells[row]));
-    }
-  };
-
-  SECTION("single layer")
-  {
-    // [event:N] is not row N: neither the write order nor the numbering (from 1000) follows rows.
-    check_cells("storage_reader_unordered_single_" + tech + ".root",
-                {event_cell(5), event_cell(2), event_cell(7), event_cell(0), event_cell(1000)});
-  }
-  SECTION("multiple layers")
-  {
-    check_cells("storage_reader_unordered_multi_" + tech + ".root",
-                {make_cell(3, 1), make_cell(1, 2), make_cell(2, 0)});
-  }
-}
-
-TEST_CASE("storage_reader get_index: the job cell resolves through the index", "[form]")
-{
-  std::string const file_name =
-    "storage_reader_job_cell_" + form::technology::to_string(technology) + ".root";
-  std::string const creator = "job_cell_creator";
-  write_cells(file_name, creator, {cell_index{.id = "[]"}});
-
-  storage_reader reader;
-  CHECK(reader.get_index(index_token_of(file_name, creator), "[]", {}) == 0);
-  CHECK(read_cell(reader, file_name, creator, "[]").empty());
 }
 
 TEST_CASE("storage_reader read columns: navigation table and product dictionary", "[form]")
@@ -1195,35 +1146,6 @@ TEST_CASE("storage_reader read columns: navigation table and product dictionary"
     CHECK_THROWS(reader.read_uint64_column(column(table, "no_such_column"), settings));
     CHECK_THROWS(reader.read_string_column(column("nav_no_such_table", "product_name"), settings));
   }
-}
-
-TEST_CASE("storage_reader get_index: index maps are kept per file", "[form]")
-{
-  auto const tech = form::technology::to_string(technology);
-  std::string const first_file = "storage_reader_per_file_a_" + tech + ".root";
-  std::string const second_file = "storage_reader_per_file_b_" + tech + ".root";
-  // Same creator and stage, so both files hold an index container of the same name.
-  std::string const creator = "per_file_creator";
-  std::vector<cell_index> const first_cells{event_cell(0), event_cell(1), event_cell(2)};
-  std::vector<cell_index> const second_cells{event_cell(2), event_cell(0), event_cell(3)};
-  write_cells(first_file, creator, first_cells);
-  write_cells(second_file, creator, second_cells);
-
-  storage_reader reader;
-  form::experimental::config::tech_setting_config const settings{};
-  // Alternate between the files with one reader so that a shared index map would be reused.
-  for (std::size_t row = 0; row != first_cells.size(); ++row) {
-    for (auto const& [file_name, cells] :
-         {std::pair{first_file, first_cells}, std::pair{second_file, second_cells}}) {
-      CHECK(reader.get_index(index_token_of(file_name, creator), cells[row].id, settings) == row);
-      CHECK(read_cell(reader, file_name, creator, cells[row].id) == payload_of(cells[row]));
-    }
-  }
-  CHECK(reader.list_indices(index_token_of(first_file, creator), settings) == ids_of(first_cells));
-  CHECK(reader.list_indices(index_token_of(second_file, creator), settings) ==
-        ids_of(second_cells));
-  CHECK_THROWS_AS(reader.get_index(index_token_of(first_file, creator), "[event:3]", settings),
-                  std::runtime_error);
 }
 
 TEST_CASE("Navigation rows: a sparse stream's rows come from the navigation table", "[form]")
@@ -1344,18 +1266,9 @@ namespace {
       product.creator, product.stage, product.label, cell, &raw, typeid(std::vector<int>));
     return take_payload(raw);
   }
-
-  std::vector<int> read_through_index(i_persistence_reader& reader,
-                                      product_identity const& product,
-                                      std::string const& id)
-  {
-    void const* raw = nullptr;
-    reader.read(product.creator, product.stage, product.label, id, &raw, typeid(std::vector<int>));
-    return take_payload(raw);
-  }
 }
 
-TEST_CASE("Navigation read: every cell reads back its own payload, as through the index", "[form]")
+TEST_CASE("Navigation read: every cell reads back its own payload", "[form]")
 {
   std::string const file_name =
     "navigation_read_" + form::technology::to_string(technology) + ".root";
@@ -1370,8 +1283,6 @@ TEST_CASE("Navigation read: every cell reads back its own payload, as through th
     for (auto const& cell : cells) {
       CAPTURE(pass, cell.id);
       CHECK(read_through_navigation(*reader, prod, cell) == payload_of(cell));
-      // The index path still reads the same payload alongside navigation.
-      CHECK(read_through_index(*reader, prod, cell.id) == payload_of(cell));
     }
   }
 }
@@ -1566,78 +1477,18 @@ TEST_CASE("Persistence read: concurrent first reads through one reader", "[form]
       std::vector<std::jthread> workers;
       for (std::size_t w = 0; w != 2 * products; ++w) {
         workers.emplace_back([&, w] {
+          // Two workers per product, so the first reads of each product also race each other.
           auto const p = w % products;
-          bool const by_navigation = w < products;
           start.arrive_and_wait();
           try {
-            if (by_navigation) {
-              reader->prime(creator, test_stage, label_of(p), *type);
-            }
             for (std::uint64_t event = 0; event != events; ++event) {
               auto const cell = event_cell(event);
               void const* raw = nullptr;
-              if (by_navigation) {
-                reader->read(creator, test_stage, label_of(p), cell, &raw, *type);
-              } else {
-                reader->read(creator, test_stage, label_of(p), cell.id, &raw, *type);
-              }
+              reader->read(creator, test_stage, label_of(p), cell, &raw, *type);
               std::unique_ptr<std::vector<int> const> const read_back{
                 static_cast<std::vector<int> const*>(raw)};
               if (!read_back || *read_back != payload(p, event)) {
                 failures[w] = label_of(p) + " read a wrong payload for " + cell.id;
-                return;
-              }
-            }
-          } catch (std::exception const& e) {
-            failures[w] = e.what();
-          }
-        });
-      }
-    }
-    for (auto const& failure : failures) {
-      CAPTURE(round, failure);
-      CHECK(failure.empty());
-    }
-  }
-}
-
-TEST_CASE("storage_reader: concurrent first index lookups agree", "[form]")
-{
-  // get_index runs under the persistence lock, so only direct storage calls (or list_indices)
-  // can build the same index concurrently; whichever build is published, every caller sees it.
-  std::string const file_name =
-    "storage_concurrent_index_" + form::technology::to_string(technology) + ".root";
-  std::string const creator = "concurrent_index";
-  std::vector<cell_index> cells;
-  for (std::uint64_t event = 0; event != 30; ++event) {
-    cells.push_back(make_cell(event, 0));
-  }
-  write_cells(file_name, creator, cells);
-  auto const expected = ids_of(cells);
-
-  std::size_t const threads = 8;
-  for (int round = 0; round != 5; ++round) {
-    storage_reader reader;
-    form::experimental::config::tech_setting_config const settings{};
-    std::vector<std::string> failures(threads);
-    std::latch start{static_cast<std::ptrdiff_t>(threads)};
-    {
-      std::vector<std::jthread> workers;
-      for (std::size_t w = 0; w != threads; ++w) {
-        workers.emplace_back([&, w] {
-          start.arrive_and_wait();
-          try {
-            // Half list the index, half look up each id; both build it on first use.
-            if (w % 2 == 0) {
-              if (reader.list_indices(index_token_of(file_name, creator), settings) != expected) {
-                failures[w] = "list_indices returned a different index";
-              }
-              return;
-            }
-            for (std::size_t row = 0; row != expected.size(); ++row) {
-              if (reader.get_index(index_token_of(file_name, creator), expected[row], settings) !=
-                  row) {
-                failures[w] = "get_index returned a wrong row for " + expected[row];
                 return;
               }
             }
@@ -1789,10 +1640,6 @@ TEST_CASE("Navigation read: a product held by TTree and RNTuple is read from RNT
 
   CHECK(read_through_navigation(*reader, identity("tracker", "hits"), cell) == hits_in_rntuple);
   CHECK(read_through_navigation(*reader, identity("tracker", "tracks"), cell) == tracks_in_ttree);
-
-  // The index path cannot choose a technology per product, so only navigation reads this file.
-  CHECK_THROWS_WITH(read_through_index(*reader, identity("tracker", "hits"), cell.id),
-                    ContainsSubstring("multiple storage technologies"));
 }
 
 TEST_CASE("Navigation read: a technology without a readable dictionary does not block another",
@@ -1842,7 +1689,7 @@ TEST_CASE("persistence_writer: a cell written twice by one stream throws", "[for
     std::runtime_error);
 }
 
-TEST_CASE("storage_reader get_index: a cell recorded twice in the index throws", "[form]")
+TEST_CASE("storage_reader list_indices: a cell recorded twice in the index throws", "[form]")
 {
   std::string const file_name =
     "storage_reader_duplicate_" + form::technology::to_string(technology) + ".root";
@@ -1860,11 +1707,9 @@ TEST_CASE("storage_reader get_index: a cell recorded twice in the index throws",
     }
   }
 
-  // Which row holds [event:1] is ambiguous, so the index is rejected rather than guessed.
+  // A cell listed twice would be delivered twice, so the index is rejected.
   storage_reader reader;
   form::experimental::config::tech_setting_config const settings{};
-  CHECK_THROWS_AS(reader.get_index(index_token_of(file_name, creator), "[event:2]", settings),
-                  std::runtime_error);
   CHECK_THROWS_AS(reader.list_indices(index_token_of(file_name, creator), settings),
                   std::runtime_error);
 }
@@ -1952,85 +1797,22 @@ TEST_CASE("register_write throws when the backend does not address rows", "[form
                   std::runtime_error);
 }
 
-TEST_CASE("storage_reader get_index: ids not recorded in the index throw", "[form]")
+TEST_CASE("storage_reader list_indices: an index without rows is an error", "[form]")
 {
-  std::string const file_name =
-    "storage_reader_index_branches_" + form::technology::to_string(technology) + ".root";
-  std::string const creator = "storage_reader_creator";
-  write_cells(file_name, creator, {make_cell(1, 2)});
-
-  storage_reader reader;
-  auto const index_token = index_token_of(file_name, creator);
-  form::experimental::config::tech_setting_config const settings{};
-
-  CHECK(reader.get_index(index_token, "[event:1, segment:2]", settings) == 0);
-
-  // Only the canonical id written for a cell locates it; nothing falls back to row 0.
-  for (auto const* id : {"[]",
-                         "plain-text-id",
-                         "[event:1]",
-                         "[event:0, segment:0]",
-                         "[event:1,segment:2]",
-                         "[segment:2, event:1]",
-                         "[EVENT:1, SEGMENT:2]",
-                         "[EVENT=1;SEGMENT=2]",
-                         "[event:01, segment:2]"}) {
-    INFO("id: " << id);
-    CHECK_THROWS_AS(reader.get_index(index_token, id, settings), std::runtime_error);
-  }
-}
-TEST_CASE("storage_reader get_index: empty container and tech-table branches", "[form]")
-{
+  using Catch::Matchers::ContainsSubstring;
   using namespace form::experimental::config;
 
-  storage_reader reader;
-  token const index_token{
-    "storage_reader_hdf5_get_index.root", "creator/index", form::technology::hdf5};
+  // The generic backend stores no rows, so its index column is always empty.
+  token const index_token{"no_rows", "creator/index", form::technology::id{}};
+  CHECK_THROWS_WITH(storage_reader{}.list_indices(index_token, tech_setting_config{}),
+                    ContainsSubstring("Unable to read index data"));
 
-  tech_setting_config const empty_settings;
-  CHECK_THROWS_AS(reader.get_index(index_token, "[event:1, segment:1]", empty_settings),
-                  std::runtime_error);
-
-  tech_setting_config tech_only_settings;
-  tech_only_settings.file_settings[form::technology::hdf5]["different_file"] = {};
-  tech_only_settings.container_settings[form::technology::hdf5]["different_container"] = {};
-  CHECK_THROWS_AS(reader.get_index(index_token, "[event:1, segment:1]", tech_only_settings),
-                  std::runtime_error);
-
-  std::string const file_name =
-    "storage_reader_getindex_attr_" + form::technology::to_string(technology) + ".root";
-  std::string const creator = "storage_reader_getindex_attr_creator";
-  std::vector<int> payload = {5, 6, 7};
-  {
-    auto writer = create_persistence_writer();
-    REQUIRE(writer != nullptr);
-    writer->configure_tech_settings(tech_setting_config{});
-    auto const prod_place = make_placement(file_name, creator, "prod", technology);
-    // Persistence adds the place's index container itself; the caller names only the product.
-    writer->create_containers({{prod_place, &typeid(std::vector<int>)}});
-    writer->register_write(
-      identity(creator, "prod"), prod_place, &payload, typeid(std::vector<int>));
-    writer->commit_place(prod_place, make_cell(5, 6));
-  }
-
-  tech_setting_config attr_settings;
-  attr_settings.file_settings[technology][file_name] = {{"compression", "1"}};
-  CHECK(reader.get_index(
-          index_token_of(file_name, creator), "[event:5, segment:6]", attr_settings) == 0);
-  CHECK_THROWS_AS(reader.get_index(index_token_of(file_name, creator), "missing-id", attr_settings),
-                  std::runtime_error);
-
-  // The index of a (file, container) is read once; later settings do not rebuild it.
-  tech_setting_config container_attr_settings;
-  container_attr_settings
-    .container_settings[technology][build_full_label(row_space(creator), "index")] = {
-    {"split", "0"}};
-  CHECK(reader.get_index(index_token_of(file_name, creator),
-                         "[event:5, segment:6]",
-                         container_attr_settings) == 0);
-  CHECK_THROWS_AS(
-    reader.get_index(index_token_of(file_name, creator), "missing-id", container_attr_settings),
-    std::runtime_error);
+  // Settings for other files and containers of the technology do not apply.
+  tech_setting_config other_settings;
+  other_settings.file_settings[form::technology::id{}]["other_file"] = {};
+  other_settings.container_settings[form::technology::id{}]["other_container"] = {};
+  CHECK_THROWS_WITH(storage_reader{}.list_indices(index_token, other_settings),
+                    ContainsSubstring("Unable to read index data"));
 }
 
 TEST_CASE("storage_reader prime/list_indices/read_container: attribute and error branches",
@@ -2068,12 +1850,6 @@ TEST_CASE("storage_reader prime/list_indices/read_container: attribute and error
     &raw,
     typeid(std::vector<int>),
     file_attr_settings));
-
-  tech_setting_config const empty_settings;
-  CHECK_THROWS_AS(reader.list_indices(
-                    token{"storage_reader_hdf5_misc.root", "creator/index", form::technology::hdf5},
-                    empty_settings),
-                  std::runtime_error);
 
   tech_setting_config container_attr_settings;
   container_attr_settings
@@ -2459,7 +2235,7 @@ TEST_CASE("Stage round-trip: a reader locates a product by creator and stage", "
       CHECK(reader->list_indices(creator, stage, labels[p]).size() == events[s].size());
       for (auto const event : events[s]) {
         void const* raw = nullptr;
-        reader->read(creator, stage, labels[p], make_cell(event, 0).id, &raw, *type);
+        reader->read(creator, stage, labels[p], make_cell(event, 0), &raw, *type);
         std::unique_ptr<std::vector<int> const> const read_back{
           static_cast<std::vector<int> const*>(raw)};
         REQUIRE(read_back != nullptr);

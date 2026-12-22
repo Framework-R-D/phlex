@@ -37,13 +37,6 @@ namespace form::detail::experimental {
     void read(std::string const& creator,
               std::string const& stage,
               std::string const& label,
-              std::string const& id,
-              void const** data,
-              std::type_info const& type) override;
-
-    void read(std::string const& creator,
-              std::string const& stage,
-              std::string const& label,
               cell_index const& cell,
               void const** data,
               std::type_info const& type) override;
@@ -58,11 +51,6 @@ namespace form::detail::experimental {
                                           std::string const& label) override;
 
   private:
-    std::unique_ptr<token> get_token(std::string const& creator,
-                                     std::string const& stage,
-                                     std::string const& label,
-                                     std::string const& id);
-
     /// Returns the input file whose catalog holds the product; throws if none or several hold it.
     /// TODO: Add support for products found in multiple files.
     std::string file_of(product_identity const& product);

@@ -34,14 +34,6 @@ namespace form::detail::experimental {
     /// TODO: Extend the capability for a product held by several files, e.g. across ranges.
     virtual void configure(std::vector<std::string> const& input_files) = 0;
 
-    /// Reads the product using the legacy index-based lookup.
-    virtual void read(std::string const& creator,
-                      std::string const& stage,
-                      std::string const& label,
-                      std::string const& id,
-                      void const** data,
-                      std::type_info const& type) = 0;
-
     /// Reads the product using navigation-based lookup.
     virtual void read(std::string const& creator,
                       std::string const& stage,
