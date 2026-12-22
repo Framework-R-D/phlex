@@ -16,6 +16,7 @@
 #include <array>
 #include <cstddef>
 #include <exception>
+#include <map>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -177,6 +178,17 @@ namespace form::detail::experimental {
       }
     }
     return chosen;
+  }
+
+  std::map<product_identity, std::vector<product_location>> const& navigation_catalog::products()
+    const
+  {
+    return locations_;
+  }
+
+  std::map<form::technology::id, std::string> const& navigation_catalog::unreadable() const
+  {
+    return unreadable_;
   }
 
   void navigation_catalog::add_unreadable(form::technology::id const technology, std::string reason)
