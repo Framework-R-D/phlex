@@ -3,7 +3,7 @@ Product selectors
 
 .. note::
 
-   This page describes Phlex ``main``, which will be released as v0.5.
+   This page describes Phlex |release|.
    Other versions may behave differently; see
    `the tags <https://github.com/Framework-R-D/phlex/tags>`_ for the
    corresponding code.

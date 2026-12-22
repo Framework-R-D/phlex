@@ -1048,6 +1048,59 @@ TEST_CASE("Persistence read: each product is located in the input file that hold
                       ContainsSubstring(file_c));
 }
 
+TEST_CASE("Persistence read: every product in the input files is listed", "[form]")
+{
+  using namespace form::experimental::config;
+
+  auto const tech = form::technology::to_string(technology);
+  std::string const file_a = "persistence_listing_a_" + tech + ".root";
+  std::string const file_b = "persistence_listing_b_" + tech + ".root";
+  std::string const file_c = "persistence_listing_c_" + tech + ".root";
+  write_cells(file_a, "creator_a", {make_cell(1, 0), make_cell(2, 0)});
+  write_cells(file_b, "creator_b", {event_cell(3)});
+  write_cells(file_c, "creator_a", {make_cell(3, 1)});
+
+  // Configured in an order that is not alphabetical: the listing follows the configuration.
+  auto reader = create_persistence_reader();
+  REQUIRE(reader != nullptr);
+  reader->configure({file_c, file_a, file_b});
+  reader->configure_tech_settings(tech_setting_config{});
+
+  // Nothing is requested or read first; the listing comes from the files' dictionaries alone.
+  auto const contents = reader->list_products();
+  auto const listed = [&](std::string const& file_name,
+                          std::string const& creator,
+                          cell_hierarchy const& hierarchy) {
+    return stored_product{.file_name = file_name,
+                          .identity = identity(creator, "prod"),
+                          .locations = {stored_location{
+                            .technology = technology, .hierarchy_key = hierarchy_key(hierarchy)}}};
+  };
+  cell_hierarchy const segments{{"event", "segment"}};
+  CHECK(contents.products == std::vector{listed(file_c, "creator_a", segments),
+                                         listed(file_a, "creator_a", segments),
+                                         listed(file_b, "creator_b", cell_hierarchy{{"event"}})});
+  CHECK(contents.unreadable.empty());
+
+  // A product held by two files is listed for both, though reading it is refused.
+  CHECK_THROWS_WITH(reader->prime("creator_a", test_stage, "prod", typeid(std::vector<int>)),
+                    Catch::Matchers::ContainsSubstring("several input files hold"));
+  // Listing again gives the same answer from the cached catalogs.
+  CHECK(reader->list_products().products == contents.products);
+}
+
+TEST_CASE("Persistence read: listing refuses a file that is not a readable FORM file", "[form]")
+{
+  using namespace form::experimental::config;
+  using Catch::Matchers::ContainsSubstring;
+
+  auto reader = create_persistence_reader();
+  REQUIRE(reader != nullptr);
+  reader->configure({"persistence_listing_no_such_file.root"});
+  reader->configure_tech_settings(tech_setting_config{});
+  CHECK_THROWS(reader->list_products());
+}
+
 TEST_CASE("storage_reader read columns: navigation table and product dictionary", "[form]")
 {
   std::string const file_name =
@@ -1677,6 +1730,80 @@ TEST_CASE("Navigation read: a technology without a readable dictionary does not 
                       ContainsSubstring(navigation_dictionary_name(root_ttree)));
   CHECK_THROWS_WITH(read_through_navigation(*reader, identity("tracker", "tracks"), cell),
                     ContainsSubstring(navigation_dictionary_name(root_ttree)));
+}
+
+TEST_CASE("Persistence read: listing names a dictionary it could not read", "[form]")
+{
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  std::string const file_name =
+    "persistence_listing_unreadable_" + form::technology::to_string(technology) + ".root";
+  auto const* const type = &typeid(std::vector<int>);
+  // Both technologies are planned but only RNTuple receives products, so the writer writes no TTree
+  // dictionary at all; nothing is corrupted.
+  auto const ttree_tracks = make_placement(file_name, "tracker", "tracks", root_ttree);
+  auto const rntuple_hits = make_placement(file_name, "tracker", "hits", root_rntuple);
+  std::vector<int> const hits{7};
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(form::experimental::config::tech_setting_config{});
+    writer->create_containers({{ttree_tracks, type}, {rntuple_hits, type}});
+    writer->register_write(identity("tracker", "hits"), rntuple_hits, &hits, *type);
+    writer->commit_place(rntuple_hits, event_cell(1));
+    writer->finalize();
+  }
+
+  auto const contents = reader_of(file_name)->list_products();
+  CHECK(contents.products ==
+        std::vector{stored_product{.file_name = file_name,
+                                   .identity = identity("tracker", "hits"),
+                                   .locations = {stored_location{
+                                     .technology = root_rntuple,
+                                     .hierarchy_key = hierarchy_key(cell_hierarchy{{"event"}})}}}});
+  // The TTree dictionary is reported, since the products it would list are unknown.
+  REQUIRE(contents.unreadable.size() == 1);
+  CHECK(contents.unreadable.front().file_name == file_name);
+  CHECK(contents.unreadable.front().technology == root_ttree);
+  CHECK_FALSE(contents.unreadable.front().reason.empty());
+}
+
+TEST_CASE("Persistence read: listed locations are ordered by technology, then hierarchy key",
+          "[form]")
+{
+  using form::technology::root_rntuple;
+  using form::technology::root_ttree;
+
+  std::string const file_name =
+    "persistence_listing_locations_" + form::technology::to_string(technology) + ".root";
+  auto const* const type = &typeid(std::vector<int>);
+  // The dictionary orders these by layer names ([run, z] before [run_a]), but by hierarchy key
+  // "run_a" comes before "run_z", so the listing's order is its own.
+  cell_index const run_z{.id = "[run:1, z:1]", .hierarchy = {{"run", "z"}}, .layer_values = {1, 1}};
+  cell_index const run_a{.id = "[run_a:1]", .hierarchy = {{"run_a"}}, .layer_values = {1}};
+  {
+    auto writer = create_persistence_writer();
+    writer->configure_tech_settings(form::experimental::config::tech_setting_config{});
+    auto const ttree_hits = make_placement(file_name, "tracker", "hits", root_ttree);
+    auto const rntuple_hits = make_placement(file_name, "tracker", "hits", root_rntuple);
+    writer->create_containers({{ttree_hits, type}, {rntuple_hits, type}});
+    for (auto const& cell : {run_z, run_a}) {
+      auto const payload = payload_of(cell);
+      for (auto const& place : {ttree_hits, rntuple_hits}) {
+        writer->register_write(identity("tracker", "hits"), place, &payload, *type);
+        writer->commit_place(place, cell);
+      }
+    }
+    writer->finalize();
+  }
+
+  auto const contents = reader_of(file_name)->list_products();
+  REQUIRE(contents.products.size() == 1);
+  CHECK(contents.products.front().locations ==
+        std::vector<stored_location>{{.technology = root_ttree, .hierarchy_key = "run_a"},
+                                     {.technology = root_ttree, .hierarchy_key = "run_z"},
+                                     {.technology = root_rntuple, .hierarchy_key = "run_a"},
+                                     {.technology = root_rntuple, .hierarchy_key = "run_z"}});
 }
 #endif
 

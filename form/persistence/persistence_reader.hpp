@@ -50,6 +50,8 @@ namespace form::detail::experimental {
                                           std::string const& stage,
                                           std::string const& label) override;
 
+    input_contents list_products() override;
+
   private:
     /// Returns the input file whose catalog holds the product; throws if none or several hold it.
     /// TODO: Add support for products found in multiple files.
