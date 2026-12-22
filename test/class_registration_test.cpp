@@ -80,20 +80,16 @@ namespace {
 
   void register_input_providers(auto& graph)
   {
+    graph.provide([](data_cell_index const&) { return 3; }, concurrency::unlimited)
+      .index_set("job")
+      .output_product("input", "number");
+    graph.provide([](data_cell_index const&) { return 98.5; }, concurrency::unlimited)
+      .index_set("job")
+      .output_product("input", "temperature");
     graph
-      .provide(
-        "provide_number", [](data_cell_index const&) { return 3; }, concurrency::unlimited)
-      .output_product("input", "number", "job");
-    graph
-      .provide(
-        "provide_temperature", [](data_cell_index const&) { return 98.5; }, concurrency::unlimited)
-      .output_product("input", "temperature", "job");
-    graph
-      .provide(
-        "provide_name",
-        [](data_cell_index const&) { return std::string{"John"}; },
-        concurrency::unlimited)
-      .output_product("input", "name", "job");
+      .provide([](data_cell_index const&) { return std::string{"John"}; }, concurrency::unlimited)
+      .index_set("job")
+      .output_product("input", "name");
   }
 
   auto transformed_product_suffixes()
@@ -198,6 +194,6 @@ TEST_CASE("Internal helper qualifies algorithm names with module proxy plugin la
   auto const proxy = g.module_proxy(config);
   auto const bound = proxy.make<test_struct>();
 
-  CHECK(phlex::detail::internal::make_node_name(proxy, "find_hits") == node_name{"reco:find_hits"});
-  CHECK(phlex::detail::internal::make_node_name(bound, "find_hits") == node_name{"reco:find_hits"});
+  CHECK(phlex::detail::make_node_name(proxy, "find_hits") == node_name{"reco:find_hits"});
+  CHECK(phlex::detail::make_node_name(bound, "find_hits") == node_name{"reco:find_hits"});
 }

@@ -316,9 +316,8 @@ TEST_CASE("consumer shares acceptance across registrations and ports per input",
 
 TEST_CASE("make_node_name tests", "[core]")
 {
-  using namespace phlex::experimental;
   using namespace phlex::literals;
-  using internal::make_node_name;
+  using phlex::detail::make_node_name;
 
   SECTION("Without configuration the plugin is absent")
   {

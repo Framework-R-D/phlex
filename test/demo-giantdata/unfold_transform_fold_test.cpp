@@ -56,14 +56,14 @@ TEST_CASE("Unfold-transform-fold pipeline", "[concurrency][unfold][fold]")
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
 
-  g.provide("provide_wgen",
-            [](data_cell_index const& spill_index) {
-              return demo::wgi(wires_per_spill,
-                               spill_index.parent()->parent()->number(),
-                               spill_index.parent()->number(),
-                               spill_index.number());
-            })
-    .output_product("input", "wgen", "spill");
+  g.provide([](data_cell_index const& spill_index) {
+     return demo::wgi(wires_per_spill,
+                      spill_index.parent()->parent()->number(),
+                      spill_index.parent()->number(),
+                      spill_index.number());
+   })
+    .index_set("spill")
+    .output_product("input", "wgen");
 
   g.unfold<demo::waveform_generator>(
      "WaveformGenerator",

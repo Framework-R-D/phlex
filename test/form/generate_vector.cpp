@@ -50,8 +50,9 @@ PHLEX_REGISTER_PROVIDERS(graph, config)
   auto creator = config.get<std::string>("creator");
 
   graph.make<gaussian_generator>(n_time_ticks, seed, mean, stddev)
-    .provide("random_wires", &gaussian_generator::operator())
-    .output_product(creator, identifier{creator}, "event");
+    .provide(&gaussian_generator::operator())
+    .index_set("event")
+    .output_product(creator, identifier{creator});
 }
 
 PHLEX_REGISTER_ALGORITHMS(graph, config)

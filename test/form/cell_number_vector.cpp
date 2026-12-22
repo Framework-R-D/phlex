@@ -28,8 +28,9 @@ namespace {
 PHLEX_REGISTER_PROVIDERS(graph, config)
 {
   auto const creator = config.get<std::string>("creator");
-  graph.provide("cell_numbers", number_of, concurrency::unlimited)
-    .output_product(creator, "numbers", "event");
+  graph.provide(number_of, concurrency::unlimited)
+    .index_set("event")
+    .output_product(creator, "numbers");
 }
 
 PHLEX_REGISTER_ALGORITHMS(m, config)

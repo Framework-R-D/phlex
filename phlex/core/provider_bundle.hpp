@@ -9,6 +9,7 @@
 #include "phlex/model/identifier.hpp"
 #include "phlex/model/product_specification.hpp"
 
+#include <source_location>
 #include <vector>
 
 namespace phlex {
@@ -25,6 +26,8 @@ namespace phlex {
     identifier layer;
     /// Stage of the product; must be a real stage name, not @c "CURRENT".
     identifier stage;
+    /// Where the source constructed this bundle, for registration diagnostics.
+    std::source_location location = std::source_location::current();
   };
 
   using provider_bundles = std::vector<provider_bundle>;

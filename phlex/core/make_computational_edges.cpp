@@ -59,7 +59,7 @@ namespace phlex::detail {
         return !query.type.has_exact_type() || !provider_type.has_exact_type() ||
                query.type.exact_compare(provider_type);
       };
-      auto proj = [](auto const& pair) -> provider_node* { return pair.second.get(); };
+      auto proj = [](auto const& node) { return node.get(); };
 
       auto candidates = providers | std::views::transform(proj) | std::views::filter(pred) |
                         std::ranges::to<std::vector>();
@@ -70,7 +70,8 @@ namespace phlex::detail {
         return candidates[0];
       default:
         auto items = candidates | std::views::transform([](provider_node* p) {
-                       return fmt::format("spec: {}, layer: {}, stage: {}",
+                       return fmt::format("{}, spec: {}, layer: {}, stage: {}",
+                                          p->origin(),
                                           p->output_product().to_string(),
                                           p->layer(),
                                           p->stage());
@@ -83,12 +84,16 @@ namespace phlex::detail {
 
     struct implicit_candidate {
       std::string_view source_name;
+      registered_source const* source;
       provider_bundle bundle;
 
       std::string description() const
       {
-        return fmt::format("source '{}', spec: {}, layer: {}, stage: {}",
-                           source_name,
+        provider_origin const origin{.plugin_label = source->plugin_label,
+                                     .source_name = std::string{source_name},
+                                     .location = bundle.location};
+        return fmt::format("{}, spec: {}, layer: {}, stage: {}",
+                           origin.to_string(),
                            bundle.spec.to_string(),
                            bundle.layer,
                            bundle.stage);
@@ -102,7 +107,7 @@ namespace phlex::detail {
       for (auto const& [source_name, src] : sources) {
         // TODO: Eventually, make it impossible to create a stage named "CURRENT"
         // so that we can remove this check.
-        auto implicit_providers = src->create_providers(input_product);
+        auto implicit_providers = src.instance->create_providers(input_product);
         auto const already_checked_candidates = result.size();
         for (auto& provider : implicit_providers) {
           if (provider.stage == "CURRENT"_idq) {
@@ -138,21 +143,23 @@ namespace phlex::detail {
               provider.spec.type().exact_name()));
           }
           auto previous = result | std::views::drop(already_checked_candidates);
-          if (std::ranges::any_of(previous, [&provider](implicit_candidate const& c) {
-                return c.bundle.layer == provider.layer && c.bundle.stage == provider.stage &&
-                       c.bundle.spec == provider.spec &&
-                       c.bundle.spec.type().exact_compare(provider.spec.type());
-              })) {
+          auto const duplicate =
+            std::ranges::find_if(previous, [&provider](implicit_candidate const& c) {
+              return c.bundle.layer == provider.layer && c.bundle.stage == provider.stage &&
+                     c.bundle.spec == provider.spec &&
+                     c.bundle.spec.type().exact_compare(provider.spec.type());
+            });
+          if (duplicate != previous.end()) {
+            implicit_candidate const candidate{
+              .source_name = source_name, .source = &src, .bundle = std::move(provider)};
             throw std::runtime_error(fmt::format(
-              "Source '{}' returned a duplicate implicit candidate for {}: spec: {}, layer: {}, "
-              "stage: {}",
+              "Source '{}' returned a duplicate implicit candidate for {}:\n  - {}\n  - {}",
               source_name,
               input_product,
-              provider.spec.to_string(),
-              provider.layer,
-              provider.stage));
+              duplicate->description(),
+              candidate.description()));
           }
-          result.emplace_back(source_name, std::move(provider));
+          result.emplace_back(source_name, &src, std::move(provider));
         }
       }
       return result;
@@ -173,15 +180,14 @@ namespace phlex::detail {
           // output port) and the right family (hidden in the input port).
           if (auto* matched_provider =
                 find_matching_provider(explicit_providers, input_product, stage)) {
-            auto const provider_name = matched_provider->name().to_string();
-            auto&& [it, _] = provider_input_ports.try_emplace(
-              provider_name, input_product, matched_provider->input_port());
+            auto const [it, _] =
+              provider_input_ports.try_emplace(matched_provider->input_port(), input_product);
             // Rewrite the stored layer if it's empty
             if (!input_product.layer) {
-              it->second.input_product.layer = matched_provider->layer();
+              it->second.layer = matched_provider->layer();
             }
-            spdlog::debug("Connecting provider {} to node {} (product: {})",
-                          provider_name,
+            spdlog::debug("Connecting {} to node {} (product: {})",
+                          matched_provider->origin(),
                           node_name,
                           input_product.to_string());
             make_edge(matched_provider->output_port(), *port);
@@ -245,7 +251,6 @@ namespace phlex::detail {
       index_router::provider_input_ports_t provider_input_ports;
       index_router::head_ports_t unconsumed_head_ports;
       std::vector<selected_provider> selected_providers;
-      std::size_t next_provider_id = 0;
       for (auto const& [node_name, ports] : head_ports) {
         for (auto const& [input_product, port] : ports) {
           auto selector = input_product;
@@ -270,31 +275,24 @@ namespace phlex::detail {
             throw std::runtime_error(error_msg);
           }
 
-          auto& [source_name, bundle] = bundles[0];
+          auto& [source_name, src, bundle] = bundles[0];
           if (auto* shared_provider =
                 find_shared_provider(selected_providers, source_name, bundle)) {
             make_edge(shared_provider->output_port(), *port);
             continue;
           }
-          auto provider_name = bundle.spec.creator().to_string();
-          // The execution name need not be the creator; keep the specification intact.
-          while (providers.get(provider_name)) {
-            provider_name = fmt::format("implicit_provider_{}", next_provider_id++);
-          }
           auto const max_concurrency = bundle.max_concurrency.value;
-          auto node =
-            std::make_unique<provider_node>(g, phlex::node_name{provider_name}, std::move(bundle));
-          auto it =
-            provider_input_ports.try_emplace(provider_name, input_product, node->input_port())
-              .first;
+          auto node = std::make_unique<provider_node>(
+            g, std::move(bundle), src->plugin_label, std::string{source_name});
+          auto const [it, _] = provider_input_ports.try_emplace(node->input_port(), input_product);
           // Rewrite the stored layer if it's empty
           if (!input_product.layer) {
-            it->second.input_product.layer = node->layer();
+            it->second.layer = node->layer();
           }
           make_edge(node->output_port(), *port);
           selected_providers.push_back(
             {.source_name = source_name, .node = node.get(), .concurrency = max_concurrency});
-          providers.try_emplace(provider_name, std::move(node));
+          providers.push_back(std::move(node));
         }
       }
       return {std::move(provider_input_ports), std::move(unconsumed_head_ports)};
@@ -352,7 +350,7 @@ namespace phlex::detail {
         producer_ports.insert(named_port.output_port);
       }
       for (auto const& [output_name, output_node] : outputs) {
-        for (auto const& provider : providers | std::views::values) {
+        for (auto const& provider : providers) {
           make_edge(provider->output_port(), output_node->port());
         }
         for (auto* port : producer_ports) {
@@ -375,23 +373,25 @@ namespace phlex::detail {
       return spec_a.type() == spec_b.type();
     }
 
-    void check_distinguishable_providers(provider_nodes const& providers)
+    void check_distinguishable_providers(provider_nodes const& providers, std::size_t first_new = 0)
     {
-      for (auto it = providers.begin(); it != providers.end(); ++it) {
-        for (auto other = std::next(it); other != providers.end(); ++other) {
-          if (has_same_output_product(*it->second, *other->second)) {
-            auto const& spec = it->second->output_product();
+      for (auto i = first_new; i < providers.size(); ++i) {
+        for (std::size_t j = 0; j < i; ++j) {
+          auto const& a = *providers[j];
+          auto const& b = *providers[i];
+          if (has_same_output_product(a, b)) {
+            auto const& spec = a.output_product();
             auto const type_name = spec.type().has_exact_type() ? spec.type().exact_name()
                                                                 : fmt::format("{}", spec.type());
             throw std::runtime_error(
-              fmt::format("Providers '{}' and '{}' produce indistinguishable output products: "
-                          "spec: {}, type: '{}', layer: {}, stage: {}",
-                          it->first,
-                          other->first,
+              fmt::format("Providers producing indistinguishable data products detected:\n\n"
+                          "  spec: {}, type: '{}', layer: {}, stage: {}\n\n  - {}\n  - {}",
                           spec.to_string(),
                           type_name,
-                          it->second->layer(),
-                          it->second->stage()));
+                          a.layer(),
+                          a.stage(),
+                          a.origin(),
+                          b.origin()));
           }
         }
       }
@@ -408,8 +408,8 @@ namespace phlex::detail {
     auto const consumers = nodes.consumers();
 
     auto head_ports = edges_within_computational_graph(producers, filters, consumers, stage);
+    check_distinguishable_providers(nodes.providers);
     if (head_ports.empty()) {
-      check_distinguishable_providers(nodes.providers);
       // This can happen for jobs that only execute the driver, which is helpful for debugging
       return {};
     }
@@ -417,6 +417,7 @@ namespace phlex::detail {
     auto [explicit_provider_input_ports, unconsumed_head_ports] =
       edges_from_explicit_providers(head_ports, nodes.providers, stage);
 
+    auto const explicit_count = nodes.providers.size();
     auto [implicit_provider_input_ports, unmatched_head_ports] = edges_from_implicit_providers(
       unconsumed_head_ports, nodes.providers, nodes.sources, g, stage);
 
@@ -431,7 +432,7 @@ namespace phlex::detail {
       throw std::runtime_error(error_msg);
     }
 
-    check_distinguishable_providers(nodes.providers);
+    check_distinguishable_providers(nodes.providers, explicit_count);
 
     // Make edges to outputs after both implicit and explicit providers have been registered.
     edges_to_outputs(nodes.providers, producers, nodes.outputs);

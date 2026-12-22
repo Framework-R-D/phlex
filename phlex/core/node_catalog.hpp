@@ -50,17 +50,17 @@ namespace phlex::detail {
     // The node_catalog is populated as a side effect of *registration*, i.e.
     // when user algorithms are declared to be part of the framework_graph.
     // There are three insertion paths, all of which ultimately insert a node
-    // into one of the simple_ptr_map members:
+    // into the catalog:
     //
     //   1. Algorithm registration (transform, predicate, observe, fold,
-    //      unfold, provide, output):  Each declaration creates a short-lived
+    //      unfold, output):  Each declaration creates a short-lived
     //      *_api builder holding a registrar bound to the appropriate map (see
     //      registrar_for()).  For all but output nodes, the registrar's
     //      destructor creates the node and inserts it at the end of the
     //      registration statement. For output nodes, an explicit call does
     //      this.
-    //   2. Sources: glue::source() inserts directly into `sources`, bypassing
-    //      the registrar.
+    //   2. Sources and explicit providers: glue::add_source() and output_product()
+    //      insert directly into `sources` and `providers`, bypassing the registrar.
     //   3. Implicit provider_node objects: make_computational_edges() creates
     //      and inserts into `providers` later, during graph finalization, to
     //      satisfy otherwise unrequited inputs.
@@ -111,8 +111,8 @@ namespace phlex::detail {
     fold_map folds;
     unfold_map unfolds;
     transform_map transforms;
-    simple_ptr_map<provider_node_ptr> providers;
-    simple_ptr_map<source_ptr> sources;
+    provider_nodes providers;
+    source_map sources;
 
   private:
     template <typename>
@@ -134,10 +134,6 @@ namespace phlex::detail {
         return unfolds;
       } else if constexpr (std::is_same_v<Ptr, transform_ptr>) {
         return transforms;
-      } else if constexpr (std::is_same_v<Ptr, provider_node_ptr>) {
-        return providers;
-      } else if constexpr (std::is_same_v<Ptr, source_ptr>) {
-        return sources;
       } else {
         static_assert(unknown_ptr_type_v<Ptr>, "Unsupported node pointer type");
       }

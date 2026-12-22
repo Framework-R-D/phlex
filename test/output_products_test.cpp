@@ -85,8 +85,9 @@ TEST_CASE("Output data products", "[graph]")
   g.add_driver(gen);
   g.add_source<test_source>("test_source");
 
-  g.provide("provide_number", [](data_cell_index const&) -> int { return 17; })
-    .output_product("input", "number_from_provider", "spill");
+  auto const provider = g.provide([](data_cell_index const&) -> int { return 17; })
+                          .index_set("spill")
+                          .output_product("input", "number_from_provider");
 
   g.transform(
      "square_number",
@@ -107,11 +108,11 @@ TEST_CASE("Output data products", "[graph]")
 
   g.execute();
 
-  CHECK(g.execution_count("provide_number") == 1u);
+  CHECK(provider.execution_count() == 1u);
   CHECK(g.execution_count("square_number") == 1u);
 
   // The "record_numbers" output node should be executed three times:
-  //   - once to receive the data store from the "provide_number" explicit provider,
+  //   - once to receive the data store from the explicit provider,
   //   - once to receive the data store from the "provide_name" implicit provider,
   //   - once to receive the data store from the "square_number" transform.
   CHECK(g.execution_count("record_numbers") == 3u);
@@ -128,8 +129,9 @@ TEST_CASE("Multiple output products deliver each store once to each output", "[g
 
   auto g = phlex::detail::framework_graph::without_driver("test");
   g.add_driver(gen);
-  g.provide("provide_number", [](data_cell_index const&) -> int { return 17; })
-    .output_product("input", "number", "spill");
+  auto const provider = g.provide([](data_cell_index const&) -> int { return 17; })
+                          .index_set("spill")
+                          .output_product("input", "number");
   g.transform(
      "powers",
      [](int const number) { return std::tuple{number * number, number * number * number}; },
@@ -150,7 +152,7 @@ TEST_CASE("Multiple output products deliver each store once to each output", "[g
         CHECK(store.size() == 2uz);
       }
       if (creator == "input") {
-        // One product is supplied by the "provide_number" explicit provider with creator "input".
+        // One product is supplied by the explicit provider with creator "input".
         CHECK(store.size() == 1uz);
       }
     }
@@ -169,7 +171,7 @@ TEST_CASE("Multiple output products deliver each store once to each output", "[g
 
   g.execute();
 
-  CHECK(g.execution_count("provide_number") == num_cells);
+  CHECK(provider.execution_count() == num_cells);
   CHECK(g.execution_count("powers") == num_cells);
   // Each output node should be executed twice for each data cell: once for the store from
   // the explicit provider and once for the store from the transform.

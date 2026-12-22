@@ -53,8 +53,8 @@ Stages of created products
 Every product created by a transform, fold or unfold in the job carries the
 job's stage.
 
-Providers registered with ``PHLEX_REGISTER_PROVIDERS`` declare their
-product with ``output_product(creator, suffix, layer, stage)``.
+Providers registered with ``PHLEX_REGISTER_PROVIDERS`` select a layer with
+``index_set(layer)`` and declare their product with ``output_product(creator, suffix, stage)``.
 The ``stage`` argument defaults to ``"CURRENT"``, which Phlex replaces by the
 job's stage name.
 A provider that reads products written by an earlier job can instead pass

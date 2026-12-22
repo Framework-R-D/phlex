@@ -2,72 +2,79 @@
 
 #include "phlex/core/message.hpp"
 #include "phlex/core/provider_bundle.hpp"
-#include "phlex/experimental/provider_function.hpp"
-#include "phlex/model/node_name.hpp"
+#include "phlex/identifier.hpp"
 #include "phlex/model/product_store.hpp"
 #include "phlex/model/products.hpp"
 
+#include <fmt/format.h>
 #include <gsl/pointers>
 #include <oneapi/tbb/flow_graph.h>
 #include <spdlog/spdlog.h>
 
-#include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace phlex::detail {
-  provider_node::provider_node(tbb::flow::graph& g, node_name algo_name, provider_bundle bundle) :
-    provider_node{std::move(algo_name),
-                  bundle.max_concurrency.value,
-                  g,
-                  std::move(bundle.provider_function),
-                  std::move(bundle.spec),
-                  std::move(bundle.layer),
-                  std::move(bundle.stage)}
+  provider_node::provider_node(tbb::flow::graph& g,
+                               provider_bundle bundle,
+                               std::optional<identifier> plugin_label,
+                               std::string source_name) :
+    origin_{.plugin_label = std::move(plugin_label),
+            .source_name = std::move(source_name),
+            .location = bundle.location},
+    output_{std::move(bundle.spec)},
+    layer_{std::move(bundle.layer)},
+    stage_{std::move(bundle.stage)},
+    provider_{
+      g,
+      bundle.max_concurrency.value,
+      [this, ft = std::move(bundle.provider_function)](index_message const& index_msg) -> message {
+        auto const [index, msg_id, _] = index_msg;
+
+        auto new_product = std::invoke(ft, *index);
+        ++calls_;
+
+        // The constructor argument 1uz specifies how many slots to reserve in the
+        // underlying product container.  For providers, only one data product is
+        // produced per input index.
+        products new_products{1uz};
+        new_products.add(output_, std::move(new_product));
+        auto store =
+          std::make_shared<phlex::experimental::product_store>(index,
+                                                               gsl::not_null{&output_.creator()},
+                                                               gsl::not_null{&stage_},
+                                                               std::move(new_products));
+
+        return {.store = std::move(store), .id = msg_id};
+      }}
   {
+    spdlog::debug(
+      "Created provider for {} in layer {}, stage {}", output_.to_string(), layer_, stage_);
   }
 
-  provider_node::provider_node(node_name algo_name,
-                               std::size_t concurrency,
-                               tbb::flow::graph& g,
-                               phlex::experimental::provider_function provider_func,
-                               phlex::experimental::product_specification output_spec,
-                               identifier output_layer,
-                               identifier stage) :
-    name_{std::move(algo_name)},
-    output_{std::move(output_spec)},
-    layer_{std::move(output_layer)},
-    stage_{std::move(stage)},
-    provider_{g,
-              concurrency,
-              [this, ft = std::move(provider_func)](index_message const& index_msg) -> message {
-                auto const [index, msg_id, _] = index_msg;
+  std::string provider_node::origin() const { return origin_.to_string(); }
 
-                auto new_product = std::invoke(ft, *index);
-                ++calls_;
-
-                // The constructor argument 1uz specifies how many slots to reserve in the
-                // underlying product container.  For providers, only one data product is
-                // produced per input index.
-                products new_products{1uz};
-                new_products.add(output_, std::move(new_product));
-                auto store = std::make_shared<phlex::experimental::product_store>(
-                  index,
-                  gsl::not_null{&output_.creator()},
-                  gsl::not_null{&stage_},
-                  std::move(new_products));
-
-                return {.store = std::move(store), .id = msg_id};
-              }}
+  std::string provider_origin::to_string() const
   {
-    spdlog::debug("Created provider node {} making output {} ϵ {}",
-                  name().to_string(),
-                  output_.to_string(),
-                  layer_);
+    std::string description = source_name.empty() ? "Provider" : "Source";
+    if (plugin_label) {
+      description += fmt::format(" plugin '{}'", *plugin_label);
+      if (!source_name.empty() && source_name != std::string_view{*plugin_label}) {
+        description += fmt::format(" (source '{}')", source_name);
+      }
+    } else if (!source_name.empty()) {
+      description += fmt::format(" '{}'", source_name);
+    }
+    return fmt::format("{}, source location {}:{}:{}",
+                       description,
+                       location.file_name(),
+                       location.line(),
+                       location.column());
   }
-
-  node_name const& provider_node::name() const noexcept { return name_; }
 
   phlex::experimental::product_specification const& provider_node::output_product() const noexcept
   {

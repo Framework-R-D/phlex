@@ -57,12 +57,13 @@ namespace {
 
 PHLEX_REGISTER_PROVIDERS(s)
 {
-  s.provide("cand_hit_standard", roi_candidates)
-    .output_product("cand_hit_standard", "hitCandidates", "roi");
-  s.provide("merge_roi_candidates", wire_candidates)
-    .output_product("merge_roi_candidates", "wireCandidates", "wire");
-  s.provide("merge_wire_candidates", spill_candidates)
-    .output_product("merge_wire_candidates", "spillCandidates", "spill");
+  s.provide(roi_candidates).index_set("roi").output_product("cand_hit_standard", "hitCandidates");
+  s.provide(wire_candidates)
+    .index_set("wire")
+    .output_product("merge_roi_candidates", "wireCandidates");
+  s.provide(spill_candidates)
+    .index_set("spill")
+    .output_product("merge_wire_candidates", "spillCandidates");
 }
 
 PHLEX_REGISTER_ALGORITHMS(m)

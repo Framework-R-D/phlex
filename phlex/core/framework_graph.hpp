@@ -138,9 +138,9 @@ namespace phlex::detail {
       return make_glue().transform(name, std::move(f), c);
     }
 
-    auto provide(std::string_view name, auto f, concurrency c = concurrency::serial)
+    auto provide(is_provider_like auto f, concurrency c = concurrency::serial)
     {
-      return make_glue().provide(name, std::move(f), c);
+      return make_glue().provide(std::move(f), c);
     }
 
     template <std::derived_from<source> Source, typename... Args>
