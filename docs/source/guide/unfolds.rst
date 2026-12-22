@@ -3,7 +3,7 @@ Unfolds
 
 .. note::
 
-   This page describes Phlex ``main``, which will be released as v0.5.
+   This page describes Phlex |release|.
    Other versions may behave differently; see
    `the tags <https://github.com/Framework-R-D/phlex/tags>`_ for the
    corresponding code.
@@ -159,7 +159,7 @@ Input layers
 Versions of Phlex before v0.5 reject an unfold whose input selectors name
 different layers, throwing ``std::invalid_argument`` with the message
 ``Unfolds cannot yet accept multi-layer inputs``.
-Phlex v0.5 (``main``) accepts such unfolds, as described below.
+Phlex v0.5 accepts such unfolds, as described below.
 
 The parent of the generated children is the data cell in the deepest selected
 input layer. The unfolder's constructor receives that cell's selected products
