@@ -220,6 +220,7 @@ namespace phlex::detail {
     provider_api(provider_api&&) = default;
     provider_api& operator=(provider_api const&) = delete;
     provider_api& operator=(provider_api&&) = delete;
+    ~provider_api() = default;
 
     /// @brief Selects the data layer whose indices are passed to the provider.
     template <typename T>
@@ -250,6 +251,7 @@ namespace phlex::detail {
       provider_output_api(provider_output_api&&) = default;
       provider_output_api& operator=(provider_output_api const&) = delete;
       provider_output_api& operator=(provider_output_api&&) = delete;
+      ~provider_output_api() = default;
 
       /// @brief Declares the data product delivered by this provider.
       ///
