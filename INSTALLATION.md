@@ -83,6 +83,12 @@ If you don't have GCC 15 or newer, then install GCC 15:
 spack install -j 12 gcc@15  # choose a suitable number of jobs for your machine
 ```
 
+Due to older system libraries on AlmaLinux 9 machines, you may need to disable the `tar` variant from GCC's `gettext` dependency:
+
+```bash
+spack install -j 12 gcc@15 ^gettext~tar
+```
+
 Building GCC may take a while (30 minutes or so on a 12 core machine).
 
 ## Creating and installing the Phlex environment
@@ -103,13 +109,13 @@ To guide the creation of the environment, download the environment configuration
 ```bash
 spack env create my-phlex-environment
 spack env activate my-phlex-environment
-spack add phlex@0.4 %%gcc@15
+spack add phlex@0.5 %%gcc@15
 spack concretize
 ```
 
 The concretization can take up to a few minutes.
 If it is successful you will see the concretization results listed followed by a notice that spack is updating a view at some path.
-This resolves all Phlex v0.4 dependencies, including the required C++23-compatible TBB release.
+This resolves all Phlex v0.5 dependencies, including the required C++23-compatible TBB release.
 
 You are then ready to build the Phlex environment:
 

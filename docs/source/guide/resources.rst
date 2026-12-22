@@ -3,7 +3,7 @@ Resources
 
 .. note::
 
-   This page describes Phlex ``main``, which will be released as v0.5.
+   This page describes Phlex |release|.
    Other versions may behave differently; see
    `the tags <https://github.com/Framework-R-D/phlex/tags>`_ for the
    corresponding code.
@@ -200,7 +200,7 @@ Limitations
 - For an unfold, the resource parameters go to the unfold function, not to
   the unfolder's constructor
   (`issue #946 <https://github.com/Framework-R-D/phlex/issues/946>`_).
-- Phlex v0.5 (``main``) needs `oneTBB 2023.2.0 or later
+- Phlex v0.5 needs `oneTBB 2023.2.0 or later
   <https://github.com/uxlfoundation/oneTBB/releases/tag/v2023.2.0>`_
   for the preview ``flow::resource_limiter`` API, including its range-based
   constructor. CMake configuration requires this version or later.
