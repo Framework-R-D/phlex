@@ -202,14 +202,14 @@ namespace phlex::detail {
   void index_router::finalize(tbb::flow::graph& g,
                               std::vector<layer_path> const& layer_paths_from_driver,
                               unfold_data const& unfolds,
-                              provider_input_ports_t provider_input_ports,
+                              provider_input_ports_t const& provider_input_ports,
                               std::map<std::string, join_registration> const& multilayer_join_ports)
   {
     if (layer_paths_from_driver.empty()) {
       throw std::runtime_error("Cannot finalize index_router with an empty driver hierarchy.");
     }
     establish_layer_hierarchy(layer_paths_from_driver, unfolds);
-    wire_provider_index_sets(g, std::move(provider_input_ports));
+    wire_provider_index_sets(g, provider_input_ports);
     build_multilayer_join_slots(g, multilayer_join_ports);
   }
 

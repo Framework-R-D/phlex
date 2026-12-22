@@ -104,14 +104,14 @@ Only C++ resource plugins are supported:
 Using resources
 ---------------
 
-An algorithm declares the resources it uses by passing ``resource<T>{}``
-(from ``phlex/module.hpp``) to ``input_family(...)`` after all
-product selectors.
-This algorithm uses ``phlex::module``; it does not need the resource
-registration header or target unless it also registers resources.
-The algorithm receives one extra parameter per resource, after its product
-parameters and in the same order.
-Each resource type may appear only once in a node's ``input_family(...)``;
+Both ``phlex/module.hpp`` and ``phlex/source.hpp`` provide ``phlex::resource<T>``.
+Module algorithms pass ``resource<T>{}`` after all product selectors in ``input_family(...)`` and receive the resources after the product parameters.
+Explicit providers pass ``resource<T>{}`` after the layer in ``index_set(...)`` and receive the resources after the data-cell index.
+See :doc:`sources_and_providers` for a provider example.
+In both cases, resource arguments follow declaration order.
+Link modules against ``phlex::module`` and providers against ``phlex::source``.
+Only plugins that register resources need ``phlex/resource.hpp`` and the ``phlex::resource`` target.
+Each resource type may appear only once per node;
 use the non-const resource type for ``T``:
 
 .. code-block:: cpp
@@ -193,8 +193,7 @@ Pooled resources
 Limitations
 -----------
 
-- Providers cannot use resources
-  (`issue #945 <https://github.com/Framework-R-D/phlex/issues/945>`_).
+- Implicit providers returned by a source cannot declare resources.
 - Output modules registered with ``output(...)`` cannot use resources,
   because they have no ``input_family(...)``.
 - Algorithms written in Python cannot use resources.

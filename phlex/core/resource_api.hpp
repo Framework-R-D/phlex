@@ -14,11 +14,13 @@
 namespace phlex {
   /// @brief Declares that an algorithm uses the registered resource of type @p T.
   ///
-  /// Pass @c resource<T>{} to @c input_family(...) after all product selectors; each type
-  /// may appear only once.  The algorithm receives one extra parameter per resource, after
-  /// its product parameters and in the same order: @c T @c const* for a resource registered
-  /// with @c add_unlimited_resource, and @c T::token_type for one registered with
-  /// @c add_serialized_resource.
+  /// Pass @c resource<T>{} after the selectors in @c input_family(...) or after the layer
+  /// in a provider's @c index_set(...). Each type may appear only once. The algorithm
+  /// receives trailing arguments in declaration order:
+  /// - @c add_unlimited_resource supplies a @c T @c const*.
+  /// - @c add_serialized_resource supplies a @c T::token_type.
+  /// - @c add_pooled_resource supplies a token whose type is the value type of the range
+  ///   returned by @c tokens().
   template <typename T>
   struct resource {
     static_assert(!std::is_const_v<T>, "resource<T> must name a non-const resource type.");

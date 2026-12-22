@@ -22,8 +22,8 @@ namespace phlex::detail {
     ///
     /// @p Resource must not define @c token_type.  The resource is constructed from @p args
     /// and owned by the framework; algorithms that declare @c resource<Resource>{} in
-    /// @c input_family(...) receive a @c Resource @c const* parameter.  Each resource type may
-    /// be registered only once per job.
+    /// @c input_family(...) or @c index_set(...) receive a @c Resource @c const* parameter.
+    /// Each resource type may be registered only once per job.
     template <typename Resource, typename... Args>
       requires unlimited_resource_registration<Resource, Args...>
     void add_unlimited_resource(Args&&... args) const
