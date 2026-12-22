@@ -104,13 +104,13 @@ Only C++ resource plugins are supported:
 Using resources
 ---------------
 
-An algorithm declares the resources it uses by passing ``resource<T>{}``
-(from ``phlex/module.hpp``) to ``input_family(...)`` after all
-product selectors.
-This algorithm uses ``phlex::module``; it does not need the resource
-registration header or target unless it also registers resources.
-The algorithm receives one extra parameter per resource, after its product
-parameters and in the same order.
+Both ``phlex/module.hpp`` and ``phlex/source.hpp`` provide ``phlex::resource<T>``.
+Module algorithms pass ``resource<T>{}`` after all product selectors in ``input_family(...)`` and receive the resources after the product parameters.
+Explicit providers pass ``resource<T>{}`` after the layer in ``index_set(...)`` and receive the resources after the data-cell index.
+See :doc:`sources_and_providers` for a provider example.
+In both cases, resource arguments follow declaration order.
+Link modules against ``phlex::module`` and providers against ``phlex::source``.
+Only plugins that register resources need ``phlex/resource.hpp`` and the ``phlex::resource`` target.
 Each resource type may appear only once per node;
 use the non-const resource type for ``T``:
 
@@ -145,9 +145,6 @@ limited resource it declares. A serialized resource supplies one token;
 a pooled resource supplies as many tokens as its registered range contains.
 These limits still apply with ``concurrency::unlimited``.
 Using a resource type that no plugin registered is an error.
-
-Explicit providers declare resources after the layer in ``index_set(...)`` and receive them after the data-cell index.
-See :doc:`sources_and_providers` for an example.
 
 Resource type requirements
 --------------------------
