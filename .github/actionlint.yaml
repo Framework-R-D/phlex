@@ -20,3 +20,7 @@ paths:
       # actionlint 1.7.12 predates these documented reusable-workflow fields.
       - 'property "workflow_repository" is not defined in object type'
       - 'property "workflow_sha" is not defined in object type'
+  .github/workflows/clang-tidy-fix.yaml:
+    ignore:
+      # actionlint 1.7.12 predates the documented workflow-level cache-mode key.
+      - 'unexpected key "cache-mode" for "workflow" section'

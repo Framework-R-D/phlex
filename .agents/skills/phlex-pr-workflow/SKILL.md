@@ -10,4 +10,5 @@ description: Open or review Phlex pull requests, check issue references, respond
 - **Review or reply:** use [Review Threads](references/review-and-automation.md#review-threads). Verify findings at the relevant revision and leave thread resolution to the reviewer.
 - **Run workflows:** read only [Bot Commands](references/review-and-automation.md#bot-commands) or [Local Actions](references/review-and-automation.md#local-actions) as needed.
 
-Do not push, post, or dispatch without authorization; bot fix commands can push to the PR branch.
+Do not push, post, or dispatch without authorization.
+Bot fix commands publish patch artifacts instead of pushing to the PR branch.

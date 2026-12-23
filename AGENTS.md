@@ -6,7 +6,8 @@ Phlex is a C++23 and Python data-processing framework for high-energy physics. T
 
 - Use [scripts/verify.sh](scripts/README.md#build-and-test-verification) as the normal local build-and-test gate. Use test-only CTest or MPD runs only with a current build; an empty test selection is a failure. Run the repository's configured checks before opening a PR.
 - Use fork-based PRs targeting `Framework-R-D/phlex` `main`, except for backports to a maintainer-approved release branch. A PR needs review and all CI checks to pass before merge. Create new branches without tracking until the initial push to your fork. Leave review-thread resolution to the reviewer.
-- Get authorization before changing remote state: pushing, posting comments, changing issues or labels, or dispatching workflows. Posting `@phlexbot` commands can run workflows, and fix commands can push to the PR branch.
+- Get authorization before changing remote state: pushing, posting comments, changing issues or labels, or dispatching workflows.
+  Posting `@phlexbot` commands can run workflows and publish patch artifacts; fix commands do not push to the PR branch.
 - End text files with a single newline and no trailing whitespace. Write comments that explain why, and delete unused code instead of commenting it out.
 - Write new or revised Markdown prose with one sentence per source line, preserving Markdown structure and leaving untouched prose as-is.
 - For any language or file type, keep formatting-only changes relative to the PR's target branch separate from content changes whenever possible, preferably in a separate PR or a dedicated commit.

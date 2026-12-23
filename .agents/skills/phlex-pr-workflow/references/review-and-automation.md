@@ -77,19 +77,26 @@ This posts a reply without resolving the thread. For a review overview or PR con
 
 ### Bot Commands
 
-Current command definitions are in [the GitHub workflows](../../../../.github/workflows). The workflows act only on commands from users with `OWNER`, `COLLABORATOR`, or `MEMBER` association. Get authorization before posting. Fix workflows use `WORKFLOW_PAT` for both same-repo and fork runs. Check workflows do not push fixes but can post results to GitHub.
-
-When a formatter produces changes, its fix action uploads a patch instead of pushing if the fork does not allow maintainer edits. Eligible pushes use bounded retries with rebase; a conflict or failed push can still prevent the fix from reaching the PR branch. Check the run result rather than assuming the comment produced a commit. The workflows dispatch deterministic jobs; the skill guides the caller, not the workflow.
+Current command definitions are in [the GitHub workflows](../../../../.github/workflows).
+The workflows act only on commands from users with `OWNER`, `COLLABORATOR`, or `MEMBER` association.
+Get authorization before posting.
+Authorized commands resolve the PR head once and record the immutable SHA used for checkout.
+Fix workflows publish patch artifacts without `WORKFLOW_PAT` and do not push.
+Review a patch before applying it, and apply it only if the PR still points to the recorded SHA.
+Build, coverage, and clang-tidy workflows use the pinned snapshot and skip or reject stale results.
+For manual runs, supply the full `source-sha` where the workflow requires it.
 
 | Comment | Effect |
 | --- | --- |
-| `@phlexbot format` | Runs formatters in parallel; each can push a commit. The workflow combines results, not commits. |
-| `@phlexbot clang-fix`, `@phlexbot cmake-fix`, `@phlexbot python-fix`, `@phlexbot markdown-fix`, `@phlexbot jsonnet-fix`, `@phlexbot yaml-fix`, `@phlexbot header-guards-fix` | Runs the named single-domain formatter, which can push fixes. |
-| `@phlexbot tidy-fix` or `@phlexbot tidy-fix modernize-use-nullptr,readability-identifier-naming` | Applies clang-tidy fixes and can push. The comma-separated list of checks is optional; do not enclose it in brackets. |
-| `@phlexbot tidy-check` | Runs clang-tidy and can post results without pushing fixes. |
-| `@phlexbot build`, `@phlexbot coverage` | Triggers the named workflow. |
+| `@phlexbot format` | Runs formatters in parallel and publishes patches for changed files; excludes clang-tidy. |
+| `@phlexbot clang-fix`, `@phlexbot cmake-fix`, `@phlexbot python-fix`, `@phlexbot markdown-fix`, `@phlexbot jsonnet-fix`, `@phlexbot yaml-fix`, `@phlexbot header-guards-fix` | Runs the named formatter and publishes a patch if files changed. |
+| `@phlexbot tidy-fix` or `@phlexbot tidy-fix modernize-use-nullptr,readability-identifier-naming` | Generates a patch for clang-tidy fixes. The comma-separated list of checks is optional; do not enclose it in brackets. |
+| `@phlexbot tidy-check` | Runs clang-tidy and reports results without pushing. |
+| `@phlexbot build [combinations]` | Runs the CMake build and tests for the PR head snapshot. |
+| `@phlexbot coverage` | Generates coverage for the PR head snapshot. |
 
-When authorized to let a formatter update the branch, keep its changes separate from logic changes. Do not use a bot to bypass authorization or required checks.
+When authorized to apply a formatter patch, keep its changes separate from logic changes.
+Do not use a bot to bypass authorization or required checks.
 
 ### Local Actions
 
