@@ -13,6 +13,7 @@ if(FORM_USE_ROOT_STORAGE)
   reflex_generate_dictionary(
       ${FORM_EXTRA_DATA_PROD_LIB_NAME} dict.h SELECTION classes_def.xml
   )
+  add_dependencies(${FORM_EXTRA_DATA_PROD_LIB_NAME} ${FORM_EXTRA_DATA_PROD_LIB_NAME}-dictgen)
   target_link_libraries(${FORM_EXTRA_DATA_PROD_LIB_NAME} PRIVATE ROOT::RIO)
   form_suppress_root_dictionary_warnings(${FORM_EXTRA_DATA_PROD_LIB_NAME})
 endif()

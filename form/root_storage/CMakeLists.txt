@@ -52,6 +52,9 @@ target_include_directories(
   PRIVATE ${PROJECT_SOURCE_DIR}/form ${ROOT_INCLUDE_DIRS}
 )
 reflex_generate_dictionary(root_storage_dict descriptor_dict.h SELECTION classes_def.xml)
+# REFLEX_GENERATE_DICTIONARY adds the generated source to both root_storage_dict and
+# root_storage_dict-dictgen. Order them so parallel Makefile builds don't run genreflex twice.
+add_dependencies(root_storage_dict root_storage_dict-dictgen)
 
 # Link directly into form to prevent the dictionary object from being discarded as an unreferenced
 # member of the root_storage static library.
