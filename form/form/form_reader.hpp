@@ -24,12 +24,6 @@ namespace form::experimental {
                           config::tech_setting_config const& tech_config);
     ~form_reader_interface() = default;
 
-    /// Reads the product using the legacy index-based lookup.
-    void read(std::string const& creator,
-              std::string const& stage,
-              std::string const& segment_id,
-              product_with_name& product);
-
     /// Reads the product using the navigation-based lookup.
     void read(std::string const& creator,
               std::string const& stage,

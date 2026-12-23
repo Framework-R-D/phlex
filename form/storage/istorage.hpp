@@ -27,10 +27,6 @@ namespace form::detail::experimental {
     i_storage_reader() = default;
     virtual ~i_storage_reader() = default;
 
-    virtual std::uint64_t get_index(
-      token const& token,
-      std::string const& id,
-      form::experimental::config::tech_setting_config const& settings) = 0;
     virtual void prime(token const& token,
                        std::type_info const& type,
                        form::experimental::config::tech_setting_config const& settings) = 0;

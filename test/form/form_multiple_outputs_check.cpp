@@ -3,12 +3,12 @@
 //
 // usage: form_multiple_outputs_check <stage> (<file> <technology> <product,product,...>)...
 
-#include "core/container_naming.hpp"
 #include "core/technology.hpp"
 #include "core/token.hpp"
 #include "dune_example_hit_maker.hpp"
 #include "form/config.hpp"
 #include "navigation_check.hpp"
+#include "storage/istorage.hpp"
 #include "storage/storage_reader.hpp"
 #include "test/form/data_products/dune_example/hit_candidate.hpp"
 
@@ -22,6 +22,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string>
@@ -73,33 +74,61 @@ namespace {
     return false;
   }
 
-  // Reads every product cell using the row space for (technology, creator, stage).
+  // Rows of each product container that the navigation tables point to, by container name.
+  using navigated_rows = std::map<std::string, std::vector<std::uint64_t>>;
+
+  // Reads every data cell the product's stream wrote, at the row its navigation table gives, and
+  // records the rows read in `navigated`.
   void check_read_back(checker& checks,
                        std::string const& file_name,
                        form::technology::id technology,
-                       product_entry const& product)
+                       layout const& found,
+                       product_entry const& product,
+                       navigated_rows& navigated)
   {
     using namespace form::detail::experimental;
     auto const what = std::format(
       "{} ({}): '{}'", file_name, form::technology::to_string(technology), product.product_name);
-    auto const row_space = build_row_space_name(technology, product.creator, product.stage);
-    token const index{file_name, build_full_label(row_space, "index"), technology};
-    form::experimental::config::tech_setting_config const settings{};
+    auto const table = found.table(product.navigation_container);
+    auto const stream = table ? table->stream(product.creator, product.stage) : std::nullopt;
+    if (!stream) {
+      checks.check(false, what + " has a stream in its navigation table");
+      return;
+    }
     storage_reader storage;
-
-    auto const ids = storage.list_indices(index, settings);
-    checks.check(!ids.empty(), what + " has data cells");
-    for (auto const& id : ids) {
-      auto const layers = layer_values_of(id);
-      if (!layers) {
-        checks.check(false, std::format("{} has a parsable data cell {}", what, id));
+    std::size_t cells = 0;
+    for (std::size_t entry = 0; entry != table->entries(); ++entry) {
+      auto const row = stream->rows[entry];
+      if (row == invalid_row_id) {
         continue;
       }
-      auto const row = storage.get_index(index, id, settings);
-      token const location{
-        file_name, build_full_label(row_space, product.product_name), technology, row};
-      checks.check(matches_example(storage, location, product.product_name, *layers),
-                   std::format("{} matches the example at {}", what, id));
+      ++cells;
+      navigated[product.container_name].push_back(row);
+      token const location{file_name, product.container_name, technology, row};
+      auto const layers = table->layer_key(entry);
+      checks.check(matches_example(storage, location, product.product_name, layers),
+                   std::format("{} matches the example at row {}", what, row));
+    }
+    checks.check(cells != 0, what + " has data cells");
+  }
+
+  // Navigation must reach every stored row of a product container exactly once; a row it skips
+  // would never be read back.
+  void check_rows_covered(checker& checks,
+                          std::string const& file_name,
+                          column_reader& reader,
+                          navigated_rows const& navigated)
+  {
+    for (auto const& [container, rows] : navigated) {
+      std::set<std::uint64_t> const distinct(rows.begin(), rows.end());
+      auto const stored = reader.rows(container);
+      bool const covered = stored && rows.size() == distinct.size() && distinct.size() == *stored &&
+                           (distinct.empty() || *distinct.rbegin() < *stored);
+      checks.check(covered,
+                   std::format("{}: navigation reaches each of the {} stored rows of '{}' once",
+                               file_name,
+                               stored.value_or(0),
+                               container));
     }
   }
 
@@ -115,6 +144,7 @@ namespace {
     check_layout(checks, reader, found);
 
     std::set<std::string> written;
+    navigated_rows navigated;
     for (auto const& product : found.products) {
       written.insert(product.product_name);
       checks.check(product.stage == stage,
@@ -123,8 +153,9 @@ namespace {
                                product.product_name,
                                product.stage,
                                stage));
-      check_read_back(checks, file_name, technology, product);
+      check_read_back(checks, file_name, technology, found, product, navigated);
     }
+    check_rows_covered(checks, file_name, reader, navigated);
     checks.check(written == expected, file_name + " holds exactly the products configured for it");
   }
 

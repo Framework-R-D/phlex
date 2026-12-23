@@ -18,17 +18,13 @@
 
 namespace form::detail::experimental {
 
-  /// Safe to call concurrently. mutex_ protects the file, container and index caches; reads run
+  /// Safe to call concurrently. mutex_ protects the file and container caches; reads run
   /// outside it and are synchronized by the containers' own locks.
   class storage_reader : public i_storage_reader {
   public:
     storage_reader() = default;
     ~storage_reader() override = default;
 
-    std::uint64_t get_index(
-      token const& token,
-      std::string const& id,
-      form::experimental::config::tech_setting_config const& settings) override;
     void prime(token const& token,
                std::type_info const& type,
                form::experimental::config::tech_setting_config const& settings) override;
@@ -58,16 +54,12 @@ namespace form::detail::experimental {
     template <typename T>
     std::vector<T> read_column(token const& token,
                                form::experimental::config::tech_setting_config const& settings);
-    /// Returns the container's index, built once and never modified afterwards.
-    std::map<std::string, std::uint64_t> const& index_map(
-      token const& token, form::experimental::config::tech_setting_config const& settings);
 
     std::map<std::string, std::shared_ptr<i_storage_file>> files_;
     std::unordered_map<std::pair<std::string, std::string>,
                        std::shared_ptr<i_storage_read_container>,
                        pair_hash>
       read_containers_;
-    std::map<std::pair<std::string, std::string>, std::map<std::string, std::uint64_t>> index_maps_;
 
     std::mutex mutex_;
   };
