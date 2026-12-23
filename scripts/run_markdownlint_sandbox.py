@@ -6,8 +6,8 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
-from typing import Mapping
 
 
 def _git_tracked_markdown(repository: Path, env: Mapping[str, str]) -> list[Path]:
@@ -49,7 +49,11 @@ def run_markdownlint_sandbox(
     temporary_root: Path,
     inherited_path: str,
 ) -> list[str]:
-    """Format tracked Markdown in isolation and copy only edited files back."""
+    """Format tracked Markdown in isolation and copy only edited files back.
+
+    Returns:
+        Relative tracked paths copied back after their staged contents changed.
+    """
     if repository.is_symlink() or trusted_config.is_symlink() or temporary_root.is_symlink():
         raise ValueError(
             "Repository, trusted configuration, and staging root must not be symlinks"
