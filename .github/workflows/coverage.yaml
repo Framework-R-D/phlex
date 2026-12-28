@@ -446,7 +446,7 @@ jobs:
 
       - name: Upload amd64 coverage to Codecov
         if: ${{ always() && steps.codecov_targets.outputs.amd64_found == 'true' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: ${{ steps.codecov_targets.outputs.amd64_files }}
           flags: amd64
@@ -458,7 +458,7 @@ jobs:
 
       - name: Upload arm64 coverage to Codecov
         if: ${{ always() && steps.codecov_targets.outputs.arm64_found == 'true' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: ${{ steps.codecov_targets.outputs.arm64_files }}
           flags: arm64
