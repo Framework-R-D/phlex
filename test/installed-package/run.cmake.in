@@ -17,6 +17,13 @@ execute_process(
   COMMAND_ERROR_IS_FATAL ANY
 )
 
+execute_process(
+  COMMAND
+    "@CMAKE_COMMAND@" "-DPHLEX_SOURCE_ROOT=@PROJECT_SOURCE_DIR@" "-DPHLEX_INSTALL_PREFIX=${prefix}"
+    -P "@CMAKE_CURRENT_SOURCE_DIR@/check-installed-headers.cmake"
+  COMMAND_ERROR_IS_FATAL ANY
+)
+
 set(generator_args -G "@CMAKE_GENERATOR@")
 if(NOT "@CMAKE_GENERATOR_PLATFORM@" STREQUAL "")
   list(APPEND generator_args -A "@CMAKE_GENERATOR_PLATFORM@")
@@ -28,7 +35,8 @@ execute_process(
   COMMAND
     "@CMAKE_COMMAND@" -S "@CMAKE_CURRENT_SOURCE_DIR@/consumer" -B "${consumer_build}"
     ${generator_args} -C "@CMAKE_CURRENT_BINARY_DIR@/consumer-cache.cmake"
-    "-DPHLEX_TEST_PREFIX=${prefix}"
+    "-DPHLEX_TEST_PREFIX=${prefix}" "-DPHLEX_SOURCE_TREE=@PROJECT_SOURCE_DIR@"
+    "-DPHLEX_BUILD_TREE=@PROJECT_BINARY_DIR@"
   COMMAND_ERROR_IS_FATAL ANY
 )
 execute_process(
